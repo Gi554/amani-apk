@@ -77,7 +77,7 @@ for (const error of ['This slot is not available.', 'This slot is in the past.']
 }
 
 for (const [status, data, reason] of [[400, { error: 'Invalid mode' }, /booking-failed/],
-  [401, {}, /booking-failed/], [0, null, /offline/]]) {
+  [0, null, /offline/]]) {
   test('never replay a booking after failure ' + status, async t => {
     const { submit, session } = await journey(t, [...start, ['POST', agenda, 'first', payload, status, data]]);
     await assert.rejects(submit(), reason);
@@ -85,3 +85,23 @@ for (const [status, data, reason] of [[400, { error: 'Invalid mode' }, /booking-
     await assert.rejects(submit(), /session-ended/);
   });
 }
+
+test('a 401 renews the session for a manual retry without resubmitting the appointment', async t => {
+  const { submit, visits } = await journey(t, [...start,
+    ['POST', agenda, 'first', payload, 401, {}],
+    ['POST', '/api/pro/token/refresh/', undefined, { refresh: 'renew' }, 200, { access: 'next' }],
+    ['GET', agenda, 'next', undefined, 200, []],
+  ]);
+  await assert.rejects(submit(), /booking-failed/);
+  assert.deepEqual(await visits.list(), []);
+});
+
+test('revocation during booking prevents any subsequent agenda access', async t => {
+  const { submit, visits, session } = await journey(t, [...start,
+    ['POST', agenda, 'first', payload, 401, {}],
+    ['POST', '/api/pro/token/refresh/', undefined, { refresh: 'renew' }, 401, {}],
+  ]);
+  await assert.rejects(submit(), /session-ended/);
+  assert.equal(await session.available(), false);
+  await assert.rejects(visits.list(), /session-ended/);
+});
