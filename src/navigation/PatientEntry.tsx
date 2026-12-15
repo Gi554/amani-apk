@@ -1,3 +1,5 @@
+import {languages,languageOf,translation} from '../services/languages';
+import {LanguageSettingsScreen} from '../screens/account';
 import {VoiceBlocked} from './useChatVoice';
 import {AfterCallScreen} from '../screens/call';
 import {PageEditorScreen,type PageValues} from '../screens/journal';
@@ -71,11 +73,12 @@ const calls=createCalls(readPatient,write('post'));
 const history=createPaymentHistory(readPatient);
 const submitClaim=createPaymentClaim(api.post);
 const personalData=createAccountData(readPatient,write('post'));
-type Route = {kind:'after'} | {kind:'reflection'} | {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
+type Route = {kind:'language'} | {kind:'after'} | {kind:'reflection'} | {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
 export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean}) {
   const { loaded, error } = useAmaniFonts();
+  const selectLanguage=(value:string)=>change({language:languageOf(value)});
   const [stack, setStack] = useState<Route[]>([]);
   const top = stack.at(-1);
   const locked=useRef(false);
@@ -139,7 +142,7 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
   return <>
     {canResume?<VoiceBlocked.Provider value={!!top||hidden}><PatientDashboard requests={!!target.requests} discreet={prefs.discreet} groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
       onAccount={()=>push({kind:'account'})} onTalk={home} onHelp={()=>push({kind:'help'})}/></VoiceBlocked.Provider>:
-    <OnboardingFlow skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
+    <OnboardingFlow language={prefs.language} onLanguage={selectLanguage} skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
     <Modal key={String(prefs.blockScreenshots)} visible={!!top} onRequestClose={dismiss} animationType="slide">
       {top && <SafeAreaProvider>
@@ -174,7 +177,8 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
           discreet={{value:prefs.discreet,onChange:discreet=>change({discreet})}}
           lock={{value:prefs.lock,onChange:lock=>change({lock})}}
           blockScreenshots={{value:prefs.blockScreenshots,onChange:blockScreenshots=>change({blockScreenshots})}}/>:
-        top.kind==='account'?<Account push={push} back={close} signedOut={()=>{
+        top.kind==='language'?<LanguageSettingsScreen languages={languages} selected={prefs.language} onSelect={selectLanguage} onBack={close}/>:
+        top.kind==='account'?<Account languageName={translation(prefs.language).label} push={push} back={close} signedOut={()=>{
           setCanResume(false);
           setStack([]);
         }}/>:
@@ -212,7 +216,7 @@ function useLoad<T>(fetchData:(signal:AbortSignal)=>Promise<T>) {
   return {data,status};
 }
 
-function Account({signedOut,push,back}:{push:Navigate;back:()=>void;signedOut:()=>void}){
+function Account({signedOut,push,back,languageName}:{languageName:string;push:Navigate;back:()=>void;signedOut:()=>void}){
   const {data,status}=useLoad(profile);
   const notifications=useLoad(notices.list);
   const [busy,setBusy]=useState(false);
@@ -228,7 +232,7 @@ function Account({signedOut,push,back}:{push:Navigate;back:()=>void;signedOut:()
     <Button label="Me déconnecter" onPress={logout} loading={busy}/>
     {failed&&<Notice message="Déconnexion impossible."/>}
   </Band></Screen>;
-  return <AccountScreen displayName={data.displayName} usesPseudonym={data.usesPseudonym}
+  return <AccountScreen onOpenLanguage={()=>push({kind:'language'})} languageName={languageName} displayName={data.displayName} usesPseudonym={data.usesPseudonym}
     unreadNotifications={notifications.data?.filter(n=>!n.read).length}
     onBack={back} onHelp={()=>push({kind:'help'})} onEditIdentity={()=>push({kind:'identity'})}
     onOpenData={()=>push({kind:'data'})} onOpenPayments={()=>push({kind:'payments'})} onOpenNotifications={()=>push({kind:'notifications'})} onOpenPrivacy={()=>push({kind:'privacy'})}
