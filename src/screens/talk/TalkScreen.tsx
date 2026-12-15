@@ -26,6 +26,8 @@ export interface TalkScreenProps {
   onOpenAgenda: () => void;
   /** Sans cette fonction, la ligne n'est pas affichée. */
   onOpenGroups?: () => void;
+  /** Sans cette fonction, la ligne n'est pas affichée. */
+  onOpenRequests?: () => void;
   onSelectTab: (tab: TabKey) => void;
   onHelp: () => void;
   loading?: boolean;
@@ -40,6 +42,7 @@ export function TalkScreen({
   onFindProfessional,
   onOpenAgenda,
   onOpenGroups,
+  onOpenRequests,
   onSelectTab,
   onHelp,
   loading = false,
@@ -87,6 +90,18 @@ export function TalkScreen({
                 </Thumb>
               }
               onPress={onOpenGroups}
+            />
+          ) : null}
+          {onOpenRequests ? (
+            <ListRow
+              title="Mes demandes"
+              subtitle="En attente, en lien, passées"
+              leading={
+                <Thumb>
+                  <Icon name="send" />
+                </Thumb>
+              }
+              onPress={onOpenRequests}
             />
           ) : null}
         </Divided>
