@@ -70,8 +70,8 @@ export function GroupsScreen({
         {empty ? (
           <>
             <AmaniText variant="reading" style={{ marginBottom: spacing.md }}>
-              Un spécialiste qui vous accompagne peut vous inviter dans un groupe. Vos invitations
-              apparaîtront ici.
+              Un spécialiste qui vous accompagne peut vous inviter dans un groupe. Le groupe
+              apparaîtra ici à l’ouverture de sa première séance.
             </AmaniText>
             <Button label="Trouver quelqu’un" onPress={onFindProfessional} />
           </>
