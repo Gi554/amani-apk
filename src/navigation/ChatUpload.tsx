@@ -1,72 +1,54 @@
 import {useEffect,useRef,useState} from 'react';
-import {Alert,AppState} from 'react-native';
+import {AppState} from 'react-native';
 import {File} from 'expo-file-system';
-import {TextLink} from '../components';
-import {attachmentTypes,describeAttachment,type SelectedFile} from '../services/messaging';
+import type {AttachmentPicker,AttachmentSource,PendingAttachment} from '../screens/talk';
+import {attachmentTypes,attachmentSummary,type SelectedFile} from '../services/messaging';
 
-type Props={
-  recipient:string;
-  disabled:boolean;
-  send:(file:SelectedFile)=>Promise<boolean>;
-};
+type Selection={file:File;snapshot:SelectedFile;preview:PendingAttachment};
 
-export function ChatUpload({recipient,disabled,send}:Props){
-  const [file,select]=useState<File>();
-  const [busy,setBusy]=useState(false);
+export function useChatUpload(disabled:boolean,send:(file:SelectedFile)=>Promise<boolean>):AttachmentPicker{
+  const [choice,select]=useState<Selection>();
+  const [error,warn]=useState<string|null>(null);
   const active=useRef(false);
-  const pending=useRef(false);
-  const current=useRef({disabled,send});
-  current.current={disabled,send};
+  const busy=useRef(false);
+  const sequence=useRef(0);
   useEffect(()=>{
     active.current=true;
     return ()=>{active.current=false;};
   },[]);
 
-  async function pick(){
-    if(pending.current||disabled)return;
-    pending.current=true;
+  async function pick(source:AttachmentSource){
+    if(busy.current||disabled||source==='camera')return;
+    busy.current=true;
+    warn(null);
     try{
-      const choice=await File.pickFileAsync({mimeTypes:attachmentTypes});
-      if(choice.canceled||!active.current)return;
-      describeAttachment(choice.result);
-      select(choice.result);
+      const mimeTypes=attachmentTypes.filter(type=>/^(image|video)\//.test(type)===(source==='photo'));
+      const result=await File.pickFileAsync({mimeTypes});
+      if(result.canceled||!active.current)return;
+      const file=result.result;
+      const snapshot={uri:file.uri,type:file.type,size:file.size};
+      const preview=attachmentSummary(snapshot,file.name,String(++sequence.current));
+      select({file,snapshot,preview});
     }catch(e){
       const limit=e instanceof Error && /^too-large-(5|10|25)$/.exec(e.message);
-      if(active.current)Alert.alert('Fichier indisponible',limit?
-        'Pour ce format, choisissez un fichier de '+limit[1]+' Mo maximum.':
-        'Choisissez une image, un PDF, un texte ou un fichier audio ou vidéo dont la taille est connue.');
-    }finally{pending.current=false;}
+      if(active.current)warn(limit?'Pour ce format, choisissez un fichier de '+limit[1]+' Mo maximum.':
+        'Fichier indisponible. Choisissez une image, un PDF, un texte ou un fichier audio ou vidéo dont la taille est connue.');
+    }finally{busy.current=false;}
   }
-
-  function confirm(chosen:File){
-    if(disabled||pending.current)return;
-    const target=recipient;
-    let snapshot:SelectedFile;
-    let format:string;
+  async function confirm(){
+    if(!choice||disabled||busy.current||!active.current||AppState.currentState!=='active')return false;
+    busy.current=true;
+    const {file,snapshot}=choice;
     try{
-      snapshot={uri:chosen.uri,type:chosen.type,size:chosen.size};
-      format=describeAttachment(snapshot).extension.toUpperCase();
-    }catch{select(undefined);Alert.alert('Choisissez à nouveau le fichier.');return;}
-    Alert.alert('Envoyer à '+target+' ?',
-      format+' · '+chosen.name+' · '+Math.ceil(snapshot.size/1024)+' Ko\nLe nom sera remplacé. Le contenu et les métadonnées du fichier resteront visibles. Votre brouillon ne sera pas envoyé.',
-      [{text:'Retirer',onPress:()=>select(undefined)},{text:'Annuler',style:'cancel'},
-       {text:'Envoyer',onPress:async()=>{
-         if(!active.current||pending.current||AppState.currentState!=='active')return;
-         if(current.current.disabled){Alert.alert('Attendez la fin de l’actualisation.');return;}
-         pending.current=true;
-         setBusy(true);
-         try{
-           if(chosen.size!==snapshot.size||chosen.type!==snapshot.type)throw Error();
-           const sent=await current.current.send(snapshot);
-           if(active.current&&!sent)Alert.alert('Envoi non confirmé','Vérifiez la discussion avant de réessayer.');
-         }catch{
-           if(active.current)Alert.alert('Le fichier a changé. Sélectionnez-le à nouveau.');
-         }finally{
-           pending.current=false;
-           if(active.current){setBusy(false);select(undefined);}
-         }
-       }}],{cancelable:true});
+      if(file.size!==snapshot.size||file.type!==snapshot.type||file.uri!==snapshot.uri)throw Error();
+      const sent=await send(snapshot);
+      if(sent&&active.current)select(undefined);
+      return sent;
+    }catch{
+      if(active.current){select(undefined);warn('Fichier indisponible. Sélectionnez-le à nouveau.');}
+      return false;
+    }finally{busy.current=false;}
   }
-  return <TextLink label={busy?'Envoi du fichier…':file?'Vérifier la pièce jointe':'Joindre un fichier'}
-    disabled={disabled||busy} onPress={()=>file?confirm(file):void pick()}/>;
+  return {sources:['photo','document'],onPick:pick,pending:choice?.preview??null,
+    onSend:confirm,onDiscard:()=>{if(!busy.current)select(undefined);},error};
 }
