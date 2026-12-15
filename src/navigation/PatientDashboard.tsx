@@ -1,3 +1,5 @@
+import { Inbox } from './Inbox';
+import { createMessaging } from '../services/messaging';
 import { QuestionnaireFlow } from './QuestionnaireFlow';
 import { useState, useEffect, useRef } from 'react';
 import { BackHandler } from 'react-native';
@@ -19,16 +21,17 @@ export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<R
     journal:createEmotionalJournal(get,post,patch),
     pages:createPages(get,post,patch),
     consultations:createConsultations(get),
+    messages:createMessaging(get,post),
     library:createResources(get,post),
     tests:createQuestionnaires(get,post)
   };
 }
 type Props={
   data:ReturnType<typeof createDashboard>;
-  profile:(signal?:AbortSignal)=>Promise<{displayName:string}>;
-  start:Exclude<TabKey,'talk'>;onAgenda:()=>void;onTalk:()=>void;onHelp:()=>void;onAccount:()=>void;
+  profile:(signal?:AbortSignal)=>Promise<{displayName:string;userId?:string}>;
+  start:TabKey;onAgenda:()=>void;onTalk:()=>void;onHelp:()=>void;onAccount:()=>void;
 };
-type Route='today'|'journal'|'breathe'|'check'|'saved'|'day'|'pages'|'write'|'tests';
+type Route='talk'|'today'|'journal'|'breathe'|'check'|'saved'|'day'|'pages'|'write'|'tests';
 function today(){
   const d=new Date();
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -87,7 +90,7 @@ export function PatientDashboard({data,profile,onAccount,onHelp,onTalk,start,onA
     const sub=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});
     return ()=>sub.remove();
   },[route]);
-  function tab(key:TabKey){if(key==='talk')onTalk();else go(key);}
+  function tab(key:TabKey){go(key);}
   function openDay(value:string){setDate(value);go('day');}
   function check(){setDate(today());go(current?'day':'check');}
   function write(p?:JournalPage){setPage(p);go('write');}
@@ -129,6 +132,7 @@ export function PatientDashboard({data,profile,onAccount,onHelp,onTalk,start,onA
   if(route==='pages')return <PagesScreen pages={pages} onBack={back} onCreate={()=>write()}
     onOpen={id=>write(pages.find(p=>p.id===id))} loading={loading} error={warning} onRetry={retry}/>;
   if(route==='write')return <PageEditorScreen page={page} onBack={back} onSave={savePage} saving={saving} error={error}/>;
+  if(route==='talk')return <Inbox api={data.messages} profile={profile} tab={tab} help={onHelp} directory={onTalk} agenda={onAgenda}/>
   if(route==='breathe')return <BreatheFlow library={data.library} tab={tab} help={onHelp} write={()=>write()}/>;
   if(route==='tests')return <QuestionnaireFlow tests={data.tests} back={back} tab={tab} help={onHelp} talk={onTalk} write={()=>write()}/>;
   return <HomeScreen displayName={name} appointment={appointment} voice={current??null} discreet

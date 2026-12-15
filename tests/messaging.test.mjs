@@ -29,3 +29,20 @@ test('double tap sends once',async()=>{
   await assert.rejects(service.send(id,'Hi'),/send-in-progress/);
   assert.equal((await first).id,mid);assert.equal(count,1);
 });
+test('uses the specialist account for private quota only and hides email fallbacks',async()=>{
+  const participants=[{id:8,role:'PROFESSIONAL',profile:{display_name:'demo@example.org'}}];
+  const api=createMessaging(async path=>{
+    if(path.endsWith('/conversations/'))return {status:200,data:[{id,type:'PRIVATE',participants},{id:mid,type:'GROUP',participants}]};
+    assert.equal(path,'/api/messaging/chat-quota/?professional_user_id=8');
+    return {status:200,data:{limit:4,remaining:0,unlocked:false}};
+  });
+  const [direct,group]=await api.conversations();
+  assert.equal(group.professional,null);
+  assert.equal(direct.participants[0].name,'');
+  assert.equal((await api.quota(direct.professional)).remaining,0);
+  await assert.rejects(api.quota('../'),/invalid-professional/);
+});
+test('does not treat a broken quota as unlimited access',async()=>{
+  const api=createMessaging(async()=>({status:200,data:{limit:3,remaining:4,unlocked:false}}));
+  await assert.rejects(api.quota('4'),/quota-unavailable/);
+});
