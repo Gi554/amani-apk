@@ -18,6 +18,7 @@ import type {Preferences} from '../services/devicePreferences';
 import {AccountScreen,PrivacyScreen} from '../screens/account';
 import {useCallback,useSyncExternalStore} from 'react';
 import {Room,useIncoming,type Session} from './Room';
+import {acceptsCalls,afterRoom} from '../services/callRouting';
 import {createCalls} from '../services/calls';
 import type {Ring} from '../services/nativePeer';
 import {Alert} from 'react-native';
@@ -123,10 +124,13 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
   const access=canResume&&support?.verifiedContacts.length?support:undefined;
   const paymentBack=useRef<()=>void>(()=>{});
   const callBack=useRef<()=>void>(()=>{});
+  const alerting=useRef(false);
   const receive=useCallback((incoming:Ring)=>{
-    setStack(old=>old.length?old:[{kind:'room',session:{incoming}}]);
+    // The next check, ten seconds later, offers the call again.
+    if(locked.current||alerting.current)return;
+    setStack(old=>acceptsCalls(old)?[...old,{kind:'room',session:{incoming}}]:old);
   },[]);
-  useIncoming(calls,!hidden&&canResume&&!top,receive);
+  useIncoming(calls,!hidden&&canResume&&acceptsCalls(stack),receive);
   function dismiss(){
     if(locked.current)return;
     if(top?.kind==='help'&&access){supportBack.current();return;}
@@ -157,14 +161,14 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
       {top && <SafeAreaProvider>
         {access&&stack.some(route=>route.kind==='help')&&<View style={{flex:1,display:top.kind==='help'?'flex':'none'}}>
           <SupportFlow access={access} visible={!hidden&&top.kind==='help'} dismiss={supportBack}
-            close={close} ground={()=>push({kind:'grounding'})}/>
+            alerting={alerting} close={close} ground={()=>push({kind:'grounding'})}/>
         </View>}
         {stack.some(route=>route.kind==='payments')&&<View style={{flex:1,display:top.kind==='payments'?'flex':'none'}}>
           <Payments back={close} dismiss={paymentBack} help={()=>push({kind:'help'})}/>
         </View>}
         {top.kind==='room'?<Room session={top.session} api={calls} profile={profile} onBack={callBack}
           exit={connected=>{
-            setStack(old=>connected?[{kind:'after'}]:old.length>1?[{kind:'agenda'}]:[]);
+            setStack(old=>afterRoom(old,'incoming' in top.session,connected));
             refreshIdentity(n=>n+1);
           }}/>:
         top.kind==='after'?<AfterCallScreen onWritePage={()=>push({kind:'reflection'})}
