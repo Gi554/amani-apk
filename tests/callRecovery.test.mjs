@@ -39,3 +39,18 @@ test('leaving cancels interruption even if another disconnect arrives',t=>{
   recovery.state('disconnected');
   t.mock.timers.tick(30000);
 });
+
+test('acceptance just before the ringing deadline gives media its own window',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let failures=0;
+  const recovery=callRecovery(()=>failures++);
+  recovery.waitFor('pending');
+  t.mock.timers.tick(89000);
+  recovery.waitFor('active');
+  t.mock.timers.tick(29000);
+  recovery.waitFor('pending');
+  recovery.waitFor('active');
+  assert.equal(failures,0);
+  t.mock.timers.tick(1000);
+  assert.equal(failures,1);
+});

@@ -2,6 +2,19 @@
 export function callRecovery(interrupt:()=>void){
   let timer:ReturnType<typeof setTimeout>|undefined;
   let stopped=false;
+  let phase:'idle'|'pending'|'active'|'connected'='idle';
+  function waitFor(status:string){
+    if(stopped||phase==='connected'||phase==='active'||phase===status)return;
+    if(status!=='pending'&&status!=='active')return;
+    phase=status;
+    // Ringing and establishing media have separate, non-renewable deadlines.
+    clear();
+    timer=setTimeout(expire,status==='pending'?90000:30000);
+  }
+  function expire(){
+    stop();
+    interrupt();
+  }
   function clear(){
     clearTimeout(timer);
     timer=undefined;
@@ -12,13 +25,12 @@ export function callRecovery(interrupt:()=>void){
   }
   function state(value:string){
     if(stopped)return;
-    if(value==='connected')clear();
-    else if(value==='disconnected'&&timer===undefined){
-      timer=setTimeout(()=>{
-        stop();
-        interrupt();
-      },20000);
+    if(value==='connected'){
+      phase='connected';
+      clear();
+    }else if(value==='disconnected'&&timer===undefined){
+      timer=setTimeout(expire,20000);
     }
   }
-  return {state,stop};
+  return {state,waitFor,stop};
 }
