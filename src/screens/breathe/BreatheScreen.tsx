@@ -44,6 +44,7 @@ export function BreatheScreen({
         accessibilityRole="button"
         accessibilityLabel="Respirer, deux minutes avec le cœur d’Amani"
         onPress={onBreathe}
+        style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
       >
         <Band color="night">
           <AmaniText variant="heading">Respirer</AmaniText>
@@ -58,7 +59,7 @@ export function BreatheScreen({
           accessibilityRole="button"
           accessibilityLabel="Démêler un fil"
           onPress={onUntangle}
-          style={{ flex: 1 }}
+          style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.8 : 1 })}
         >
           <Band color="rose" grow style={{ justifyContent: 'space-between', gap: spacing.md }}>
             <KnotIllustration width={130} />
@@ -69,7 +70,7 @@ export function BreatheScreen({
           accessibilityRole="button"
           accessibilityLabel="Pincer des cordes"
           onPress={onStrings}
-          style={{ flex: 1 }}
+          style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.8 : 1 })}
         >
           <Band color="lilac" grow style={{ justifyContent: 'space-between', gap: spacing.md }}>
             <Svg width="100%" height={81} viewBox="0 0 160 80" accessible={false}>
