@@ -105,6 +105,11 @@ export function MatchesScreen({
           <AmaniText style={{ marginBottom: spacing.xs }}>
             L’annuaire reste ouvert à tout moment.
           </AmaniText>
+        ) : !loading && matched ? (
+          <AmaniText style={{ marginBottom: spacing.xs }}>
+            Les profils qui mentionnent vos sujets ou le type de soutien choisi passent en premier.
+            Ce tri se fait sur votre téléphone.
+          </AmaniText>
         ) : !loading && !matched ? (
           <AmaniText style={{ marginBottom: spacing.xs }}>
             Ces personnes reçoivent en ce moment. Vos réponses n’ont pas servi à les choisir.
