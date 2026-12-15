@@ -11,6 +11,7 @@ import {
   TopBar,
 } from '../../components';
 import { spacing } from '../../theme';
+import { AudioPlayer, type ResourcePlayback } from './AudioPlayer';
 import { lookOf, type Resource } from './kinds';
 
 export interface ResourceScreenProps {
@@ -21,6 +22,8 @@ export interface ResourceScreenProps {
   onOpen: () => void;
   /** Prévient la personne qu'elle va quitter l'app. */
   opensOutside?: boolean;
+  /** Pour un son : le lecteur remplace le bouton d'ouverture. */
+  playback?: ResourcePlayback;
   onWritePage: () => void;
   onBack: () => void;
   busy?: boolean;
@@ -35,6 +38,7 @@ export function ResourceScreen({
   onToggleFavorite,
   onOpen,
   opensOutside = false,
+  playback,
   onWritePage,
   onBack,
   busy = false,
@@ -78,9 +82,13 @@ export function ResourceScreen({
             />
           }
         />
-        <View style={{ marginVertical: spacing.lg }}>
-          <Icon name={look.icon} size={96} />
-        </View>
+        {playback ? (
+          <View style={{ height: spacing.lg }} />
+        ) : (
+          <View style={{ marginVertical: spacing.lg }}>
+            <Icon name={look.icon} size={96} />
+          </View>
+        )}
         <AmaniText>{look.label}</AmaniText>
         <AmaniText variant="title">{resource.title}</AmaniText>
       </Band>
@@ -89,7 +97,9 @@ export function ResourceScreen({
         {resource.description ? (
           <AmaniText variant="reading">{resource.description}</AmaniText>
         ) : null}
-        {resource.openable ? (
+        {playback ? (
+          <AudioPlayer playback={playback} seed={resource.id} />
+        ) : resource.openable ? (
           <View>
             <Button label={look.action} icon={look.icon} onPress={onOpen} />
             {opensOutside ? (
