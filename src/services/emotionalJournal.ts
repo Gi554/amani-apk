@@ -29,23 +29,25 @@ export function createEmotionalJournal(get:Get,post:Write,patch?:Write) {
     if(status!==200||!Array.isArray(rows))throw new Error('history-unavailable');
     return rows.map(parse);
   }
-  async function save(entry:Entry,id?:number) {
+  async function write(entry:Entry,id:number|undefined,confirmed:boolean) {
     const {mood,anxiety,energy,sleep,note=''}=entry;
     if(![mood,anxiety,energy,sleep].every(valid)||Array.from(note).length>2000)throw new Error('invalid-entry');
     const body={mood_score:mood,anxiety_level:anxiety,energy_level:energy,
       sleep_quality:sleep,note,emotions:tags(entry.emotions),context_tags:tags(entry.contextTags)};
     let reply:Reply;
     if(id===undefined){
-      reply=await post(root,{...body,visibility:'PRIVATE'});
+      reply=await post(root,{...body,visibility:confirmed?'SHARED_WITH_PRO':'PRIVATE'});
     }else{
       if(!patch||!Number.isSafeInteger(id)||id<=0)throw Error('invalid-id');
-      reply=await patch(root+id+'/',body);
+      reply=await patch(root+id+'/',confirmed?{...body,visibility:'SHARED_WITH_PRO'}:body);
     }
     if(reply.status!==(id===undefined?201:200))throw new Error('entry-not-saved');
     const created=parse(reply.data);
-    if(id===undefined&&created.shared)throw new Error('unexpected-visibility');
+    if(created.shared!==confirmed)throw new Error('unexpected-visibility');
     if(id!==undefined&&created.id!==id)throw Error('wrong-entry');
     return created;
   }
-  return {history,save};
+  function save(entry:Entry,id?:number){return write(entry,id,false);}
+  function saveAfterShareConfirmation(entry:Entry,id?:number){return write(entry,id,true);}
+  return {history,save,saveAfterShareConfirmation};
 }
