@@ -2,7 +2,7 @@ import {usePlayback} from './usePlayback';
 import {useChatVoice} from './useChatVoice';
 import {useChatUpload} from './ChatUpload';
 import type {SelectedFile} from '../services/messaging';
-import {createChatDrafts} from '../services/chatDrafts';
+import {draftVault} from './draftVault';
 import {chatSending} from '../services/chatSending';
 import {useAttachment} from './useAttachment';
 import type {createAttachment} from '../services/attachment';
@@ -36,7 +36,7 @@ function title(thread:Thread,user:string){
 }
 
 export function Inbox({connections,startRequests,live,startGroups,access,edit,revision,api,profile,tab,help,directory,agenda}:Props){
-  const [drafts]=useState(createChatDrafts);
+  const [drafts]=useState(draftVault.current);
   const [showRequests,setShowRequests]=useState(startRequests);
   const [showGroups,setShowGroups]=useState(startGroups);
   const [visibleName,setVisibleName]=useState('');
@@ -92,7 +92,7 @@ export function Inbox({connections,startRequests,live,startGroups,access,edit,re
     error={error} onRetry={()=>retry(n=>n+1)}/>;
 }
 
-type ChatProps=Pick<Props,'connections'|'live'|'api'|'help'|'directory'>&{drafts:ReturnType<typeof createChatDrafts>;thread:Thread;user:string;back:()=>void};
+type ChatProps=Pick<Props,'connections'|'live'|'api'|'help'|'directory'>&{drafts:ReturnType<typeof draftVault.current>;thread:Thread;user:string;back:()=>void};
 function Chat({connections,drafts,live,thread,user,api,back,help,directory}:ChatProps){
   const locked=!!useContext(LockPanel);
   const preview=useAttachment(api.attachment,thread.id);
@@ -155,6 +155,7 @@ function Chat({connections,drafts,live,thread,user,api,back,help,directory}:Chat
     revision.current++;
     try{
       const saved=await api.send(thread.id,text);
+      if(typeof text==='string')drafts.sent(user,thread.id,text);
       setMessages(old=>[...old.filter(m=>m.id!==saved.id),{...saved,mine:true}]);
       setQuota(q=>q&&!q.unlocked?{...q,remaining:Math.max(0,q.remaining-1)}:q);
       return true;

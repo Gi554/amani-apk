@@ -1,3 +1,4 @@
+import {draftVault} from './draftVault';
 import {SupportFlow,forgetSupport,type SupportAccess} from './SupportFlow';
 import {languages,languageOf,translation} from '../services/languages';
 import {LanguageSettingsScreen} from '../screens/account';
@@ -54,6 +55,7 @@ const vault = createSessionVault(SecureStore, 'test');
 const session = createPatientSession(vault, api.post, ()=>Alert.alert(
   'Effacement local impossible','Avant de rouvrir Amani, effacez les données de l’application dans les paramètres Android.'
 ));
+session.subscribe(()=>{void draftVault.reset();});
 const profile = createPatientProfile(api.get, session.read);
 
 
@@ -119,7 +121,12 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
   const [canResume, setCanResume] = useState(false);
   useEffect(() => {
     let live = true;
-    session.available().then(available => { if (live) setCanResume(available); }).catch(() => {});
+    session.available().then(async available=>{
+      if(!live)return;
+      if(!available){await draftVault.reset();return;}
+      await draftVault.restore();
+      if(live)setCanResume(true);
+    }).catch(() => {});
     return () => { live = false; };
   }, []);
   useEffect(()=>{if(!canResume)forgetSupport();},[canResume]);
@@ -151,6 +158,7 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
   const home = () => push({ kind: 'home' });
   if (!loaded && !error) return null;
   if (top?.kind === 'login') return <AuthFlow api={api} onExit={()=>{setReturned(true);close();}} onVerified={async tokens=>{
+    await draftVault.reset();
     await session.login(tokens);
     setCanResume(true);
     setStack(old=>old.at(-2)?.kind==='profile'?old.slice(0,-1):[]);

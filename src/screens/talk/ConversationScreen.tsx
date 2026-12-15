@@ -58,7 +58,7 @@ export interface ConversationScreenProps {
   sendingPaused?: string | null;
   /** Texte non envoyé, retrouvé à l'ouverture. Lu une seule fois. */
   initialDraft?: string;
-  /** À garder en mémoire seulement, par conversation. Vide après un envoi confirmé. */
+  /** Brouillon de cette conversation. Vide après un envoi confirmé. */
   onDraftChange?: (text: string) => void;
   /** Absent : pas de bouton micro. L'appelant efface l'enregistrement en quittant l'écran. */
   voice?: VoiceRecording;

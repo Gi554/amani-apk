@@ -28,3 +28,104 @@ test('another account, an old callback and a new inbox cannot recover a draft',(
   drafts.select('1');
   assert.equal(drafts.read('1','shared'),'');
 });
+
+import {createDraftVault} from '../src/services/chatDrafts.ts';
+function device(){
+  const data=new Map();
+  const store={
+    getItemAsync:async k=>data.get(k)??null,
+    setItemAsync:async(k,v)=>{data.set(k,v);},
+    deleteItemAsync:async k=>{data.delete(k);}
+  };
+  const open=async()=>{
+    const vault=createDraftVault(store,'test',assert.fail);
+    await vault.restore();
+    return vault;
+  };
+  return {data,store,open};
+}
+test('restores only text for the same account and conversation after restart',async()=>{
+  const {open,data}=device();
+  const one=await open();
+  one.current().select('a');
+  one.current().write('a','one','  ɖ ɛ ɔ');
+  one.current().write('a','two','Autre');
+  await one.flush();
+  const next=await open();
+  assert.equal(next.current().read('a','one'),'  ɖ ɛ ɔ');
+  assert.equal(next.current().read('a','two'),'Autre');
+  assert.equal(next.current().read('b','one'),'');
+  next.current().select('b');
+  await next.flush();
+  assert.equal(data.size,0);
+});
+
+test('confirmed sends, erasing and leaving groups clear only the intended drafts',async()=>{
+  const {open}=device();
+  const vault=await open(),drafts=vault.current();
+  drafts.select('a');
+  for(const id of ['sent','edited','erased','group'])drafts.write('a',id,' bonjour ');
+  await vault.flush();
+  drafts.sent('a','sent','bonjour');
+  drafts.write('a','edited','suite');
+  drafts.sent('a','edited','bonjour');
+  drafts.write('a','erased',' ');
+  drafts.forget('group');
+  await vault.flush();
+  const restored=(await open()).current();
+  for(const id of ['sent','erased','group'])assert.equal(restored.read('a',id),'');
+  assert.equal(restored.read('a','edited'),'suite');
+});
+
+test('reading and remounting do not renew the 24 hour retention period',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:1000});
+  const {open,data}=device();
+  const one=await open();
+  one.current().select('a');
+  one.current().write('a','id','texte');
+  await one.flush();
+  t.mock.timers.tick(86399999);
+  const next=await open();
+  assert.equal(next.current().read('a','id'),'texte');
+  next.current().write('a','id','texte');
+  await next.flush();
+  t.mock.timers.tick(1);
+  const final=await open();
+  await final.flush();
+  assert.equal(final.current().read('a','id'),'');
+  assert.equal(data.size,0);
+});
+
+test('logout clears an in-flight write and retires callbacks even for a subsequent login',async()=>{
+  const {store,open,data}=device();
+  const gate=Promise.withResolvers(),started=Promise.withResolvers();
+  const save=store.setItemAsync;
+  store.setItemAsync=async(k,v)=>{started.resolve();await gate.promise;await save(k,v);};
+  const vault=await open(),old=vault.current();
+  old.select('a');
+  old.write('a','id','texte');
+  await started.promise;
+  const done=vault.reset();
+  gate.resolve();
+  await done;
+  assert.equal(old.read('a','id'),'');
+  old.select('a');old.write('a','id','tardif');
+  await vault.flush();
+  assert.equal(data.size,0);
+});
+
+test('storage failures keep the latest text in memory and discard stale persisted copies',async()=>{
+  const {store,data}=device();
+  let warnings=0;
+  const vault=createDraftVault(store,'test',()=>warnings++);
+  await vault.restore();
+  const drafts=vault.current();
+  drafts.select('a');drafts.write('a','id','début');
+  await vault.flush();
+  store.setItemAsync=async()=>{throw Error('full');};
+  drafts.write('a','id','suite');
+  await vault.flush();
+  assert.equal(warnings,1);
+  assert.equal(data.size,0);
+  assert.equal(drafts.read('a','id'),'suite');
+});
