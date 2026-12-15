@@ -114,6 +114,17 @@ export const brandColors = {
   white: '#FFFFFF',
 } as const;
 
+/** Couleurs propres aux dessins : peaux, cheveux, tissus. Identiques de jour et de nuit. */
+export const illustrationColors = {
+  ...brandColors,
+  hair: '#1B0F22',
+  skinWarm: '#8A4B2C',
+  skinWarmShade: '#6F3920',
+  skinDeep: '#5E3222',
+  skinDeepShade: '#482418',
+  indigo: '#2F4DA0',
+} as const;
+
 /** Fonds possibles d'une bande pleine largeur. */
 export type BandColor =
   | 'paper'
