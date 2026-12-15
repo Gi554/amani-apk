@@ -1,3 +1,4 @@
+import {createPaymentHistory} from '../services/paymentHistory';
 import {PaymentFlow} from './PaymentFlow';
 import {paymentQuote} from '../services/paymentAttempt';
 import type {createMobileMoney} from '../services/mobileMoney';
@@ -38,7 +39,7 @@ export function createVisits(directory:ReturnType<typeof createDirectory>,agenda
   return {
     list:async(s:AbortSignal)=>(await directory.list(s)).map(adapt),
     detail:async(slug:string,s:AbortSignal)=>adapt(await directory.detail(slug,s)),
-    slots:createAvailability(read),book:createBooking(write),agenda,gateway
+    slots:createAvailability(read),book:createBooking(write),agenda,gateway,history:createPaymentHistory(read)
   };
 }
 type Props={
@@ -102,7 +103,7 @@ export function VisitFlow(props:Props){
     if(!visits.gateway||!props.signedIn)return <Screen><Band top bottom grow>
       <Notice message="Paiement indisponible."/><Button label="Retour" onPress={back}/>
     </Band></Screen>;
-    return <PaymentFlow item={route.item} gateway={visits.gateway} agenda={visits.agenda} back={back} busy={props.busy}/>;
+    return <PaymentFlow history={visits.history} item={route.item} gateway={visits.gateway} agenda={visits.agenda} back={back} busy={props.busy}/>;
   }
   if(route.kind==='appointment'){
     const enabled=props.signedIn&&!!visits.gateway&&!!paymentQuote(route.item);

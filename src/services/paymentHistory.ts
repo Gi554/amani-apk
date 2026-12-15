@@ -7,6 +7,7 @@ function payment(value:unknown){
     typeof p.purpose!=='string'||typeof date!=='string'||!Number.isFinite(Date.parse(date))||
     !/^\d+(\.\d+)?$/.test(String(p.amount)))throw Error('invalid-payment');
   return {id:p.id,date,reference:p.reference,purpose:p.purpose,status:p.status,amount:String(p.amount),
+    consultation:p.consultation===null?null:typeof p.consultation==='number'&&Number.isSafeInteger(p.consultation)&&p.consultation>0?p.consultation:undefined,
     currency:typeof p.currency==='string'?p.currency:null,
     professionalName:typeof p.professional_name==='string'&&!p.professional_name.includes('@')?p.professional_name:null};
 }
