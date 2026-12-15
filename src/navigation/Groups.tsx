@@ -60,7 +60,7 @@ export function Groups({access,profile,edit,revision,tab,back,help,directory,ent
 
   const common={loading,error,onRetry:()=>retry(n=>n+1),onBack:close};
   const current=info?.version===revision?info:undefined;
-  if(selected)return <GroupScreen {...common} group={current?.group??null}
+  if(selected)return <GroupScreen onHelp={help} {...common} group={current?.group??null}
     displayName={current?.person.displayName??''} usesPseudonym={current?.person.usesPseudonym??false}
     onChangeName={edit} onEnter={()=>{
       if(current?.person.userId)enter(selected.conversationId,current.person.userId,current.group.title);

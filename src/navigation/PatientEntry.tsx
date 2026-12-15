@@ -1,3 +1,5 @@
+import {HelpScreen,GroundingScreen} from '../screens/help';
+import {BreathingScreen} from '../screens/breathe';
 import {PaymentsScreen} from '../screens/account';
 import {Linking} from 'react-native';
 import {createPaymentHistory} from '../services/paymentHistory';
@@ -59,7 +61,7 @@ const preferences=createPreferences(readPatient,write('patch'));
 const identity=createIdentity(readPatient,write('patch'));
 const calls=createCalls(readPatient,write('post'));
 const history=createPaymentHistory(readPatient);
-type Route = {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
+type Route = {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
 export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean}) {
@@ -135,10 +137,12 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
           setCanResume(false);
           setStack([]);
         }}/>:
-        top.kind==='help'?<Screen>
-          <Band top color="sky"><TopBar onBack={close} caption="Amani · Test" /></Band>
-          <Band grow bottom><Notice message="Cette version de test ne déclenche aucune alerte. En cas de danger immédiat, contactez les services d’urgence locaux." /></Band>
-        </Screen>:<VisitFlow request={request} join={appointment=>push({kind:'room',session:{appointment}})} key={top.kind+'-'+stack.length} route={top} visits={visits} signedIn={canResume}
+        top.kind==='help'?<HelpScreen contacts={[]} onCall={()=>{}} onBack={close}
+          onGrounding={()=>push({kind:'grounding'})}/>:
+        top.kind==='grounding'?<GroundingScreen onBack={close} onHelp={close}
+          onBreathe={()=>push({kind:'calm'})}/>:
+        top.kind==='calm'?<BreathingScreen onDone={close}/>:
+        <VisitFlow request={request} join={appointment=>push({kind:'room',session:{appointment}})} key={top.kind+'-'+stack.length} route={top} visits={visits} signedIn={canResume}
           push={push} back={close} tab={tab} login={login} help={()=>push({kind:'help'})}
           busy={value=>{locked.current=value;}}
           finish={confirmed=>{setTarget(t=>({key:t.key+1,tab:'today'}));setStack([{kind:'requested',confirmed}]);}}/>}
