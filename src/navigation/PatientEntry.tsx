@@ -57,7 +57,8 @@ const session = createPatientSession(vault, api.post, ()=>Alert.alert(
   'Effacement local impossible','Avant de rouvrir Amani, effacez les données de l’application dans les paramètres Android.'
 ));
 const resumeTab=createResumeTab(SecureStore,'test');
-session.subscribe(()=>{void draftVault.reset();void resumeTab.reset();});
+export function resetNavigation(){void resumeTab.reset();}
+session.subscribe(()=>{void draftVault.reset();resetNavigation();});
 const profile = createPatientProfile(api.get, session.read);
 
 
