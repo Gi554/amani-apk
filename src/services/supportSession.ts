@@ -26,7 +26,9 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void,memory:
   function set(next:SupportState){state=next;notify(next);}
   function show(result:Awaited<ReturnType<Api['request']>>){
     if(result.state==='unavailable'){set({phase:'unavailable'});return;}
-    const sentAt=result.id===id&&state.sentAt?state.sentAt:Date.now();
+    // Only a confirmed answer can interrupt a countdown for a second request.
+    if(state.phase==='countdown'&&result.state==='PENDING')return;
+    const sentAt=result.id===id?memory.current?.state.sentAt??Date.now():Date.now();
     id=result.id;
     const waiting=result.state!=='ACKNOWLEDGED';
     set({phase:waiting?'waiting':'acknowledged',sentAt,
@@ -42,7 +44,7 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void,memory:
   }
   function begin(){
     if(!active||!['home','unconfirmed','unavailable'].includes(state.phase))return;
-    before={phase:'home'};
+    before=state;
     set({phase:'countdown'});
   }
   /** A new alert while the first one stays unanswered. Cancelling returns to the first one. */
@@ -53,6 +55,9 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void,memory:
   }
   async function confirm(){
     if(!active||state.phase!=='countdown')return;
+    // An older status check belongs to the previous alert only.
+    reading?.abort();
+    reading=undefined;
     const version=++attempt;
     set({phase:'sending'});
     try{
