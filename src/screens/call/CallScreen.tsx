@@ -1,8 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { StatusBar, StyleSheet, View } from 'react-native';
+import { StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AmaniText, Band, Button, HelpButton, PersonPhoto, VoiceLine } from '../../components';
-import { radii, spacing, useTheme } from '../../theme';
+import {
+  AmaniText,
+  Band,
+  Button,
+  HelpButton,
+  Notice,
+  PersonPhoto,
+  VoiceLine,
+} from '../../components';
+import { radii, sizes, spacing, useTheme } from '../../theme';
 import { MediaButtons, type MediaState } from './MediaButtons';
 
 export type CallStatus = 'connecting' | 'active' | 'reconnecting';
@@ -17,9 +25,15 @@ export interface CallScreenProps extends MediaState {
   elapsedMinutes: number;
   /** Durée prévue. Absente pour un appel hors rendez-vous. */
   plannedMinutes?: number;
+  /** Demander d'abord confirmation avec `EndCallSheet`. */
   onEnd: () => void;
   onHelp: () => void;
+  /** Par exemple un micro refusé. L'appel continue. */
+  error?: string | null;
 }
+
+/** En dessous, la photo rapetisse pour laisser la place au nom et aux boutons. */
+const SHORT_SCREEN = 800;
 
 /** Au-delà, l'attente est expliquée : rester sans nouvelles inquiète. */
 const LONG_WAIT = 40_000;
@@ -40,10 +54,12 @@ export function CallScreen({
   plannedMinutes,
   onEnd,
   onHelp,
+  error,
   ...media
 }: CallScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const short = useWindowDimensions().height < SHORT_SCREEN;
   const [longWait, setLongWait] = useState(false);
 
   useEffect(() => {
@@ -60,11 +76,18 @@ export function CallScreen({
         {remoteVideo ? (
           <View style={StyleSheet.absoluteFill}>{remoteVideo}</View>
         ) : (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <PersonPhoto name={professionalName} uri={photoUrl} size={190} />
+          <View
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingTop: insets.top + sizes.touch + spacing.md,
+            }}
+          >
+            <PersonPhoto name={professionalName} uri={photoUrl} size={short ? 116 : 190} />
             <VoiceLine
               voice={{ mood: 3, energy: status === 'active' ? 3 : 1, anxiety: 2, sleep: 3 }}
-              height={90}
+              height={short ? 64 : 90}
               animated={status === 'active'}
             />
           </View>
@@ -123,6 +146,7 @@ export function CallScreen({
               ? 'La connexion prend du temps. Vous pouvez attendre ici, ou terminer.'
               : statusText[status]}
         </AmaniText>
+        {error ? <Notice message={error} /> : null}
         <MediaButtons {...media} />
         <Button label="Terminer" variant="outline" onPress={onEnd} />
       </Band>
