@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createDistress } from '../src/services/distress.ts';
 import { createPatientSession } from '../src/services/patientSession.ts';
 function setup(post){
   let pair = {access:'old',refresh:'r'};
@@ -99,4 +100,48 @@ test('a late mutation result cannot enter a new session and writes are never ret
   });
   assert.equal(count,1);
   assert.equal(result.status,401);
+});
+
+const jwt=seconds=>'h.'+Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+seconds,name:'Ɖɔ'})).toString('base64url')+'.s';
+test('an expired session is renewed before the support request, which is sent once',async()=>{
+  const fresh=jwt(3600);
+  let renewals=0;
+  const {session}=setup(async()=>{renewals++;return {status:200,data:{access:fresh}}});
+  await session.login({access:jwt(-60),refresh:'r'});
+  const sent=[];
+  const api=createDistress(assert.fail,()=>session.write(async token=>{
+    sent.push(token);
+    return {status:201,data:{alert_id:5,status:'PENDING',escalation_count:0}};
+  }));
+  assert.equal((await api.request(true)).state,'PENDING');
+  assert.deepEqual(sent,[fresh]);
+  await session.write(async token=>{sent.push(token);return {status:200,data:null}});
+  assert.deepEqual(sent,[fresh,fresh]);assert.equal(renewals,1);
+});
+test('a refused write is not replayed, but the next attempt uses a renewed session',async()=>{
+  const {session}=setup(async()=>({status:200,data:{access:'new'}}));
+  const sent=[];
+  const send=async token=>{sent.push(token);return {status:token==='old'?401:201,data:null}};
+  assert.equal((await session.write(send)).status,401);
+  assert.deepEqual(sent,['old']);
+  assert.equal((await session.write(send)).status,201);
+  assert.deepEqual(sent,['old','new']);
+});
+test('without a renewal the server decides, after a revocation nothing is sent',async()=>{
+  const late=jwt(-60);
+  const offline=setup(async()=>{throw Error('offline')});
+  await offline.session.login({access:late,refresh:'r'});
+  const sent=[];
+  await offline.session.write(async token=>{sent.push(token);return {status:200,data:null}});
+  assert.deepEqual(sent,[late]);
+  const revoked=setup(async()=>({status:401,data:null}));
+  await revoked.session.login({access:late,refresh:'r'});
+  await assert.rejects(revoked.session.write(assert.fail),/session-ended/);
+});
+test('other refusals and timeouts neither renew nor replay a write',async()=>{
+  let renewals=0,sent=0;
+  const {session}=setup(async()=>{renewals++;return {status:200,data:{access:'new'}}});
+  await assert.rejects(session.write(async()=>{sent++;throw Error('timeout')}),/timeout/);
+  for(const status of [400,403,409,502,503])await session.write(async()=>{sent++;return {status,data:null}});
+  assert.equal(sent,6);assert.equal(renewals,0);
 });
