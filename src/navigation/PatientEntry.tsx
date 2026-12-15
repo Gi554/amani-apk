@@ -1,3 +1,6 @@
+import {NotificationCenter} from './NotificationCenter';
+import {createNotifications} from '../services/notifications';
+import {createPreferences} from '../services/notificationPreferences';
 import {VisitFlow, createVisits, type Visit} from './VisitFlow';
 import {createDashboard, PatientDashboard} from './PatientDashboard';
 import { useEffect, useRef, useState } from 'react';
@@ -38,7 +41,10 @@ const dashboard=createDashboard(
 
 const visits=createVisits(directory,dashboard.consultations,
   (path,signal)=>session.read(token=>api.get(path,{signal,token})),write('post'),origin);
-type Route = Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
+const readPatient=(path:string,signal?:AbortSignal)=>session.read(token=>api.get(path,{signal,token}));
+const notices=createNotifications(readPatient,write('post'));
+const preferences=createPreferences(readPatient,write('patch'));
+type Route = {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
 export function PatientEntry() {
@@ -78,11 +84,15 @@ export function PatientEntry() {
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
     <Modal visible={!!top} onRequestClose={close} animationType="slide">
       {top && <SafeAreaProvider>
-        {top.kind==='account'||top.kind==='help'?<Screen key={top.kind}>
+        {top.kind==='notifications'||top.kind==='settings'?<NotificationCenter key={top.kind}
+          settings={top.kind==='settings'} notices={notices} preferences={preferences} back={close}
+          lock={value=>{locked.current=value;}} configure={()=>push({kind:'settings'})}
+          agenda={()=>push({kind:'agenda'})} talk={()=>tab('talk')}/>:
+        top.kind==='account'||top.kind==='help'?<Screen key={top.kind}>
           <Band top color="sky"><TopBar onBack={close} caption="Amani · Test" /></Band>
           <Band grow bottom style={{gap:spacing.md}}>
             {top.kind === 'help' && <Notice message="Cette version de test ne déclenche aucune alerte. En cas de danger immédiat, contactez les services d’urgence locaux." />}
-            {top.kind === 'account' && <Account signedOut={() => {
+            {top.kind === 'account' && <Account notifications={()=>push({kind:'notifications'})} signedOut={() => {
               setCanResume(false);
               setStack([]);
             }} />}
@@ -116,7 +126,7 @@ function useLoad<T>(fetchData:(signal:AbortSignal)=>Promise<T>) {
   return {data,status};
 }
 
-function Account({signedOut}:{signedOut:()=>void}) {
+function Account({signedOut,notifications}:{notifications:()=>void;signedOut:()=>void}) {
   const {data,status} = useLoad(profile);
   const [failed,setFailed] = useState(false);
   return <>
@@ -124,6 +134,7 @@ function Account({signedOut}:{signedOut:()=>void}) {
     {status}
     {data && <AmaniText variant="heading">{data.displayName}</AmaniText>}
     {failed && <Notice message="Impossible de supprimer la session de cet appareil. Réessayez." />}
+    <Button label="Notifications" onPress={notifications}/>
     <Button label="Se déconnecter" variant="outline" onPress={async()=>{
       try { await session.logout(); signedOut(); } catch { setFailed(true); }
     }} />
