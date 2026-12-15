@@ -3,6 +3,7 @@ export * from './actions/HelpButton';
 export * from './actions/IconButton';
 export * from './actions/PressableScale';
 export * from './actions/TextLink';
+export * from './audio';
 export * from './brand';
 export * from './feedback/Dialogs';
 export * from './feedback/LoadingMark';

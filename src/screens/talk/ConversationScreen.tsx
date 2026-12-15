@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, TextInput, View } from 'react-native';
+import { BackHandler, FlatList, TextInput, View } from 'react-native';
 import {
   AmaniText,
   Band,
@@ -11,12 +11,15 @@ import {
   LoadingMark,
   Notice,
   Screen,
+  Sheet,
+  TextLink,
   TopBar,
 } from '../../components';
 import { borders, radii, sizes, spacing, useTheme } from '../../theme';
 import { MessageBubble } from './MessageBubble';
 import { ReportSheet, type ReportReason } from './ReportSheet';
 import type { ChatMessage, ChatQuota } from './types';
+import { VoiceComposer, type VoiceRecording } from './VoiceComposer';
 
 export interface ConversationScreenProps {
   name: string;
@@ -47,6 +50,8 @@ export interface ConversationScreenProps {
   initialDraft?: string;
   /** À garder en mémoire seulement, par conversation. Vide après un envoi confirmé. */
   onDraftChange?: (text: string) => void;
+  /** Absent : pas de bouton micro. L'appelant efface l'enregistrement en quittant l'écran. */
+  voice?: VoiceRecording;
 }
 
 const dayOf = (iso: string) =>
@@ -78,6 +83,7 @@ export function ConversationScreen({
   sendingPaused,
   initialDraft = '',
   onDraftChange,
+  voice,
 }: ConversationScreenProps) {
   const { colors, typography } = useTheme();
   const [draft, setDraft] = useState(initialDraft);
@@ -92,6 +98,21 @@ export function ConversationScreen({
   const exhausted = limited !== null && limited.remaining <= 0;
   const retry = onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined;
   const empty = messages.length === 0;
+  const voiceActive = voice !== undefined && voice.status !== 'idle';
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => (voiceActive ? setLeaving(true) : onBack());
+
+  useEffect(() => {
+    if (!voiceActive) {
+      setLeaving(false);
+      return;
+    }
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setLeaving(true);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [voiceActive]);
 
   useEffect(() => {
     keepDraft.current?.(draft);
@@ -135,12 +156,17 @@ export function ConversationScreen({
               {quotaText(limited)}
             </AmaniText>
           ) : null}
-          {!exhausted ? attachmentControl?.(sending) : null}
+          {!exhausted && !voiceActive ? attachmentControl?.(sending) : null}
+          {voice && voiceActive ? (
+            <VoiceComposer recording={voice} sendingPaused={Boolean(sendingPaused) || exhausted} />
+          ) : voice?.error ? (
+            <Notice message={voice.error} />
+          ) : null}
           {exhausted ? (
             onUnlock ? (
               <Button label="Voir comment continuer" onPress={onUnlock} />
             ) : null
-          ) : (
+          ) : voiceActive ? null : (
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs }}>
               <TextInput
                 accessibilityLabel={group ? `Message au groupe ${name}` : `Message à ${name}`}
@@ -164,20 +190,30 @@ export function ConversationScreen({
                   fontSize: typography.body.fontSize,
                 }}
               />
-              <IconButton
-                icon="send"
-                label={sending ? 'Envoi en cours' : 'Envoyer'}
-                solid
-                disabled={!draft.trim() || sending || Boolean(sendingPaused)}
-                onPress={send}
-              />
+              {voice && !draft.trim() && !sending ? (
+                <IconButton
+                  icon="mic"
+                  label="Enregistrer un message vocal"
+                  solid
+                  disabled={Boolean(sendingPaused)}
+                  onPress={voice.onStart}
+                />
+              ) : (
+                <IconButton
+                  icon="send"
+                  label={sending ? 'Envoi en cours' : 'Envoyer'}
+                  solid
+                  disabled={!draft.trim() || sending || Boolean(sendingPaused)}
+                  onPress={send}
+                />
+              )}
             </View>
           )}
         </Band>
       }
     >
       <Band color="rose" top style={{ paddingBottom: spacing.xs }}>
-        <TopBar onBack={onBack} right={<HelpButton onPress={onHelp} />} />
+        <TopBar onBack={leave} right={<HelpButton onPress={onHelp} />} />
         <AmaniText variant="heading" numberOfLines={1}>
           {name}
         </AmaniText>
@@ -254,6 +290,24 @@ export function ConversationScreen({
           onClose={() => setReported(null)}
         />
       ) : null}
+      <Sheet
+        visible={leaving}
+        title="Quitter sans envoyer ?"
+        onClose={() => setLeaving(false)}
+      >
+        <AmaniText style={{ marginBottom: spacing.md }}>
+          Votre message vocal sera effacé de ce téléphone.
+        </AmaniText>
+        <Button label="Rester ici" onPress={() => setLeaving(false)} />
+        <TextLink
+          align="center"
+          label="Effacer et quitter"
+          onPress={() => {
+            voice?.onDiscard();
+            onBack();
+          }}
+        />
+      </Sheet>
     </Screen>
   );
 }
