@@ -1,3 +1,4 @@
+import type {PushControl} from '../../navigation/usePush';
 import {
   AmaniText,
   Band,
@@ -42,6 +43,7 @@ const rows: readonly { key: keyof NotificationPreferences; label: string; descri
   ];
 
 export interface NotificationSettingsScreenProps {
+  pushControl?: PushControl;
   preferences: NotificationPreferences | null;
   onChange: (patch: Partial<NotificationPreferences>) => void;
   onBack: () => void;
@@ -54,6 +56,7 @@ export function NotificationSettingsScreen({
   preferences,
   onChange,
   onBack,
+  pushControl,
   saving = false,
   error,
   onRetry,
@@ -72,6 +75,17 @@ export function NotificationSettingsScreen({
             message={error}
             action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
           />
+        ) : null}
+        {pushControl?.state === 'unknown' ? (
+          <Notice message="État des notifications Android inconnu." action={{label:'Désactiver sur ce téléphone',onPress:()=>pushControl.change(false)}} />
+        ) : pushControl ? (
+          <SwitchRow label="Notifications sur ce téléphone"
+            description={pushControl.state === 'denied'
+              ? 'Vérifiez les autorisations dans les paramètres Android.'
+              : 'Pour les appels et les rappels, même quand Amani est fermée.'}
+            value={pushControl.state === 'on'}
+            disabled={saving || pushControl.state === 'busy'}
+            onChange={pushControl.change} />
         ) : null}
         {preferences ? (
           <Divided>

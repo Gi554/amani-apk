@@ -1,3 +1,5 @@
+import {usePush} from './usePush';
+import type {PushRegistry} from '../services/pushRegistration';
 import {createCallEvents} from '../services/liveChat';
 import {createResumeTab} from '../services/resumeTab';
 import {draftVault} from './draftVault';
@@ -85,13 +87,13 @@ const personalData=createAccountData(readPatient,write('post'));
 type Route = {kind:'language'} | {kind:'after'} | {kind:'reflection'} | {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
-type EntryProps={support?:SupportAccess;prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean};
+type EntryProps={pushRegistry?:PushRegistry;support?:SupportAccess;prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean};
 export function PatientEntry(props:EntryProps){
   const boundary=useSyncExternalStore(session.subscribe,session.boundary);
   return <PatientRoutes key={boundary} {...props}/>;
 }
 
-function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
+function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
   const { loaded, error } = useAmaniFonts();
   const selectLanguage=(value:string)=>change({language:languageOf(value)});
   const [stack, setStack] = useState<Route[]>([]);
@@ -136,6 +138,7 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
     return () => { live = false; };
   }, []);
   useEffect(()=>{if(!canResume)forgetSupport();},[canResume]);
+  const pushControl=usePush(canResume?pushRegistry:undefined);
   const supportBack=useRef<()=>void>(()=>{});
   const access=canResume&&support?.verifiedContacts.length?support:undefined;
   const paymentBack=useRef<()=>void>(()=>{});
@@ -194,7 +197,7 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
           saved={()=>{refreshIdentity(n=>n+1);close();}}/>:
         top.kind==='identity'?<Identity back={close} lock={value=>{locked.current=value;}}
           done={()=>{refreshIdentity(n=>n+1);setStack(old=>old.slice(0,-1));}}/>:
-        top.kind==='notifications'||top.kind==='settings'?<NotificationCenter discreet={prefs.discreet} key={top.kind}
+        top.kind==='notifications'||top.kind==='settings'?<NotificationCenter pushControl={pushControl} discreet={prefs.discreet} key={top.kind}
           settings={top.kind==='settings'} notices={notices} preferences={preferences} back={close}
           lock={value=>{locked.current=value;}} configure={()=>push({kind:'settings'})}
           agenda={()=>push({kind:'agenda'})} talk={()=>tab('talk')} groups={()=>{setTarget(t=>({key:t.key+1,tab:'talk',groups:true}));setStack([]);}}/>:

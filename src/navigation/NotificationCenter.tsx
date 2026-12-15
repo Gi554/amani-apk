@@ -1,3 +1,4 @@
+import type {PushControl} from './usePush';
 import {redact} from '../services/devicePreferences';
 import {useEffect,useRef,useState} from 'react';
 import {Alert} from 'react-native';
@@ -5,7 +6,7 @@ import {NotificationsScreen,NotificationSettingsScreen,type NotificationPreferen
 import type {createNotifications} from '../services/notifications';
 import type {createPreferences} from '../services/notificationPreferences';
 
-type Props={discreet:boolean;
+type Props={pushControl?:PushControl;discreet:boolean;
   notices:ReturnType<typeof createNotifications>;
   preferences:ReturnType<typeof createPreferences>;
   settings:boolean;
@@ -15,7 +16,7 @@ type Props={discreet:boolean;
   talk:()=>void;groups:()=>void;
   lock:(value:boolean)=>void;
 };
-export function NotificationCenter({discreet,notices,preferences,settings,back,configure,agenda,talk,groups,lock}:Props){
+export function NotificationCenter({pushControl,discreet,notices,preferences,settings,back,configure,agenda,talk,groups,lock}:Props){
   const [items,setItems]=useState<InboxItem[]>([]);
   const [choices,setChoices]=useState<NotificationPreferences|null>(null);
   const [loading,setLoading]=useState(true);
@@ -58,7 +59,7 @@ export function NotificationCenter({discreet,notices,preferences,settings,back,c
     });
   }
   const common={error,onRetry:()=>retry(n=>n+1),onBack:back};
-  if(settings)return <NotificationSettingsScreen {...common} preferences={choices} saving={loading}
+  if(settings)return <NotificationSettingsScreen {...common} pushControl={pushControl} preferences={choices} saving={loading}
     onChange={value=>void run(async()=>setChoices(await preferences.change(value)))}/>;
   return <NotificationsScreen {...common} items={discreet?items.map(redact):items} loading={loading} onOpen={open}
     onOpenSettings={()=>{if(!pending.current)configure();}}
