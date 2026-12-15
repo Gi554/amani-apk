@@ -21,3 +21,18 @@ test('distinguishes empty history and failed reads',async()=>{
   assert.deepEqual(await createEmotionalJournal(async()=>({status:200,data:[]})).history(),[]);
   await assert.rejects(createEmotionalJournal(async()=>({status:503})).history(),/history-unavailable/);
 });
+test('editing preserves sharing status and sends all chosen words',async()=>{
+  const journal=createEmotionalJournal(null,()=>assert.fail(),async(path,body)=>{
+    assert.equal(path,'/api/patients/me/emotional-entries/2/');
+    assert.equal('visibility' in body,false);
+    assert.deepEqual(body.context_tags,['travail']);
+    return {status:200,data:{...body,id:2,local_date:'2026-12-15',visibility:'PRIVATE'}};
+  });
+  const saved=await journal.save({...entry,emotions:['calme'],contextTags:['travail']},2);
+  assert.deepEqual(saved.emotions,['calme']);
+  assert.deepEqual(saved.contextTags,['travail']);
+});
+test('refuses invalid edit instead of creating a second entry',async()=>{
+  const journal=createEmotionalJournal(null,()=>assert.fail(),()=>assert.fail());
+  await assert.rejects(journal.save(entry,-1),/invalid-id/);
+});

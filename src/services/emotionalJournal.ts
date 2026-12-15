@@ -1,37 +1,50 @@
-type Reply = {status:number; data:unknown};
-type Get = (path:string, signal?:AbortSignal) => Promise<Reply>;
-type Post = (path:string, payload:unknown) => Promise<Reply>;
-type Entry = {mood:number; anxiety:number; energy:number; sleep:number; note?:string};
-const path='/api/patients/me/emotional-entries/';
-const valid=(v:unknown):v is number => typeof v==='number' && Number.isInteger(v) && v>=1 && v<=5;
+type Reply = {status:number;data:unknown};
+type Get = (path:string,signal?:AbortSignal)=>Promise<Reply>;
+type Write = (path:string,payload:unknown)=>Promise<Reply>;
+type Score=1|2|3|4|5;
+type Entry = {mood:number;anxiety:number;energy:number;sleep:number;note?:string;
+  contextTags?:readonly string[];emotions?:readonly string[]};
+const root='/api/patients/me/emotional-entries/';
+const valid=(v:unknown):v is Score=>typeof v==='number'&&Number.isInteger(v)&&v>=1&&v<=5;
+function tags(value:unknown):string[]{
+  if(value==null)return [];
+  if(!Array.isArray(value)||value.length>10||!value.every(v=>typeof v==='string'))throw Error('invalid-tags');
+  return [...value];
+}
 function parse(value:unknown) {
   const row=value as Record<string,unknown>|null;
-  if (!row || typeof row.id!=='number' || typeof row.local_date!=='string' ||
-      !valid(row.mood_score) || !valid(row.anxiety_level) || !valid(row.energy_level) ||
-      !valid(row.sleep_quality) || !['PRIVATE','SHARED_WITH_PRO'].includes(String(row.visibility))) {
+  if(!row||typeof row.id!=='number'||typeof row.local_date!=='string'||
+      !valid(row.mood_score)||!valid(row.anxiety_level)||!valid(row.energy_level)||
+      !valid(row.sleep_quality)||!['PRIVATE','SHARED_WITH_PRO'].includes(String(row.visibility))) {
     throw new Error('invalid-entry');
   }
   return {id:row.id,date:row.local_date,mood:row.mood_score,anxiety:row.anxiety_level,
     energy:row.energy_level,sleep:row.sleep_quality,note:typeof row.note==='string'?row.note:'',
-    shared:row.visibility==='SHARED_WITH_PRO'};
+    shared:row.visibility==='SHARED_WITH_PRO',emotions:tags(row.emotions),contextTags:tags(row.context_tags)};
 }
-export function createEmotionalJournal(get:Get,post:Post) {
+export function createEmotionalJournal(get:Get,post:Write,patch?:Write) {
   async function history(signal?:AbortSignal) {
-    const {status,data}=await get(path,signal);
+    const {status,data}=await get(root,signal);
     const rows=Array.isArray(data)?data:(data as {results?:unknown}|null)?.results;
-    if (status!==200 || !Array.isArray(rows)) throw new Error('history-unavailable');
+    if(status!==200||!Array.isArray(rows))throw new Error('history-unavailable');
     return rows.map(parse);
   }
-  async function save(entry:Entry) {
+  async function save(entry:Entry,id?:number) {
     const {mood,anxiety,energy,sleep,note=''}=entry;
-    if (![mood,anxiety,energy,sleep].every(valid) || Array.from(note).length>2000) {
-      throw new Error('invalid-entry');
+    if(![mood,anxiety,energy,sleep].every(valid)||Array.from(note).length>2000)throw new Error('invalid-entry');
+    const body={mood_score:mood,anxiety_level:anxiety,energy_level:energy,
+      sleep_quality:sleep,note,emotions:tags(entry.emotions),context_tags:tags(entry.contextTags)};
+    let reply:Reply;
+    if(id===undefined){
+      reply=await post(root,{...body,visibility:'PRIVATE'});
+    }else{
+      if(!patch||!Number.isSafeInteger(id)||id<=0)throw Error('invalid-id');
+      reply=await patch(root+id+'/',body);
     }
-    const reply=await post(path,{mood_score:mood,anxiety_level:anxiety,energy_level:energy,
-      sleep_quality:sleep,note,visibility:'PRIVATE'});
-    if (reply.status!==201) throw new Error('entry-not-saved');
+    if(reply.status!==(id===undefined?201:200))throw new Error('entry-not-saved');
     const created=parse(reply.data);
-    if (created.shared) throw new Error('unexpected-visibility');
+    if(id===undefined&&created.shared)throw new Error('unexpected-visibility');
+    if(id!==undefined&&created.id!==id)throw Error('wrong-entry');
     return created;
   }
   return {history,save};
