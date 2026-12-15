@@ -3,6 +3,7 @@ import {
   AmaniText,
   Band,
   Divided,
+  frenchDate,
   ListRow,
   LoadingMark,
   Notice,
@@ -30,7 +31,7 @@ export interface QuestionnairesScreenProps {
 
 export const resultDate = (iso: string | null): string =>
   iso
-    ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? frenchDate(new Date(iso), { day: 'numeric', month: 'long', year: 'numeric' })
     : 'Date inconnue';
 
 export function QuestionnairesScreen({

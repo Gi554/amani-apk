@@ -5,6 +5,7 @@ import {
   Band,
   Button,
   capitalize,
+  frenchDate,
   HelpButton,
   IconButton,
   LoadingMark,
@@ -41,7 +42,7 @@ export interface ConversationScreenProps {
 
 const dayOf = (iso: string) =>
   capitalize(
-    new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
+    frenchDate(new Date(iso), { weekday: 'long', day: 'numeric', month: 'long' }),
   );
 
 const quotaText = ({ limit, remaining }: ChatQuota) =>

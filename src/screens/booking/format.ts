@@ -1,4 +1,4 @@
-import { capitalize } from '../../components';
+import { capitalize, frenchDate } from '../../components';
 import type { Consultation, ConsultationMode } from './types';
 
 /** Jour local d'un instant, pour regrouper les créneaux. */
@@ -9,7 +9,7 @@ export const dayKey = (iso: string): string => {
 
 /** « jeu. 17 déc. » */
 export const shortDay = (iso: string): string =>
-  new Date(iso).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  frenchDate(new Date(iso), { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** « 14 h 30 » */
 export const hour = (iso: string): string => {
@@ -19,9 +19,7 @@ export const hour = (iso: string): string => {
 
 /** « Jeudi 17 décembre à 14 h 30 » */
 export const moment = (iso: string): string => {
-  const day = new Date(iso)
-    .toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
-    .replace(/ 1 /, ' 1er ');
+  const day = frenchDate(new Date(iso), { weekday: 'long', day: 'numeric', month: 'long' });
   return `${capitalize(day)} à ${hour(iso)}`;
 };
 

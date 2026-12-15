@@ -1,3 +1,5 @@
+import { frenchDate } from '../../components';
+
 /** Les dates du journal sont des jours locaux, au format `AAAA-MM-JJ`. */
 const parse = (date: string): Date => {
   const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
@@ -23,8 +25,8 @@ export const mondayOf = (date: string): string =>
 
 /** « mardi 15 décembre » */
 export const longDate = (date: string): string =>
-  parse(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  frenchDate(parse(date), { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** « 14 déc. » */
 export const shortDate = (date: string): string =>
-  parse(date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  frenchDate(parse(date), { day: 'numeric', month: 'short' });
