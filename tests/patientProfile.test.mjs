@@ -18,3 +18,7 @@ test('does not display incomplete profiles',async()=>{
   await assert.rejects(createPatientProfile(async()=>({status:200,data:{id:1}}),read)(),/unexpected-profile/);
   await assert.rejects(createPatientProfile(async()=>({status:401}),read)(),/session-ended/);
 });
+test('distinguishes the messaging account from the patient record',async()=>{
+  const load=createPatientProfile(async()=>({status:200,data:{id:7,user_id:19,use_pseudonym:true}}),read);
+  assert.equal((await load()).userId,'19');
+});

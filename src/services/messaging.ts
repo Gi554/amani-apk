@@ -26,10 +26,12 @@ export function createMessaging(get:Get,post:Post) {
     return rows(await get(root+'conversations/',signal)).map(value=>{
       const row=value as Record<string,unknown>|null;
       const participants=Array.isArray(row?.participants)?row.participants:[];
-      return {id:uuid(row?.id),name:typeof row?.name==='string'?row.name:'',
+      const pro=row?.type==='PRIVATE'?participants.find(p=>['PROFESSIONAL','VOLUNTEER'].includes(p?.role)):null;
+      const professional=pro?.id?String(pro.id):null;
+      return {id:uuid(row?.id),professional,name:typeof row?.name==='string'&&!row.name.includes('@')?row.name:'',
         unread:typeof row?.unread_count==='number'?row.unread_count:0,
         participants:participants.map(p=>({
-          id:String(p?.id??''),name:typeof p?.profile?.display_name==='string'?p.profile.display_name:'',
+          id:String(p?.id??''),name:typeof p?.profile?.display_name==='string'&&!p.profile.display_name.includes('@')?p.profile.display_name:'',
         }))};
     });
   }
@@ -52,5 +54,14 @@ export function createMessaging(get:Get,post:Post) {
       return message(reply.data,id);
     } finally { pending.delete(id); }
   }
-  return {conversations,history,send};
+  async function quota(professional:string,signal?:AbortSignal){
+    if(!/^[1-9]\d*$/.test(professional))throw Error('invalid-professional');
+    const reply=await get(root+'chat-quota/?professional_user_id='+professional,signal);
+    const q=reply.data as Record<string,unknown>|null;
+    if(reply.status!==200||typeof q?.unlocked!=='boolean'||typeof q.limit!=='number'||
+      typeof q.remaining!=='number'||!Number.isSafeInteger(q.limit)||!Number.isSafeInteger(q.remaining)||
+      q.limit<0||q.remaining<0||q.remaining>q.limit)throw Error('quota-unavailable');
+    return {limit:q.limit,remaining:q.remaining,unlocked:q.unlocked};
+  }
+  return {conversations,history,send,quota};
 }

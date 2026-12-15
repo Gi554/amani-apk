@@ -16,6 +16,7 @@ export function createPatientProfile(get: Get, read: Read) {
       text(p.display_name) || text(p.full_name) || text(p.first_name);
     return {
       id: String(p.id),
+      ...(typeof p.user_id==='number' && Number.isSafeInteger(p.user_id) && p.user_id>0 ? {userId:String(p.user_id)} : {}),
       displayName: displayName || 'Patient',
       usesPseudonym: p.use_pseudonym,
       avatarUrl: p.use_pseudonym ? null : text(p.avatar_url) || null,

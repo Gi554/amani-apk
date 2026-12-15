@@ -46,9 +46,9 @@ export function PatientEntry() {
   const [stack, setStack] = useState<Route[]>([]);
   const top = stack.at(-1);
   const locked=useRef(false);
-  const [target,setTarget]=useState<{key:number;tab:Exclude<TabKey,'talk'>}>({key:0,tab:'today'});
+  const [target,setTarget]=useState<{key:number;tab:TabKey}>({key:0,tab:'today'});
   function tab(value:TabKey){
-    if(value==='talk'){setStack([{kind:'home'}]);return;}
+    if(!canResume && value==='talk'){setStack([{kind:'home'}]);return;}
     if(!canResume && value==='journal'){login();return;}
     if(!canResume && value==='breathe'){login();return;}
     setTarget(t=>({key:t.key+1,tab:value}));
