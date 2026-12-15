@@ -14,6 +14,11 @@ import {
   TopBar,
 } from '../../components';
 import { borders, radii, sizes, spacing, useTheme } from '../../theme';
+import {
+  AttachmentPreviewSheet,
+  AttachmentSourceSheet,
+  type AttachmentPicker,
+} from './AttachmentSheets';
 import { MessageBubble } from './MessageBubble';
 import { ReportSheet, type ReportReason } from './ReportSheet';
 import type { ChatMessage, ChatQuota } from './types';
@@ -32,6 +37,8 @@ export interface ConversationScreenProps {
   quota?: ChatQuota | null;
   onUnlock?: () => void;
   attachmentControl?: (sending: boolean) => React.ReactNode;
+  /** Choix puis aperçu intégrés à l'écran. Remplace alors `attachmentControl`. */
+  attachments?: AttachmentPicker;
   onOpenAttachment?: (id: string) => void;
   /** Envoie le motif choisi. Vrai si le serveur a confirmé le signalement. */
   onReport?: (id: string, reason: ReportReason) => Promise<boolean>;
@@ -69,6 +76,7 @@ export function ConversationScreen({
   quota,
   onUnlock,
   attachmentControl,
+  attachments,
   onOpenAttachment,
   onReport,
   loading = false,
@@ -85,6 +93,12 @@ export function ConversationScreen({
   keepDraft.current = onDraftChange;
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const choose = () => {
+    const [only, ...others] = attachments?.sources ?? [];
+    if (only && others.length === 0) attachments?.onPick(only);
+    else setChoosing(true);
+  };
   const [reported, setReported] = useState<string | null>(null);
   // La liste est inversée : elle s'ouvre sur le dernier message sans défilement à calculer.
   const newestFirst = useMemo(() => [...messages].reverse(), [messages]);
@@ -125,6 +139,7 @@ export function ConversationScreen({
               }
             />
           ) : null}
+          {attachments?.error ? <Notice message={attachments.error} /> : null}
           {limited ? (
             <AmaniText
               variant="caption"
@@ -142,6 +157,14 @@ export function ConversationScreen({
             ) : null
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs }}>
+              {attachments && attachments.sources.length > 0 ? (
+                <IconButton
+                  icon="attach"
+                  label="Joindre un fichier"
+                  disabled={sending || Boolean(sendingPaused)}
+                  onPress={choose}
+                />
+              ) : null}
               <TextInput
                 accessibilityLabel={group ? `Message au groupe ${name}` : `Message à ${name}`}
                 placeholder="Votre message"
@@ -246,6 +269,24 @@ export function ConversationScreen({
           }}
         />
       )}
+      {attachments && choosing ? (
+        <AttachmentSourceSheet
+          sources={attachments.sources}
+          onPick={attachments.onPick}
+          onClose={() => setChoosing(false)}
+        />
+      ) : null}
+      {attachments?.pending ? (
+        <AttachmentPreviewSheet
+          key={attachments.pending.id}
+          attachment={attachments.pending}
+          recipient={name}
+          group={group}
+          sendingPaused={Boolean(sendingPaused) || exhausted}
+          onSend={attachments.onSend}
+          onDiscard={attachments.onDiscard}
+        />
+      ) : null}
       {reported !== null && onReport ? (
         <ReportSheet
           key={reported}
