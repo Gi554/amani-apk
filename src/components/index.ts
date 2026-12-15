@@ -15,6 +15,7 @@ export * from './forms/TextField';
 export * from './icons/Icon';
 export type { IconName } from './icons/iconPaths';
 export * from './illustrations/DuoIllustration';
+export * from './illustrations/KnotIllustration';
 export * from './layout/Band';
 export * from './layout/Screen';
 export * from './layout/TopBar';
