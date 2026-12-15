@@ -39,10 +39,16 @@ export function createJournalExport(get:Get){
             if(typeof row.content!=='string')throw Error('invalid-page');
             entries.push({date,heading:typeof row.title==='string'&&row.title.trim()?row.title:'Page écrite',body:row.content});
           }else{
+            if(options.pages&&typeof row.note==='string'&&row.note.trim()){
+              entries.push({date,heading:'Note du jour',body:row.note});
+            }
+            if(!options.voices)continue;
             const values=[row.mood_score,row.energy_level,row.anxiety_level,row.sleep_quality];
             if(!values.every(n=>Number.isInteger(n)&&n>=1&&n<=5))throw Error('invalid-score');
             const body=values.map((n,i)=>['Humeur','Énergie','Tension','Sommeil'][i]+' '+n+'/5').join('    ·    ');
-            entries.push({date,heading:'Voix du jour',body});
+            const labels=[row.emotions,row.context_tags].flatMap(list=>Array.isArray(list)?
+              list.filter(item=>typeof item==='string'):[]);
+            entries.push({date,heading:'Voix du jour',body:labels.length?body+'\n'+labels.join(' · '):body});
           }
         }
         if(!result?.next)return;
@@ -50,7 +56,7 @@ export function createJournalExport(get:Get){
       }
       throw Error('incomplete-history');
     }
-    if(options.voices)await load('emotional-entries');
+    if(options.voices||options.pages)await load('emotional-entries');
     if(options.pages)await load('journal-notes');
     if(!entries.length)throw Error('empty-journal');
     return entries.sort((a,b)=>a.date.localeCompare(b.date));

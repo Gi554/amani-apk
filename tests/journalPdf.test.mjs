@@ -18,6 +18,7 @@ test('requests only selected categories, bounds by date and drops private notes'
 test('reads paginated writing only when selected, including month boundaries',async()=>{
   let n=0;
   const collect=createJournalExport(async path=>{
+    if(path.includes('emotional-entries'))return {status:200,data:[]};
     assert.ok(path.includes('journal-notes/?from=2026-02-28&to=2026-05-31'));
     return {status:200,data:{results:[{id:++n,local_date:'2026-03-01',content:'demo'}],next:n===1?'next':null}};
   });
@@ -31,4 +32,15 @@ test('writes an encrypted PDF with no readable journal text',async()=>{
   assert.ok(bytes.includes('/Encrypt'));
   assert.ok(bytes.includes('/AESV3'));
   assert.ok(!bytes.includes('Exemple confidentiel'));
+});
+test('separates daily words from private writing',async()=>{
+  const collect=createJournalExport(async path=>({status:200,data:path.includes('journal-notes')?[]:
+    [{...voice,emotions:['calme'],context_tags:['famille']}]}));
+  const select=(voices,pages)=>collect({range:'all',voices,pages},undefined,new Date(2026,5,1));
+  const days=await select(true,false);
+  assert.match(days[0].body,/calme · famille/);
+  assert.ok(!days[0].body.includes('private'));
+  const texts=await select(false,true);
+  assert.equal(texts[0].body,'private');
+  assert.equal(texts.length,1);
 });
