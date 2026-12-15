@@ -28,7 +28,7 @@ export function useIncoming(api:Calls,enabled:boolean,accept:(call:Ring)=>void){
   },[api,enabled,accept]);
 }
 
-type Props={session:Session;api:Calls;exit:()=>void;onBack:MutableRefObject<()=>void>;
+type Props={session:Session;api:Calls;exit:(connected:boolean)=>void;onBack:MutableRefObject<()=>void>;
   profile:(signal?:AbortSignal)=>Promise<{displayName:string}>};
 
 export function Room({session,api,exit,onBack,profile}:Props){
@@ -54,7 +54,7 @@ export function Room({session,api,exit,onBack,profile}:Props){
     if(!alive.current)return;
     alive.current=false;
     peer.current?.stop();
-    exit();
+    exit(started.current>0);
   }
   async function end(){
     if(ending.current||pending.current)return;

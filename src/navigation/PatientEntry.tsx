@@ -1,3 +1,5 @@
+import {AfterCallScreen} from '../screens/call';
+import {PageEditorScreen,type PageValues} from '../screens/journal';
 import {createAccountData} from '../services/accountData';
 import {PersonalData} from './PersonalData';
 import {HelpScreen,GroundingScreen} from '../screens/help';
@@ -64,7 +66,7 @@ const identity=createIdentity(readPatient,write('patch'));
 const calls=createCalls(readPatient,write('post'));
 const history=createPaymentHistory(readPatient);
 const personalData=createAccountData(readPatient,write('post'));
-type Route = {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
+type Route = {kind:'after'} | {kind:'reflection'} | {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
 export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean}) {
@@ -108,6 +110,17 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
     setStack(old=>old.length?old:[{kind:'room',session:{incoming}}]);
   },[]);
   useIncoming(calls,!hidden&&canResume&&!top,receive);
+  function dismiss(){
+    if(locked.current)return;
+    if(top?.kind==='room'){callBack.current();return;}
+    if(top?.kind==='reflection'){
+      Alert.alert('Quitter cette page ?', 'Le texte non enregistré sera perdu.',[
+        {text:'Continuer à écrire',style:'cancel'},{text:'Quitter',onPress:close}
+      ]);
+      return;
+    }
+    close();
+  }
   const login = () => push({ kind: canResume ? 'account' : 'login' });
   const home = () => push({ kind: 'home' });
   if (!loaded && !error) return null;
@@ -121,10 +134,17 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
       onAccount={()=>push({kind:'account'})} onTalk={home} onHelp={()=>push({kind:'help'})}/>:
     <OnboardingFlow skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
-    <Modal key={String(prefs.blockScreenshots)} visible={!!top} onRequestClose={top?.kind==='room'?()=>callBack.current():close} animationType="slide">
+    <Modal key={String(prefs.blockScreenshots)} visible={!!top} onRequestClose={dismiss} animationType="slide">
       {top && <SafeAreaProvider>
         {top.kind==='room'?<Room session={top.session} api={calls} profile={profile} onBack={callBack}
-          exit={()=>{setStack(old=>old.length>1?[{kind:'agenda'}]:[]);refreshIdentity(n=>n+1);}}/>:
+          exit={connected=>{
+            setStack(old=>connected?[{kind:'after'}]:old.length>1?[{kind:'agenda'}]:[]);
+            refreshIdentity(n=>n+1);
+          }}/>:
+        top.kind==='after'?<AfterCallScreen onWritePage={()=>push({kind:'reflection'})}
+          onHome={()=>tab('today')} onFindProfessional={home}/>:
+        top.kind==='reflection'?<Reflection back={close} lock={value=>{locked.current=value;}}
+          saved={()=>{refreshIdentity(n=>n+1);close();}}/>:
         top.kind==='identity'?<Identity back={close} lock={value=>{locked.current=value;}}
           done={()=>{refreshIdentity(n=>n+1);setStack(old=>old.slice(0,-1));}}/>:
         top.kind==='notifications'||top.kind==='settings'?<NotificationCenter discreet={prefs.discreet} key={top.kind}
@@ -258,4 +278,25 @@ function Payments({back}:{back:()=>void}){
   }
   return <PaymentsScreen payments={rows??[]} loading={!rows&&!failed} onContact={contact} onBack={back}
     error={failed?'Historique indisponible.':null} onRetry={()=>retry(n=>n+1)}/>;
+}
+
+function Reflection({back,saved,lock}:{back:()=>void;saved:()=>void;lock:(busy:boolean)=>void}){
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState<string|null>(null);
+  const pending=useRef(false);
+  async function save(values:PageValues){
+    if(pending.current)return;
+    pending.current=true;
+    lock(true);
+    setSaving(true);
+    setError(null);
+    let confirmed=false;
+    try{
+      await dashboard.pages.save(values);
+      confirmed=true;
+    }catch{setError('Enregistrement non confirmé. Vérifiez votre carnet avant de réessayer.');}
+    finally{pending.current=false;setSaving(false);lock(false);}
+    if(confirmed)saved();
+  }
+  return <PageEditorScreen onBack={back} onSave={save} saving={saving} error={error}/>;
 }
