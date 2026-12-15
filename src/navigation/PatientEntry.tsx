@@ -7,7 +7,9 @@ import {HelpScreen,GroundingScreen} from '../screens/help';
 import {BreathingScreen} from '../screens/breathe';
 import {saveReceipt} from './saveReceipt';
 import {PaymentsScreen,ReceiptScreen,hasReceipt} from '../screens/account';
-import {Linking} from 'react-native';
+import {View} from 'react-native';
+import {claimName,createPaymentClaim} from '../services/paymentClaim';
+import {ClaimScreen} from '../screens/account';
 import {createPaymentHistory} from '../services/paymentHistory';
 import type {Preferences} from '../services/devicePreferences';
 import {AccountScreen,PrivacyScreen} from '../screens/account';
@@ -67,6 +69,7 @@ const preferences=createPreferences(readPatient,write('patch'));
 const identity=createIdentity(readPatient,write('patch'));
 const calls=createCalls(readPatient,write('post'));
 const history=createPaymentHistory(readPatient);
+const submitClaim=createPaymentClaim(api.post);
 const personalData=createAccountData(readPatient,write('post'));
 type Route = {kind:'after'} | {kind:'reflection'} | {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
@@ -107,6 +110,7 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
     vault.read().then(tokens => { if (live) setCanResume(!!tokens); }).catch(() => {});
     return () => { live = false; };
   }, []);
+  const paymentBack=useRef<()=>void>(()=>{});
   const callBack=useRef<()=>void>(()=>{});
   const receive=useCallback((incoming:Ring)=>{
     setStack(old=>old.length?old:[{kind:'room',session:{incoming}}]);
@@ -114,6 +118,7 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
   useIncoming(calls,!hidden&&canResume&&!top,receive);
   function dismiss(){
     if(locked.current)return;
+    if(top?.kind==='payments'){paymentBack.current();return;}
     if(top?.kind==='room'){callBack.current();return;}
     if(top?.kind==='reflection'){
       Alert.alert('Quitter cette page ?', 'Le texte non enregistré sera perdu.',[
@@ -138,6 +143,9 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
     <Modal key={String(prefs.blockScreenshots)} visible={!!top} onRequestClose={dismiss} animationType="slide">
       {top && <SafeAreaProvider>
+        {stack.some(route=>route.kind==='payments')&&<View style={{flex:1,display:top.kind==='payments'?'flex':'none'}}>
+          <Payments back={close} dismiss={paymentBack} help={()=>push({kind:'help'})}/>
+        </View>}
         {top.kind==='room'?<Room session={top.session} api={calls} profile={profile} onBack={callBack}
           exit={connected=>{
             setStack(old=>connected?[{kind:'after'}]:old.length>1?[{kind:'agenda'}]:[]);
@@ -161,7 +169,7 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
             setStack([]);
             Alert.alert('Compte supprimé',cleared?'Vous êtes déconnecté.':'La session locale n’a pas pu être effacée. Effacez les données locales de l’application.');
           }}/>:
-        top.kind==='payments'?<Payments back={close}/>:
+        top.kind==='payments'?null:
         top.kind==='privacy'?<PrivacyScreen onBack={close} theme={prefs.theme} onThemeChange={theme=>change({theme})}
           discreet={{value:prefs.discreet,onChange:discreet=>change({discreet})}}
           lock={{value:prefs.lock,onChange:lock=>change({lock})}}
@@ -260,7 +268,9 @@ function Identity({back,done,lock}:{back:()=>void;done:()=>void;lock:(busy:boole
     }}/>;
 }
 
-function Payments({back}:{back:()=>void}){
+function Payments({back,dismiss,help}:{back:()=>void;dismiss:{current:()=>void};help:()=>void}){
+  const [claim,contact]=useState<string>();
+  const sending=useRef(false);
   const [selected,open]=useState<number>();
   const active=useRef(false);
   useEffect(()=>{active.current=true;return ()=>{active.current=false;};},[]);
@@ -274,13 +284,24 @@ function Payments({back}:{back:()=>void}){
       .catch(()=>{if(!c.signal.aborted)setFailed(true);});
     return ()=>c.abort();
   },[attempt]);
-  function contact(reference:string){
-    Alert.alert('Contacter Amani','Référence '+reference+'\nLe formulaire de contact va s’ouvrir dans votre navigateur. Aucune information de paiement ne sera transmise automatiquement.',[
-      {text:'Annuler',style:'cancel'},
-      {text:'Ouvrir le formulaire',onPress:()=>void Linking.openURL('https://amani-test.amanibj.com/contactus')
-        .catch(()=>Alert.alert('Ouverture impossible'))}
-    ]);
-  }
+  useEffect(()=>{
+    dismiss.current=()=>{
+      if(sending.current)return;
+      if(claim)Alert.alert('Fermer la réclamation ?','Le texte non envoyé sera perdu.',[
+        {text:'Continuer',style:'cancel'},{text:'Fermer',onPress:()=>contact(undefined)}
+      ]);
+      else if(selected)open(undefined);
+      else back();
+    };
+    return ()=>{dismiss.current=()=>{};};
+  },[back,dismiss,claim,selected]);
+  if(claim&&rows?.some(row=>row.reference===claim))return <ClaimScreen reference={claim} senderName={claimName}
+    onBack={()=>contact(undefined)} onHelp={help} onSend={async values=>{
+      if(sending.current)return 'failed';
+      sending.current=true;
+      try{return await submitClaim(claim,values);}
+      finally{sending.current=false;}
+    }}/>;
   const payment=rows?.find(row=>row.id===selected&&hasReceipt(row));
   if(payment)return <ReceiptScreen payment={payment} onReportProblem={contact}
     onBack={()=>open(undefined)} onExport={receipt=>saveReceipt(receipt,()=>active.current)}/>;
