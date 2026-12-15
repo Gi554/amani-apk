@@ -17,6 +17,8 @@ import { radii, spacing, useTheme } from '../../theme';
 export interface VoiceRecording {
   /** `ready` : enregistrement terminé, à écouter avant de l'envoyer. */
   status: 'idle' | 'recording' | 'ready';
+  /** Envoi en cours : l'écran ne propose plus d'effacer ni de quitter. */
+  sending?: boolean;
   /** Durée enregistrée, en secondes. */
   seconds: number;
   /** Volumes récents entre 0 et 1, du plus ancien au plus récent. Absent : aucun dessin. */
@@ -51,7 +53,7 @@ export function VoiceComposer({ recording, sendingPaused = false }: VoiceCompose
   const { colors } = useTheme();
   const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle');
   const { status, seconds, levels, maxSeconds, playback, error } = recording;
-  const sending = state === 'sending';
+  const sending = state === 'sending' || recording.sending === true;
 
   const send = async () => {
     if (sending || sendingPaused) return;
