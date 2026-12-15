@@ -1,0 +1,9 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'com.amani.reader'
+version = '1.0.0'
+android {
+  namespace "com.amani.reader"
+}
