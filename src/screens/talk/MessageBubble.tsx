@@ -1,5 +1,16 @@
 import { Pressable, View } from 'react-native';
-import { AmaniText, frenchTime, Icon, type IconName } from '../../components';
+import {
+  AmaniText,
+  audioClock,
+  AudioTrack,
+  frenchTime,
+  Icon,
+  Notice,
+  PlayButton,
+  spokenClock,
+  type AudioPlayback,
+  type IconName,
+} from '../../components';
 import { radii, sizes, spacing, useTheme } from '../../theme';
 import type { ChatMessage } from './types';
 
@@ -22,6 +33,8 @@ export interface MessageBubbleProps {
   onOpen?: (id: string) => void;
   /** Appui long sur un message reçu. */
   onReport?: (id: string) => void;
+  /** Pour un message vocal : l'écoute se fait dans la bulle. */
+  playback?: AudioPlayback;
 }
 
 export function MessageBubble({
@@ -30,6 +43,7 @@ export function MessageBubble({
   showAuthor = Boolean(message.authorName),
   onOpen,
   onReport,
+  playback,
 }: MessageBubbleProps) {
   const { colors } = useTheme();
   const { id, type, content, mine, date, read } = message;
@@ -39,6 +53,76 @@ export function MessageBubble({
   const open = attachment?.action && onOpen ? () => onOpen(id) : undefined;
   const report = !mine && onReport ? () => onReport(id) : undefined;
   const status = mine ? (read ? ', lu' : ', envoyé') : '';
+
+  const shape = {
+    minHeight: sizes.touch,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.bubble,
+    borderBottomLeftRadius: mine ? radii.bubble : 6,
+    borderBottomRightRadius: mine ? 6 : radii.bubble,
+    backgroundColor: mine ? colors.sky : colors.linen,
+  };
+
+  if (playback) {
+    const { status: listening, position, duration, onToggle, onSeek, error } = playback;
+    const started = listening === 'playing' || position > 0;
+    const clock = started ? position : duration;
+    return (
+      <Pressable
+        accessible={false}
+        onLongPress={report}
+        style={{
+          alignSelf: mine ? 'flex-end' : 'flex-start',
+          width: '84%',
+          marginBottom: spacing.sm,
+        }}
+      >
+        {showAuthor && !mine ? (
+          <AmaniText variant="captionStrong" style={{ marginBottom: 2, marginLeft: spacing.xs }}>
+            {author}
+          </AmaniText>
+        ) : null}
+        <View style={{ ...shape, paddingVertical: spacing.xs }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <PlayButton
+              status={listening}
+              subject={`le message vocal. ${mine ? 'Vous' : author}, ${timeOf(date)}${status}`}
+              onPress={onToggle}
+              onLongPress={report}
+              accessibilityActions={
+                report ? [{ name: 'report', label: 'Signaler ce message' }] : undefined
+              }
+              onAccessibilityAction={report}
+            />
+            <View style={{ flex: 1 }}>
+              <AudioTrack
+                seed={id}
+                position={position}
+                duration={duration}
+                onSeek={onSeek}
+                onLongPress={report}
+              />
+            </View>
+            {clock === null ? null : (
+              <AmaniText variant="captionStrong" accessibilityLabel={spokenClock(clock)}>
+                {audioClock(clock)}
+              </AmaniText>
+            )}
+          </View>
+          {error ? <Notice message={error} /> : null}
+        </View>
+        <AmaniText
+          variant="caption"
+          color="inkMuted"
+          align={mine ? 'right' : 'left'}
+          importantForAccessibility="no"
+          style={{ marginTop: 2, marginHorizontal: spacing.xs }}
+        >
+          {`${timeOf(date)}${status}`}
+        </AmaniText>
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
@@ -68,13 +152,8 @@ export function MessageBubble({
           alignItems: 'center',
           alignSelf: mine ? 'flex-end' : 'flex-start',
           gap: spacing.xs,
-          minHeight: sizes.touch,
           paddingVertical: spacing.sm,
-          paddingHorizontal: spacing.md,
-          borderRadius: radii.bubble,
-          borderBottomLeftRadius: mine ? radii.bubble : 6,
-          borderBottomRightRadius: mine ? 6 : radii.bubble,
-          backgroundColor: mine ? colors.sky : colors.linen,
+          ...shape,
         }}
       >
         {attachment ? <Icon name={attachment.icon} /> : null}
