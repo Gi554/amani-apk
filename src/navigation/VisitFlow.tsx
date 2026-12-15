@@ -1,0 +1,117 @@
+import {useEffect, useState} from 'react';
+import {Alert} from 'react-native';
+import {DirectoryScreen, ProfessionalScreen, type DirectoryProfile} from '../screens/directory';
+import {AgendaScreen, AppointmentScreen, SlotScreen, type BookingErrorReason, type Consultation,
+  type ConsultationMode} from '../screens/booking';
+import {AmaniText,Band,Button,Notice,Screen,TopBar,type TabKey} from '../components';
+import {spacing} from '../theme';
+import {createAvailability} from '../services/availability';
+import {createBooking} from '../services/booking';
+import type {createDirectory} from '../services/directory';
+import type {createConsultations} from '../services/consultations';
+
+export type Visit =
+  | {kind:'home'|'agenda'}
+  | {kind:'profile';slug:string}
+  | {kind:'slots';person:DirectoryProfile}
+  | {kind:'appointment';item:Consultation}
+  | {kind:'requested';confirmed:boolean};
+
+export function createVisits(directory:ReturnType<typeof createDirectory>,agenda:ReturnType<typeof createConsultations>,
+  read:Parameters<typeof createAvailability>[0],write:Parameters<typeof createBooking>[0],origin:string){
+  const adapt=(p:Awaited<ReturnType<typeof directory.detail>>):DirectoryProfile=>{
+    let photoUrl=null;
+    if(p.avatarUrl){
+      try{
+        const url=new URL(p.avatarUrl,origin);
+        if(url.origin===origin&&!url.username&&!url.password)photoUrl=url.href;
+      }catch{/* initials */}
+    }
+    return {...p,photoUrl};
+  };
+  return {
+    list:async(s:AbortSignal)=>(await directory.list(s)).map(adapt),
+    detail:async(slug:string,s:AbortSignal)=>adapt(await directory.detail(slug,s)),
+    slots:createAvailability(read),book:createBooking(write),agenda
+  };
+}
+type Props={
+  route:Visit; visits:ReturnType<typeof createVisits>;signedIn:boolean;
+  push:(route:Visit)=>void;back:()=>void;help:()=>void;login:()=>void;tab:(key:TabKey)=>void;
+  finish:(confirmed:boolean)=>void;busy:(value:boolean)=>void;
+};
+
+function useRequest<T>(fetcher:(s:AbortSignal)=>Promise<T>){
+  const [data,setData]=useState<T>();
+  const [error,setError]=useState<string|null>(null);
+  const [index,retry]=useState(0);
+  useEffect(()=>{
+    const c=new AbortController();
+    setData(undefined);setError(null);
+    fetcher(c.signal).then(value=>{if(!c.signal.aborted)setData(value);}).catch(()=>{
+      if(!c.signal.aborted)setError('Chargement impossible. Vérifiez votre connexion.');
+    });
+    return ()=>c.abort();
+  },[index]);
+  return {data,error,loading:data===undefined&&!error,onRetry:()=>retry(n=>n+1)};
+}
+
+export function VisitFlow(props:Props){
+  const {route,visits,push,tab,help,back}=props;
+  const [reason,setReason]=useState<BookingErrorReason|null>(null);
+  const [sending,setSending]=useState(false);
+  const request=useRequest(async signal=>{
+    switch(route.kind){
+      case 'home':return {people:await visits.list(signal)};
+      case 'profile':return {person:await visits.detail(route.slug,signal)};
+      case 'slots':return {slots:await visits.slots(route.person.slug,signal)};
+      case 'agenda':return {agenda:await visits.agenda.list(signal)};
+      default:return {};
+    }
+  });
+  const {data,error,loading,onRetry}=request;
+  const common={onBack:back,onHelp:help,onSelectTab:tab,error,loading,onRetry};
+  if(route.kind==='home')return <DirectoryScreen {...common} professionals={data?.people??[]}
+    onOpen={slug=>push({kind:'profile',slug})}/>;
+  if(route.kind==='profile')return <ProfessionalScreen {...common} profile={data?.person??null}
+    onBook={()=>{
+      if(!props.signedIn)return props.login();
+      if(data?.person)push({kind:'slots',person:data.person});
+    }}/>;
+  if(route.kind==='agenda')return <AgendaScreen {...common} consultations={data?.agenda??[]}
+    onFindProfessional={()=>push({kind:'home'})}
+    onOpen={id=>{
+      const item=data?.agenda?.find(r=>r.id===id);
+      if(item)push({kind:'appointment',item});
+    }}/>;
+  if(route.kind==='appointment')return <AppointmentScreen consultation={route.item} onBack={back} onHelp={help}
+    error={route.item.paymentRequired?'Paiement indisponible dans cette version de test.':null}/>;
+  if(route.kind==='slots'){
+    async function submit(id:number,mode:ConsultationMode){
+      const slot=data?.slots?.find(s=>s.id===id);
+      if(!slot||sending)return;
+      props.busy(true);setSending(true);setReason(null);
+      try{
+        const saved=await visits.book(slot,mode);
+        props.finish(saved.confirmed);
+      }catch(e){
+        const code=e instanceof Error?e.message:'';
+        setReason(code==='slot-conflict'||code==='booking-forbidden'?code:'check-agenda');
+      }finally{props.busy(false);setSending(false);}
+    }
+    return <SlotScreen professionalName={route.person.name} price={route.person.price} currency={route.person.currency}
+      slots={data?.slots??[]} loading={loading} loadError={error} onRetry={onRetry} error={reason}
+      submitting={sending} onBack={back} onSubmit={({slot,mode})=>Alert.alert('Demande de test',
+        'Cette action envoie une demande au serveur de test. Aucun paiement ne sera déclenché.',
+        [{text:'Annuler',style:'cancel'},{text:'Envoyer',onPress:()=>void submit(slot.id,mode)}])}/>;
+  }
+  if(route.kind!=='requested')return null;
+  return <Screen><Band color="rose" top bottom grow style={{gap:spacing.lg}}>
+    <TopBar onBack={()=>tab('today')}/>
+    <AmaniText variant="title">{route.confirmed?'Rendez-vous confirmé':'Demande envoyée'}</AmaniText>
+    {!route.confirmed&&<AmaniText>Vous pourrez suivre la réponse dans votre agenda.</AmaniText>}
+    <Notice message="Version de test. Aucun paiement effectué."/>
+    <Button label="Voir mon agenda" onPress={()=>push({kind:'agenda'})}/>
+    <Button label="Retour à aujourd’hui" variant="outline" onPress={()=>tab('today')}/>
+  </Band></Screen>;
+}

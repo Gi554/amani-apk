@@ -24,15 +24,15 @@ export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<R
 type Props={
   data:ReturnType<typeof createDashboard>;
   profile:(signal?:AbortSignal)=>Promise<{displayName:string}>;
-  onTalk:()=>void;onHelp:()=>void;onAccount:()=>void;
+  start:Exclude<TabKey,'talk'>;onAgenda:()=>void;onTalk:()=>void;onHelp:()=>void;onAccount:()=>void;
 };
-type Route='today'|'journal'|'breathe'|'check'|'saved'|'day'|'pages'|'write'|'appointment'|'tests';
+type Route='today'|'journal'|'breathe'|'check'|'saved'|'day'|'pages'|'write'|'tests';
 function today(){
   const d=new Date();
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 }
 function nextAppointment(rows:Awaited<ReturnType<Props['data']['consultations']['list']>>):NextAppointment|null {
-  const row=rows.filter(r=>r.date && Date.parse(r.date)>Date.now() && ['CONFIRMED','SCHEDULED'].includes(r.status))
+  const row=rows.filter(r=>r.date && Date.parse(r.date)>Date.now() && r.status==='CONFIRMED')
     .sort((a,b)=>Date.parse(a.date!)-Date.parse(b.date!))[0];
   if(!row?.date)return null;
   const when=new Date(row.date);
@@ -42,8 +42,8 @@ function nextAppointment(rows:Awaited<ReturnType<Props['data']['consultations'][
     details:[row.mode==='VIDEO'?'Vidéo':row.mode==='AUDIO'?'Audio':'Chat',row.minutes && row.minutes+' min'].filter(Boolean).join(' · ')};
 }
 
-export function PatientDashboard({data,profile,onAccount,onHelp,onTalk}:Props){
-  const [route,setRoute]=useState<Route>('today');
+export function PatientDashboard({data,profile,onAccount,onHelp,onTalk,start,onAgenda}:Props){
+  const [route,setRoute]=useState<Route>(start);
   const [days,setDays]=useState<JournalDay[]>([]);
   const [pages,setPages]=useState<JournalPage[]>([]);
   const [appointment,setAppointment]=useState<NextAppointment|null>(null);
@@ -129,13 +129,9 @@ export function PatientDashboard({data,profile,onAccount,onHelp,onTalk}:Props){
   if(route==='write')return <PageEditorScreen page={page} onBack={back} onSave={savePage} saving={saving} error={error}/>;
   if(route==='breathe')return <Pause onBack={back}/>;
   if(route==='tests')return <Tests data={data} onBack={back}/>;
-  if(route==='appointment'&&appointment)return <Screen><Band color="sky" top bottom grow style={{gap:spacing.lg}}>
-    <TopBar onBack={back}/><AmaniText variant="title">{appointment.day}</AmaniText>
-    <AmaniText variant="heading">{appointment.time}</AmaniText><AmaniText>{appointment.details}</AmaniText>
-  </Band></Screen>;
   return <HomeScreen displayName={name} appointment={appointment} voice={current??null} discreet
     onSelectTab={tab} onHelp={onHelp} onOpenAccount={onAccount} onCheckIn={check} onBreathe={()=>go('breathe')}
-    onOpenAppointment={()=>go('appointment')} onFindProfessional={onTalk} error={warning} onRetry={retry}/>;
+    onOpenAppointment={onAgenda} suggestions={[{id:'agenda',title:'Mon agenda',subtitle:'Retrouver mes rendez-vous',color:'sky',icon:'calendar'}]} onOpenSuggestion={onAgenda} onFindProfessional={onTalk} error={warning} onRetry={retry}/>;
 }
 
 function Pause({onBack}:{onBack:()=>void}){
