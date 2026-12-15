@@ -128,12 +128,11 @@ export function PatientDashboard({requests,discreet,groups,revision,edit,data,pr
   function saveDay(values:CheckInValues){
     const shared=values.shared===true && canShare;
     const save=shared?data.journal.saveAfterShareConfirmation:data.journal.save;
-    const submit=()=>void persist(async()=>{
+    void persist(async()=>{
       const saved=await save(values,day?.id);
       setDays(old=>[saved,...old.filter(d=>d.id!==saved.id)]);
       setDate(saved.date);setRoute('saved');
     });
-    confirmSharing('day',shared,submit);
   }
   async function savePage(values:PageValues){
     await persist(async()=>{
@@ -166,10 +165,10 @@ export function PatientDashboard({requests,discreet,groups,revision,edit,data,pr
   if(route==='day')return <DayScreen date={date} day={day??null} onBack={back} onWritePage={()=>write()}
     busy={saving||loading} error={error} onToggleShare={day?value=>confirmSharing('day',value,()=>void shareDay(value)):undefined}
     onEdit={day&&!day.shared?()=>go('check'):undefined}/>;
-  if(route==='check')return <CheckInScreen canShare={canShare} date={date} onExit={back} onSubmit={saveDay}
+  if(route==='check')return <CheckInScreen confirmsSharing canShare={canShare} date={date} onExit={back} onSubmit={saveDay}
     initial={day?{...day,emotions:[...day.emotions??[]],contextTags:[...day.contextTags??[]]}:undefined}
     submitting={saving} error={error}/>;
-  if(route==='saved'&&day)return <CheckInSavedScreen voice={day} onOpenJournal={()=>go('journal')}
+  if(route==='saved'&&day)return <CheckInSavedScreen shared={day.shared} voice={day} onOpenJournal={()=>go('journal')}
     onHome={()=>go('today')} onFindProfessional={onTalk} onBreathe={()=>go('breathe')} onHelp={onHelp}/>;
   if(route==='pages')return <PagesScreen pages={pages} onBack={back} onCreate={()=>write()}
     onOpen={id=>write(pages.find(p=>p.id===id))} loading={loading} error={warning} onRetry={retry}/>;
