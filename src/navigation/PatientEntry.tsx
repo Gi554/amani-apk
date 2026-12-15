@@ -39,7 +39,7 @@ function write(method:'post'|'patch'){
 }
 const dashboard=createDashboard(
   (path,signal)=>session.read(token=>api.get(path,{signal,token})),
-  write('post'),write('patch')
+  write('post'),write('patch'),origin
 );
 
 const visits=createVisits(directory,dashboard.consultations,

@@ -45,7 +45,7 @@ export function createLiveChat(get:Get,origin:string,connect:Connect=url=>new We
         ws.onclose=event=>{
           if(stopped || socket!==ws) return;
           socket=undefined;
-          if([1000,1008,4403].includes(event.code)){notify('disconnected');return;}
+          if([1000,1008,4403].includes(event.code)){notify('unavailable');return;}
           retry();
         };
       }catch{retry();}

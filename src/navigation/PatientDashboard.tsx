@@ -1,3 +1,4 @@
+import {createLiveChat} from '../services/liveChat';
 import {createNotifications} from '../services/notifications';
 import {createSupportGroups,createGroupDetail} from '../services/supportGroups';
 import { Inbox } from './Inbox';
@@ -18,13 +19,13 @@ import { createResources } from '../services/resources';
 
 type Reply={status:number;data:unknown};
 type Write=(path:string,body:unknown)=>Promise<Reply>;
-export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<Reply>,post:Write,patch:Write){
+export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<Reply>,post:Write,patch:Write,origin:string){
   return {
     journal:createEmotionalJournal(get,post,patch),
     pages:createPages(get,post,patch),
     consultations:createConsultations(get),
     groups:{invited:createSupportGroups(get),detail:createGroupDetail(get),notices:createNotifications(get,post)},
-    messages:createMessaging(get,post),
+    messages:createMessaging(get,post),live:createLiveChat(get,origin),
     library:createResources(get,post),
     tests:createQuestionnaires(get,post)
   };
@@ -136,7 +137,7 @@ export function PatientDashboard({groups,revision,edit,data,profile,onAccount,on
   if(route==='pages')return <PagesScreen pages={pages} onBack={back} onCreate={()=>write()}
     onOpen={id=>write(pages.find(p=>p.id===id))} loading={loading} error={warning} onRetry={retry}/>;
   if(route==='write')return <PageEditorScreen page={page} onBack={back} onSave={savePage} saving={saving} error={error}/>;
-  if(route==='talk')return <Inbox startGroups={groups&&start==='talk'} access={data.groups} edit={edit} revision={revision} api={data.messages} profile={profile} tab={tab} help={onHelp} directory={onTalk} agenda={onAgenda}/>
+  if(route==='talk')return <Inbox live={data.live} startGroups={groups&&start==='talk'} access={data.groups} edit={edit} revision={revision} api={data.messages} profile={profile} tab={tab} help={onHelp} directory={onTalk} agenda={onAgenda}/>
   if(route==='breathe')return <BreatheFlow library={data.library} tab={tab} help={onHelp} write={()=>write()}/>;
   if(route==='tests')return <QuestionnaireFlow tests={data.tests} back={back} tab={tab} help={onHelp} talk={onTalk} write={()=>write()}/>;
   return <HomeScreen displayName={name} appointment={appointment} voice={current??null} discreet
