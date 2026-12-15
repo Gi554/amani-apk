@@ -1,8 +1,8 @@
+import {usePrivateExport} from './usePrivateExport';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,BackHandler} from 'react-native';
 import {Asset} from 'expo-asset';
 import {File} from 'expo-file-system';
-import {StorageAccessFramework as files,EncodingType} from 'expo-file-system/legacy';
 import {getRandomValues} from 'expo-crypto';
 import {fromByteArray} from 'base64-js';
 import {JournalExportScreen,type JournalExportValues} from '../screens/journal';
@@ -10,6 +10,7 @@ import type {createJournalExport} from '../services/journalSelection';
 
 type Props={collect:ReturnType<typeof createJournalExport>;back:()=>void};
 export function JournalExport({collect,back}:Props){
+  const exportFile=usePrivateExport();
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const pending=useRef<AbortController|null>(null);
@@ -39,10 +40,7 @@ export function JournalExport({collect,back}:Props){
       const {journalPdf}=await import('../services/journalPdf');
       const bytes=await journalPdf(entries,password,await new File(asset.localUri).bytes());
       if(controller.signal.aborted)return;
-      const folder=await files.requestDirectoryPermissionsAsync();
-      if(!folder.granted||controller.signal.aborted)return;
-      const uri=await files.createFileAsync(folder.directoryUri,'carnet-'+Date.now(),'application/pdf');
-      await files.writeAsStringAsync(uri,fromByteArray(bytes),{encoding:EncodingType.Base64});
+      if(!await exportFile('carnet',fromByteArray(bytes)))return;
       Alert.alert('PDF protégé enregistré dans le dossier choisi.');
     }catch(e){
       setMessage(e instanceof Error&&e.message==='empty-journal'?'Aucune entrée pour cette sélection.':
