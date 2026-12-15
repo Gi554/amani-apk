@@ -27,6 +27,7 @@ export interface MessageBubbleProps {
 export function MessageBubble({ message, authorName, onOpen, onReport }: MessageBubbleProps) {
   const { colors } = useTheme();
   const { id, type, content, mine, date, read } = message;
+  const author = message.authorName ?? authorName;
   const attachment = type === 'TEXT' ? undefined : attachments[type];
   const text = type === 'TEXT' || !attachment ? content || 'Message non pris en charge' : null;
   const open = attachment?.action && onOpen ? () => onOpen(id) : undefined;
@@ -37,7 +38,7 @@ export function MessageBubble({ message, authorName, onOpen, onReport }: Message
     <Pressable
       accessible
       accessibilityRole={open ? 'button' : undefined}
-      accessibilityLabel={`${mine ? 'Vous' : authorName}, ${timeOf(date)}${status}. ${
+      accessibilityLabel={`${mine ? 'Vous' : author}, ${timeOf(date)}${status}. ${
         text ?? `${attachment?.label}${open ? `. ${attachment?.action}` : ''}`
       }`}
       accessibilityActions={report ? [{ name: 'report', label: 'Signaler ce message' }] : undefined}
@@ -50,6 +51,11 @@ export function MessageBubble({ message, authorName, onOpen, onReport }: Message
         marginBottom: spacing.sm,
       }}
     >
+      {message.authorName && !mine ? (
+        <AmaniText variant="captionStrong" style={{ marginBottom: 2, marginLeft: spacing.xs }}>
+          {message.authorName}
+        </AmaniText>
+      ) : null}
       <View
         style={{
           flexDirection: 'row',

@@ -14,6 +14,8 @@ export interface ChatMessage {
   content: string;
   /** Envoyé par la personne connectée. */
   mine: boolean;
+  /** Dans un groupe : nom affiché de l'auteur. */
+  authorName?: string;
   /** Date ISO. */
   date: string;
   read: boolean;
