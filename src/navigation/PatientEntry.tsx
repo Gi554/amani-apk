@@ -1,3 +1,4 @@
+import {createResumeTab} from '../services/resumeTab';
 import {draftVault} from './draftVault';
 import {SupportFlow,forgetSupport,type SupportAccess} from './SupportFlow';
 import {languages,languageOf,translation} from '../services/languages';
@@ -55,7 +56,8 @@ const vault = createSessionVault(SecureStore, 'test');
 const session = createPatientSession(vault, api.post, ()=>Alert.alert(
   'Effacement local impossible','Avant de rouvrir Amani, effacez les données de l’application dans les paramètres Android.'
 ));
-session.subscribe(()=>{void draftVault.reset();});
+const resumeTab=createResumeTab(SecureStore,'test');
+session.subscribe(()=>{void draftVault.reset();void resumeTab.reset();});
 const profile = createPatientProfile(api.get, session.read);
 
 
@@ -123,8 +125,9 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
     let live = true;
     session.available().then(async available=>{
       if(!live)return;
-      if(!available){await draftVault.reset();return;}
-      await draftVault.restore();
+      if(!available){await Promise.all([draftVault.reset(),resumeTab.reset()]);return;}
+      const [tab]=await Promise.all([resumeTab.restore(prefs.lock),draftVault.restore()]);
+      if(live)setTarget({key:0,tab});
       if(live)setCanResume(true);
     }).catch(() => {});
     return () => { live = false; };
@@ -158,13 +161,13 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
   const home = () => push({ kind: 'home' });
   if (!loaded && !error) return null;
   if (top?.kind === 'login') return <AuthFlow api={api} onExit={()=>{setReturned(true);close();}} onVerified={async tokens=>{
-    await draftVault.reset();
+    await Promise.all([draftVault.reset(),resumeTab.reset()]);
     await session.login(tokens);
     setCanResume(true);
     setStack(old=>old.at(-2)?.kind==='profile'?old.slice(0,-1):[]);
   }}/>;
   return <>
-    {canResume?<VoiceBlocked.Provider value={!!top||hidden}><PatientDashboard requests={!!target.requests} discreet={prefs.discreet} groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
+    {canResume?<VoiceBlocked.Provider value={!!top||hidden}><PatientDashboard trackTab={resumeTab.track} deviceLock={prefs.lock} requests={!!target.requests} discreet={prefs.discreet} groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
       onAccount={()=>push({kind:'account'})} onTalk={home} onHelp={()=>push({kind:'help'})}/></VoiceBlocked.Provider>:
     <OnboardingFlow language={prefs.language} onLanguage={selectLanguage} skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
