@@ -1,7 +1,8 @@
+import {StringActivity} from './StringActivity';
 import {useEffect,useState} from 'react';
 import {Alert,BackHandler,Linking} from 'react-native';
 import type {TabKey} from '../components';
-import {BreatheScreen,BreathingScreen,StringsScreen,UntangleScreen} from '../screens/breathe';
+import {BreatheScreen,BreathingScreen,UntangleScreen} from '../screens/breathe';
 import {ResourcesScreen,ResourceScreen} from '../screens/resources';
 import type {createResources} from '../services/resources';
 import {resourceLink} from '../adapters/resourceLink';
@@ -72,7 +73,7 @@ export function BreatheFlow({library,tab,help,write}:Props){
   }
   const common={loading,error,onRetry:()=>retry(n=>n+1),onBack:back};
   if(activity==='breath')return <BreathingScreen onDone={done}/>;
-  if(activity==='strings')return <StringsScreen onDone={done}/>;
+  if(activity==='strings')return <StringActivity onDone={done}/>;
   if(activity==='untangle')return <UntangleScreen onDone={done}/>;
   if(activity==='library')return <ResourcesScreen {...common} resources={list.map(display)}
     favoriteIds={ids??[]} onOpen={id=>{setItem(undefined);setLoading(true);open(id);}} onSelectTab={tab} onHelp={help}/>;

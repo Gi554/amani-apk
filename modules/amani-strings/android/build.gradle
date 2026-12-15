@@ -1,0 +1,11 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.amani.strings'
+version = '1.0.0'
+
+android {
+  namespace "com.amani.strings"
+}
