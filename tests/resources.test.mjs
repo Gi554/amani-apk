@@ -17,3 +17,9 @@ test('does not toggle twice on a double tap',async()=>{
   await assert.rejects(api.toggle(4),/in-progress/);
   assert.equal(await first,false);assert.equal(calls,1);
 });
+
+test('accepts a hosted podcast returned as file_url',async()=>{
+  const file_url='https://api-test.amanibj.com/media/demo.mp3';
+  const api=createResources(async()=>({status:200,data:{id:4,title:'Demo',content_type:'PODCAST',file_url}}));
+  assert.equal((await api.detail(4)).file,file_url);
+});

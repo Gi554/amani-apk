@@ -14,7 +14,7 @@ function resource(value:unknown){
   return {id:row.id,title:row.title,kind:row.content_type,
     description:typeof row.description==='string'?row.description:'',
     url:typeof row.url==='string' && row.url.startsWith('https://')?row.url:null,
-    file:typeof row.file==='string'?row.file:null};
+    file:typeof row.file==='string'&&row.file?row.file:typeof row.file_url==='string'?row.file_url:null};
 }
 function valid(id:number){
   if(!Number.isSafeInteger(id)||id<1) throw new Error('invalid-resource-id');
