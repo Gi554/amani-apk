@@ -99,10 +99,15 @@ export function createVoiceRecorder(
     else await end(id,{phase:'idle'});
     return sent;
   }
+  // The app or the conversation is covered: free the microphone, keep what was said.
+  async function hold(){
+    if(state.phase==='recording')await finish();
+    else if(state.phase==='ready')await monitor('stop').catch(()=>undefined);
+  }
   async function cancel(){
     if(state.phase==='sending'){abandoned=true;return;}
     if(current)await end(current,{phase:'idle'});
     else if(state.phase==='error')update({phase:'idle'});
   }
-  return {start,finish,cancel,sendConfirmed,monitor};
+  return {start,finish,hold,cancel,sendConfirmed,monitor};
 }

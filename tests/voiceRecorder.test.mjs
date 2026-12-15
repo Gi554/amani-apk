@@ -97,6 +97,49 @@ test('monitoring stops on cancel and a delayed preview cannot follow into a new 
   assert.equal(await reading,undefined);
 });
 
+test('covering the conversation frees the microphone and keeps the clip',async()=>{
+  const commands=[];
+  const {voice,states,deleted}=setup(undefined,{monitor:async(id,command)=>{
+    commands.push(command);
+    return {elapsed:0,playing:false,level:0};
+  }});
+  await voice.hold();
+  assert.equal(states.length,0);
+  await voice.start();
+  await voice.hold();
+  assert.equal(states.at(-1).phase,'ready');
+  await voice.hold();
+  assert.deepEqual(commands,['stop']);
+  assert.equal(states.at(-1).phase,'ready');
+  assert.equal(deleted.length,0);
+  assert.equal(await voice.sendConfirmed(async()=>true),true);
+  assert.equal(deleted.length,1);
+});
+
+test('covering the conversation never interrupts a permission request or a send',async()=>{
+  const permission=Promise.withResolvers(),reply=Promise.withResolvers();
+  const {voice,states,begun,deleted}=setup(()=>permission.promise);
+  const start=voice.start();
+  await voice.hold();
+  permission.resolve(true);
+  await start;
+  assert.equal(begun.length,1);
+  await voice.finish();
+  const sending=voice.sendConfirmed(()=>reply.promise);
+  await voice.hold();
+  reply.resolve(false);
+  assert.equal(await sending,false);
+  assert.equal(states.at(-1).phase,'ready');
+  assert.equal(deleted.length,0);
+});
+
+test('a clip that cannot be closed while covered is reported, not lost in silence',async()=>{
+  const {voice,states}=setup(undefined,{finish:async()=>{throw Error('too-short');}});
+  await voice.start();
+  await voice.hold();
+  assert.equal(states.at(-1).reason,'capture');
+});
+
 test('leaving before preview stops prevents transmission',async()=>{
   const deferred=Promise.withResolvers();
   const {voice,deleted}=setup(undefined,{monitor:()=>deferred.promise});

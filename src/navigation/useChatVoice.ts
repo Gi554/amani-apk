@@ -13,8 +13,13 @@ export function useChatVoice(send:(file:SelectedFile)=>Promise<boolean>,enabled:
   const phase=recorder?.state.phase;
   const monitor=recorder?.monitor;
   const cancel=recorder?.cancel;
+  const hold=recorder?.hold;
   const revision=useRef(0);
-  useEffect(()=>{if(blocked)void cancel?.();},[blocked,cancel]);
+  useEffect(()=>{
+    if(!blocked)return;
+    if(phase==='permission')void cancel?.();
+    else void hold?.();
+  },[blocked,phase,cancel,hold]);
 
   async function sample(command:'sample'|'toggle'|'seek',seconds=0){
     const version=revision.current;
@@ -35,7 +40,7 @@ export function useChatVoice(send:(file:SelectedFile)=>Promise<boolean>,enabled:
     return ()=>{clearInterval(timer);revision.current++;};
   },[phase,meter.playing,monitor]);
 
-  if(!recorder||blocked)return;
+  if(!recorder)return;
   const {state}=recorder;
   const clip='clip' in state?state.clip:undefined;
   const error=state.phase==='error'?(state.reason==='permission'?
@@ -44,7 +49,7 @@ export function useChatVoice(send:(file:SelectedFile)=>Promise<boolean>,enabled:
     status:clip?'ready':phase==='recording'||phase==='finishing'?'recording':'idle',
     seconds:clip?clip.durationMs/1000:meter.seconds,
     maxSeconds:recorder.limitMs/1000,levels:meter.levels,error,
-    onStart:()=>{if(enabled)void recorder.start();},
+    onStart:()=>{if(enabled&&!blocked)void recorder.start();},
     onStop:()=>void recorder.finish(),
     onDiscard:()=>void recorder.cancel(),
     onSend:()=>enabled?recorder.sendConfirmed(send):Promise.resolve(false),
