@@ -1,3 +1,4 @@
+import {createDashboard, PatientDashboard} from './PatientDashboard';
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -22,6 +23,18 @@ const session = createPatientSession(vault, api.post);
 const profile = createPatientProfile(api.get, session.read);
 
 
+function write(method:'post'|'patch'){
+  return async(path:string,body:unknown)=>{
+    const tokens=await vault.read();
+    if(!tokens) throw Error('session-ended');
+    return api[method](path,body,{token:tokens.access});
+  };
+}
+const dashboard=createDashboard(
+  (path,signal)=>session.read(token=>api.get(path,{signal,token})),
+  write('post'),write('patch')
+);
+
 type Route = { kind: 'profile'; slug: string } | { kind: 'login' | 'help' | 'home' | 'account' };
 type Navigate = (route: Route) => void;
 
@@ -44,11 +57,13 @@ export function PatientEntry() {
   if (top?.kind === 'login') return <AuthFlow api={api} onExit={()=>{setReturned(true);close();}} onVerified={async tokens=>{
     await session.login(tokens);
     setCanResume(true);
-    setStack([{kind:'account'}]);
+    setStack([]);
   }}/>;
   return <>
+    {canResume?<PatientDashboard data={dashboard} profile={profile}
+      onAccount={()=>push({kind:'account'})} onTalk={home} onHelp={()=>push({kind:'help'})}/>:
     <OnboardingFlow skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
-      onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />
+      onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
     <Modal visible={!!top} onRequestClose={close} animationType="slide">
       {top && <SafeAreaProvider>
         <Screen key={top.kind}>
