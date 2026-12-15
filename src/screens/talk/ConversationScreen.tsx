@@ -101,7 +101,7 @@ export function ConversationScreen({
         <Band bottom style={{ paddingTop: spacing.xs }}>
           {sendingPaused ? (
             <Notice message={sendingPaused} action={error ? undefined : retry} />
-          ) : failed && !error ? (
+          ) : failed ? (
             // Sans réponse du serveur, le message est peut-être arrivé : ne pas affirmer le contraire.
             <Notice
               message={
@@ -167,7 +167,7 @@ export function ConversationScreen({
           {name}
         </AmaniText>
       </Band>
-      {reconnecting ? (
+      {reconnecting && !error ? (
         <Band color="linen" style={{ paddingTop: spacing.xs, paddingBottom: spacing.xs }}>
           <AmaniText variant="caption" accessibilityLiveRegion="polite">
             Reconnexion en cours. Les nouveaux messages arriveront ensuite.
