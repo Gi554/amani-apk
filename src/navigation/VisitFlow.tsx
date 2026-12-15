@@ -1,3 +1,5 @@
+import type {Appointment} from './Room';
+import {canJoin} from '../services/consultations';
 import {useEffect, useState} from 'react';
 import {Alert} from 'react-native';
 import {DirectoryScreen, ProfessionalScreen, type DirectoryProfile} from '../screens/directory';
@@ -14,7 +16,7 @@ export type Visit =
   | {kind:'home'|'agenda'}
   | {kind:'profile';slug:string}
   | {kind:'slots';person:DirectoryProfile}
-  | {kind:'appointment';item:Consultation}
+  | {kind:'appointment';item:Appointment}
   | {kind:'requested';confirmed:boolean};
 
 export function createVisits(directory:ReturnType<typeof createDirectory>,agenda:ReturnType<typeof createConsultations>,
@@ -36,7 +38,7 @@ export function createVisits(directory:ReturnType<typeof createDirectory>,agenda
   };
 }
 type Props={
-  route:Visit; visits:ReturnType<typeof createVisits>;signedIn:boolean;
+  join:(appointment:Appointment)=>void;route:Visit; visits:ReturnType<typeof createVisits>;signedIn:boolean;
   push:(route:Visit)=>void;back:()=>void;help:()=>void;login:()=>void;tab:(key:TabKey)=>void;
   finish:(confirmed:boolean)=>void;busy:(value:boolean)=>void;
 };
@@ -84,7 +86,7 @@ export function VisitFlow(props:Props){
       const item=data?.agenda?.find(r=>r.id===id);
       if(item)push({kind:'appointment',item});
     }}/>;
-  if(route.kind==='appointment')return <AppointmentScreen consultation={route.item} onBack={back} onHelp={help}
+  if(route.kind==='appointment')return <AppointmentScreen onJoin={canJoin(route.item)?()=>props.join(route.item):undefined} consultation={route.item} onBack={back} onHelp={help}
     error={route.item.paymentRequired?'Paiement indisponible dans cette version de test.':null}/>;
   if(route.kind==='slots'){
     async function submit(id:number,mode:ConsultationMode){

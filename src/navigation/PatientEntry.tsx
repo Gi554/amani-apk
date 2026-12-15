@@ -1,3 +1,7 @@
+import {useCallback} from 'react';
+import {Room,useIncoming,type Session} from './Room';
+import {createCalls} from '../services/calls';
+import type {Ring} from '../services/nativePeer';
 import {Alert} from 'react-native';
 import {createIdentity} from '../services/identity';
 import {IdentityScreen,type IdentityValues} from '../screens/account';
@@ -48,7 +52,8 @@ const readPatient=(path:string,signal?:AbortSignal)=>session.read(token=>api.get
 const notices=createNotifications(readPatient,write('post'));
 const preferences=createPreferences(readPatient,write('patch'));
 const identity=createIdentity(readPatient,write('patch'));
-type Route = {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
+const calls=createCalls(readPatient,write('post'));
+type Route = {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
 export function PatientEntry() {
@@ -74,6 +79,11 @@ export function PatientEntry() {
     vault.read().then(tokens => { if (live) setCanResume(!!tokens); }).catch(() => {});
     return () => { live = false; };
   }, []);
+  const callBack=useRef<()=>void>(()=>{});
+  const receive=useCallback((incoming:Ring)=>{
+    setStack(old=>old.length?old:[{kind:'room',session:{incoming}}]);
+  },[]);
+  useIncoming(calls,canResume&&!top,receive);
   const login = () => push({ kind: canResume ? 'account' : 'login' });
   const home = () => push({ kind: 'home' });
   if (!loaded && !error) return null;
@@ -87,9 +97,11 @@ export function PatientEntry() {
       onAccount={()=>push({kind:'account'})} onTalk={home} onHelp={()=>push({kind:'help'})}/>:
     <OnboardingFlow skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
-    <Modal visible={!!top} onRequestClose={close} animationType="slide">
+    <Modal visible={!!top} onRequestClose={top?.kind==='room'?()=>callBack.current():close} animationType="slide">
       {top && <SafeAreaProvider>
-        {top.kind==='identity'?<Identity back={close} lock={value=>{locked.current=value;}}
+        {top.kind==='room'?<Room session={top.session} api={calls} profile={profile} onBack={callBack}
+          exit={()=>{setStack(old=>old.length>1?[{kind:'agenda'}]:[]);refreshIdentity(n=>n+1);}}/>:
+        top.kind==='identity'?<Identity back={close} lock={value=>{locked.current=value;}}
           done={()=>{refreshIdentity(n=>n+1);setStack(old=>old.slice(0,-1));}}/>:
         top.kind==='notifications'||top.kind==='settings'?<NotificationCenter key={top.kind}
           settings={top.kind==='settings'} notices={notices} preferences={preferences} back={close}
@@ -104,7 +116,7 @@ export function PatientEntry() {
               setStack([]);
             }} />}
           </Band>
-        </Screen>:<VisitFlow key={top.kind+'-'+stack.length} route={top} visits={visits} signedIn={canResume}
+        </Screen>:<VisitFlow join={appointment=>push({kind:'room',session:{appointment}})} key={top.kind+'-'+stack.length} route={top} visits={visits} signedIn={canResume}
           push={push} back={close} tab={tab} login={login} help={()=>push({kind:'help'})}
           busy={value=>{locked.current=value;}}
           finish={confirmed=>{setTarget(t=>({key:t.key+1,tab:'today'}));setStack([{kind:'requested',confirmed}]);}}/>}
