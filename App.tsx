@@ -1,3 +1,4 @@
+import {AppBoundary} from './src/components/AppBoundary';
 import {LockPanel,PrivateWindow} from './src/components/PrivateWindow';
 import {protectWindow,confirmForeground} from './src/services/deviceLock';
 import {translation} from './src/services/languages';
@@ -8,12 +9,28 @@ import * as storage from 'expo-secure-store';
 import * as auth from 'expo-local-authentication';
 import * as capture from 'expo-screen-capture';
 import {ThemeProvider} from './src/theme';
-import {PatientEntry} from './src/navigation/PatientEntry';
+import {PatientEntry,resetNavigation} from './src/navigation/PatientEntry';
 import {readPreferences,type Preferences} from './src/services/devicePreferences';
 
 const key='amani.device.v1';
 const protect=(enabled:boolean)=>enabled?capture.preventScreenCaptureAsync(key):capture.allowScreenCaptureAsync(key);
 export default function App(){
+  return <AppBoundary onFailure={resetNavigation} fallback={retry=>(
+    <View style={{flex:1,justifyContent:'center',padding:36,gap:22,backgroundColor:'#FFF9EE'}}>
+      <Text accessibilityRole="header" style={{color:'#38225B',fontSize:24,fontWeight:'700'}}>
+        Cet écran ne s’affiche plus.
+      </Text>
+      <Text style={{color:'#38225B',fontSize:17}}>
+        Vous pouvez revenir à l’accueil. Si vous veniez d’envoyer une demande, vérifiez son état avant de recommencer.
+      </Text>
+      <Button color="#513789" title="Revenir à l’accueil" onPress={retry}/>
+    </View>
+  )}>
+    <Application/>
+  </AppBoundary>;
+}
+
+function Application(){
   const [prefs,setPrefs]=useState<Preferences>();
   const [locked,setLocked]=useState(true);
   const [opened,setOpened]=useState(false);
