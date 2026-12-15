@@ -3,6 +3,7 @@ package com.amani.voice
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -18,6 +19,7 @@ class VoiceModule : Module() {
   private var background = false
 
   @Synchronized private fun clear() {
+    stopPreview()
     val device = recorder
     recorder = null
     owner = null
@@ -32,7 +34,7 @@ class VoiceModule : Module() {
 
   @Synchronized private fun suspendCapture() {
     background = true
-    if (recorder != null) clear()
+    if (recorder != null) clear() else stopPreview()
   }
 
   @Suppress("DEPRECATION")
@@ -90,8 +92,44 @@ class VoiceModule : Module() {
     }
   }
 
+  private var player: MediaPlayer? = null
+
+  private fun stopPreview() {
+    val old = player
+    player = null
+    runCatching { old?.release() }
+  }
+
+  @Synchronized private fun monitor(id: String, command: String, seekMs: Int): Map<String, Any> {
+    check(owner == id && !background)
+    val input = recorder
+    if (input != null) {
+      check(command == "sample")
+      return mapOf("elapsed" to SystemClock.elapsedRealtime() - started,
+        "level" to input.maxAmplitude / 32767.0, "playing" to false)
+    }
+    if (command == "stop") stopPreview()
+    if (command == "toggle" || command == "seek") {
+      try {
+        val audio = player ?: MediaPlayer().also {
+          player = it
+          it.setDataSource(requireNotNull(clip).absolutePath)
+          it.prepare()
+        }
+        if (command == "seek") audio.seekTo(seekMs.coerceIn(0, audio.duration))
+        else if (audio.isPlaying) audio.pause() else audio.start()
+      } catch (error: Exception) {
+        stopPreview()
+        throw error
+      }
+    }
+    return mapOf("elapsed" to (player?.currentPosition ?: 0), "level" to 0.0,
+      "playing" to (player?.isPlaying == true))
+  }
+
   override fun definition() = ModuleDefinition {
     Name("AmaniVoice")
+    AsyncFunction("monitor") { id: String, command: String, ms: Int -> monitor(id, command, ms) }
     AsyncFunction("begin") { id: String -> begin(id) }
     AsyncFunction("finish") { id: String -> finish(id) }
     AsyncFunction("discard") { id: String -> discard(id) }

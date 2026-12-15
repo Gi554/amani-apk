@@ -1,3 +1,4 @@
+import {useChatVoice} from './useChatVoice';
 import {ChatUpload} from './ChatUpload';
 import type {SelectedFile} from '../services/messaging';
 import {createChatDrafts} from '../services/chatDrafts';
@@ -161,7 +162,8 @@ function Chat({drafts,live,thread,user,api,back,help,directory}:ChatProps){
       return false;
     }finally{sending.current=false;setUploading(false);void resync.current?.();}
   }
-  return <ConversationScreen sendingPaused={uploading?'Envoi de la pièce jointe…':paused} group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
+  const voice=useChatVoice(send,canSend&&!uploading);
+  return <ConversationScreen voice={voice} sendingPaused={uploading?'Envoi de la pièce jointe…':paused} group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
     attachmentControl={textBusy=><ChatUpload disabled={!canSend||uploading||textBusy} send={send}
       recipient={(thread.group?'tout le groupe « ':'« ')+title(thread,user)+' »'}/>}
     initialDraft={drafts.read(user,thread.id)} onDraftChange={text=>drafts.write(user,thread.id,text)}
