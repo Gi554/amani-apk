@@ -11,7 +11,8 @@ import type {createConnections} from '../services/connections';
 import {syncConversation} from '../services/conversationSync';
 import type {createLiveChat} from '../services/liveChat';
 import {Groups,type GroupAccess} from './Groups';
-import {useEffect,useRef,useState} from 'react';
+import {LockPanel} from '../components/PrivateWindow';
+import {useContext,useEffect,useRef,useState} from 'react';
 import {Alert,AppState,BackHandler} from 'react-native';
 import type {TabKey} from '../components';
 import type {createMessaging} from '../services/messaging';
@@ -93,6 +94,7 @@ export function Inbox({connections,startRequests,live,startGroups,access,edit,re
 
 type ChatProps=Pick<Props,'connections'|'live'|'api'|'help'|'directory'>&{drafts:ReturnType<typeof createChatDrafts>;thread:Thread;user:string;back:()=>void};
 function Chat({connections,drafts,live,thread,user,api,back,help,directory}:ChatProps){
+  const locked=!!useContext(LockPanel);
   const preview=useAttachment(api.attachment,thread.id);
   const [messages,setMessages]=useState<ChatMessage[]>([]);
   const [quota,setQuota]=useState<ChatQuota|null>(null);
@@ -111,6 +113,7 @@ function Chat({connections,drafts,live,thread,user,api,back,help,directory}:Chat
     return ()=>sub.remove();
   },[back]);
   useEffect(()=>{
+    if(locked)return;
     let stop:(()=>void)|undefined;
     function resume(){
       if(stop)return;
@@ -137,13 +140,13 @@ function Chat({connections,drafts,live,thread,user,api,back,help,directory}:Chat
         }
       }
     }
-    if(AppState.currentState!=='background')resume();
+    if(AppState.currentState==='active')resume();
     const sub=AppState.addEventListener('change',state=>{
       if(state==='active')resume();
       else {stop?.();stop=undefined;}
     });
     return ()=>{stop?.();sub.remove();};
-  },[thread,user,api,attempt,live]);
+  },[thread,user,api,attempt,live,locked]);
   const [uploading,setUploading]=useState(false);
   async function send(text:string|SelectedFile){
     if(sending.current||!canSend)return false;

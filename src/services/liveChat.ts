@@ -15,11 +15,12 @@ export function createLiveChat(get:Get,origin:string,connect:Connect=url=>new We
     let failures=0;
     let socket:Socket|undefined;
     let timer:ReturnType<typeof setTimeout>|undefined;
+    let deadline:ReturnType<typeof setTimeout>|undefined;
     const controller=new AbortController();
     function retry(){
       if(stopped) return;
-      if(++failures>5){notify('unavailable');return;}
-      timer=setTimeout(open,1000*2**(failures-1));
+      failures=Math.min(failures+1,6);
+      timer=setTimeout(open,Math.min(30000,1000*2**(failures-1)));
       notify('disconnected');
     }
     async function open(){
@@ -28,11 +29,24 @@ export function createLiveChat(get:Get,origin:string,connect:Connect=url=>new We
         const {status,data}=await get('/api/ws-ticket/',controller.signal);
         if(stopped) return;
         const ticket=(data as {ticket?:unknown}|null)?.ticket;
-        if(status===401||status===403){notify('unavailable');return;}
+        if(status===401||status===403||status===404){notify('unavailable');return;}
         if(status!==200 || typeof ticket!=='string' || !ticket){retry();return;}
         const ws=connect('wss://'+base.host+'/ws/chat/'+id+'/?ticket='+encodeURIComponent(ticket));
         socket=ws;
-        ws.onopen=()=>{if(!stopped && socket===ws){failures=0;notify('connected');}};
+        // Some network transitions never deliver a close event.
+        function expire(){
+          if(stopped||socket!==ws)return;
+          socket=undefined;
+          try{ws.close();}catch{/* The transport may already be gone. */}
+          retry();
+        }
+        deadline=setTimeout(expire,15000);
+        ws.onopen=()=>{
+          if(stopped||socket!==ws)return;
+          clearTimeout(deadline);
+          failures=0;
+          notify('connected');
+        };
         ws.onmessage=event=>{
           if(stopped || socket!==ws || typeof event.data!=='string') return;
           let frame;
@@ -41,11 +55,17 @@ export function createLiveChat(get:Get,origin:string,connect:Connect=url=>new We
           if(frame?.type==='message.read' && (!frame.conversation || frame.conversation===id)) notify('message.read');
           if(frame?.type==='chat.limit_reached') notify('chat.limit_reached');
         };
-        ws.onerror=()=>{if(!stopped && socket===ws) ws.close();};
+        ws.onerror=()=>{
+          if(stopped||socket!==ws)return;
+          clearTimeout(deadline);
+          // Give onclose a chance to report an explicit access refusal.
+          deadline=setTimeout(expire,1000);
+        };
         ws.onclose=event=>{
           if(stopped || socket!==ws) return;
+          clearTimeout(deadline);
           socket=undefined;
-          if([1000,1008,4403].includes(event.code)){notify('unavailable');return;}
+          if([1000,1008,4401,4403].includes(event.code)){notify('unavailable');return;}
           retry();
         };
       }catch{retry();}
@@ -56,6 +76,7 @@ export function createLiveChat(get:Get,origin:string,connect:Connect=url=>new We
       stopped=true;
       controller.abort();
       clearTimeout(timer);
+      clearTimeout(deadline);
       socket?.close();
       socket=undefined;
     };
