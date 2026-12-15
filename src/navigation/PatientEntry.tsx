@@ -3,10 +3,10 @@ import { Modal } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { spacing, useAmaniFonts } from '../theme';
 import { OnboardingFlow } from './OnboardingFlow';
-import { AmaniText, Band, Button, ListRow, Notice, Screen, TextField, TextLink, TopBar } from '../components';
+import { AmaniText, Band, Button, ListRow, Notice, Screen, TopBar } from '../components';
 import { createOnboardingDirectory } from '../adapters/onboardingDirectory';
 import { createDirectory } from '../services/directory';
-import { createPatientLogin, PatientLoginError, type OtpChallenge } from '../services/patientLogin';
+import { AuthFlow } from './AuthFlow';
 import { createPatientSession } from '../services/patientSession';
 import { createSessionVault } from '../services/sessionVault';
 import { createPatientProfile } from '../services/patientProfile';
@@ -20,7 +20,7 @@ const load = createOnboardingDirectory(directory, origin);
 const vault = createSessionVault(SecureStore, 'test');
 const session = createPatientSession(vault, api.post);
 const profile = createPatientProfile(api.get, session.read);
-const auth = createPatientLogin(api.post);
+
 
 type Route = { kind: 'profile'; slug: string } | { kind: 'login' | 'help' | 'home' | 'account' };
 type Navigate = (route: Route) => void;
@@ -31,6 +31,7 @@ export function PatientEntry() {
   const top = stack.at(-1);
   const push: Navigate = route => setStack(entries => [...entries, route]);
   const close = () => setStack(entries => entries.slice(0, -1));
+  const [returned,setReturned]=useState(false);
   const [canResume, setCanResume] = useState(false);
   useEffect(() => {
     let live = true;
@@ -40,8 +41,13 @@ export function PatientEntry() {
   const login = () => push({ kind: canResume ? 'account' : 'login' });
   const home = () => push({ kind: 'home' });
   if (!loaded && !error) return null;
+  if (top?.kind === 'login') return <AuthFlow api={api} onExit={()=>{setReturned(true);close();}} onVerified={async tokens=>{
+    await session.login(tokens);
+    setCanResume(true);
+    setStack([{kind:'account'}]);
+  }}/>;
   return <>
-    <OnboardingFlow loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
+    <OnboardingFlow skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />
     <Modal visible={!!top} onRequestClose={close} animationType="slide">
       {top && <SafeAreaProvider>
@@ -51,10 +57,6 @@ export function PatientEntry() {
             {top.kind === 'help' && <Notice message="Cette version de test ne déclenche aucune alerte. En cas de danger immédiat, contactez les services d’urgence locaux." />}
             {top.kind === 'profile' && <Detail slug={top.slug} login={login} />}
             {top.kind === 'home' && <Directory open={slug => push({kind:'profile',slug})} login={login} />}
-            {top.kind === 'login' && <Login done={() => {
-              setCanResume(true);
-              setStack([{kind:'account'}]);
-            }} />}
             {top.kind === 'account' && <Account signedOut={() => {
               setCanResume(false);
               setStack([]);
@@ -107,63 +109,6 @@ function Detail({slug,login}:{slug:string;login:()=>void}) {
     <AmaniText>{p.bio}</AmaniText>
     {p.price && p.currency && <AmaniText variant="bodyStrong">{p.price} {p.currency}</AmaniText>}
     <Button label="Mon espace" onPress={login} />
-  </>;
-}
-
-function Login({done}:{done:()=>void}) {
-  const [email,setEmail] = useState('');
-  const [password,setPassword] = useState('');
-  const [code,setCode] = useState('');
-  const [challenge,setChallenge] = useState<OtpChallenge|null>(null);
-  const [busy,setBusy] = useState(false);
-  const [error,setError] = useState('');
-  const pending = useRef<AbortController|null>(null);
-  useEffect(()=>()=>pending.current?.abort(),[]);
-  async function submit() {
-    if (pending.current) return;
-    const controller = new AbortController();
-    pending.current = controller;
-    setBusy(true);
-    setError('');
-    try {
-      if (!challenge) {
-        const data = await auth.start(email,password,controller.signal);
-        if (controller.signal.aborted) return;
-        setPassword('');
-        setChallenge(data);
-      } else {
-        const tokens = await auth.verify(challenge,code,controller.signal);
-        if (controller.signal.aborted) return;
-        await session.login(tokens);
-        if (!controller.signal.aborted) done();
-        else await session.logout();
-      }
-    } catch (e) {
-      if (controller.signal.aborted) return;
-      const reason = e instanceof PatientLoginError ? e.reason : '';
-      setError(reason==='rate-limited' ? 'Trop de tentatives. Réessayez plus tard.' :
-        reason==='invalid-code' ? 'Code incorrect ou expiré.' :
-        'Vérifiez vos informations et votre connexion.');
-    } finally {
-      pending.current = null;
-      setBusy(false);
-    }
-  }
-  return <>
-    <AmaniText variant="title">{challenge?'Votre code':'Connexion'}</AmaniText>
-    <Notice message={challenge?'Saisissez le code reçu par e-mail.':'Comptes de test uniquement. Un code sera envoyé à votre adresse e-mail.'} />
-    {challenge ? <TextField label="Code à six chiffres" value={code} keyboardType="number-pad" maxLength={6}
-      look="code" disabled={busy} onChangeText={setCode} /> : <>
-      <TextField label="E-mail" autoCapitalize="none" keyboardType="email-address" value={email}
-        autoCorrect={false} disabled={busy} onChangeText={setEmail} />
-      <TextField label="Mot de passe" value={password} password disabled={busy} onChangeText={setPassword} />
-    </>}
-    {!!error && <Notice message={error} />}
-    <Button label={challenge?'Vérifier':'Recevoir mon code'} onPress={submit} loading={busy}
-      disabled={challenge ? code.length!==6 : !email.trim()||!password} />
-    {challenge && <TextLink label="Reprendre la connexion" disabled={busy} onPress={()=>{
-      setCode('');setError('');setChallenge(null);
-    }} />}
   </>;
 }
 

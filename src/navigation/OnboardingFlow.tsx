@@ -8,6 +8,7 @@ import {
 import {initial, transition, type Answers} from './orientation';
 
 export type OnboardingFlowProps = {
+  skipOpening?:boolean;
   onLogin:()=>void;
   onHelp:()=>void;
   onSkip:()=>void;
@@ -17,7 +18,7 @@ export type OnboardingFlowProps = {
 };
 
 export function OnboardingFlow(props:OnboardingFlowProps){
-  const [state,dispatch]=useReducer(transition,initial);
+  const [state,dispatch]=useReducer(transition,props.skipOpening ? {...initial,step:"welcome"} : initial);
   const {step,language,needs,styles,intensity}=state;
   const advance=()=>dispatch({type:'advance',from:step});
   const back=()=>dispatch({type:'back'});
