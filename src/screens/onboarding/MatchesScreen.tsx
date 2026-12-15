@@ -27,6 +27,8 @@ export interface MatchesScreenProps {
   onOpen: (id: string) => void;
   onContinue: () => void;
   onBack?: () => void;
+  /** Vrai seulement si les réponses ont servi à choisir ces personnes. Sinon l'écran le dit. */
+  matched?: boolean;
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -46,6 +48,7 @@ export function MatchesScreen({
   onOpen,
   onContinue,
   onBack,
+  matched = false,
   loading = false,
   error,
   onRetry,
@@ -100,7 +103,11 @@ export function MatchesScreen({
           />
         ) : empty ? (
           <AmaniText style={{ marginBottom: spacing.xs }}>
-            Vos réponses sont gardées. L’annuaire reste ouvert à tout moment.
+            L’annuaire reste ouvert à tout moment.
+          </AmaniText>
+        ) : !loading && !matched ? (
+          <AmaniText style={{ marginBottom: spacing.xs }}>
+            Ces personnes reçoivent en ce moment. Vos réponses n’ont pas servi à les choisir.
           </AmaniText>
         ) : null}
         <TextLink
