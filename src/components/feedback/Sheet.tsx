@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import {LockPanel,PrivateWindow} from '../PrivateWindow';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
@@ -27,6 +28,7 @@ export interface SheetProps {
 
 /** Feuille qui monte du bas, pour confirmer ou choisir. */
 export function Sheet({ visible, onClose, title, children }: SheetProps) {
+  const locked = !!useContext(LockPanel);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -55,9 +57,9 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={locked?()=>{}:onClose}
     >
-      <BandColorProvider value="paper">
+      <PrivateWindow><BandColorProvider value="paper">
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
             <Pressable
@@ -100,7 +102,7 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
             </ScrollView>
           </Animated.View>
         </KeyboardAvoidingView>
-      </BandColorProvider>
+      </BandColorProvider></PrivateWindow>
     </Modal>
   );
 }

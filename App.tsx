@@ -1,6 +1,8 @@
+import {LockPanel,PrivateWindow} from './src/components/PrivateWindow';
+import {protectWindow,confirmForeground} from './src/services/deviceLock';
 import {translation} from './src/services/languages';
 import {useEffect,useRef,useState} from 'react';
-import {Alert,AppState,Button,Modal,Text,View} from 'react-native';
+import {Alert,AppState,Button,Keyboard,Modal,Text,View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import * as storage from 'expo-secure-store';
 import * as auth from 'expo-local-authentication';
@@ -19,14 +21,18 @@ export default function App(){
   const [attempt,retry]=useState(0);
   const busy=useRef(false);
   const copy=translation(prefs?.language).messages;
-  const authenticate=async()=>(await auth.authenticateAsync({
+  const foreground=()=>AppState.currentState==='active';
+  const authenticate=()=>confirmForeground(async()=>(await auth.authenticateAsync({
     promptMessage:copy.access,cancelLabel:copy.cancel,disableDeviceFallback:false
-  })).success;
+  })).success,foreground,resume=>{
+    const sub=AppState.addEventListener('change',resume);
+    return ()=>sub.remove();
+  });
   useEffect(()=>{
     let active=true;
     async function load(){
       const value=readPreferences(await storage.getItemAsync(key));
-      if(value.blockScreenshots)await protect(true);
+      if(protectWindow(value))await protect(true);
       if(active){
         setLocked(value.lock);
         setOpened(!value.lock);
@@ -38,7 +44,7 @@ export default function App(){
   },[attempt]);
   useEffect(()=>{
     const sub=AppState.addEventListener('change',state=>{
-      if(state==='background'&&prefs?.lock)setLocked(true);
+      if(state!=='active'&&prefs?.lock){setLocked(true);Keyboard.dismiss();}
     });
     return ()=>sub.remove();
   },[prefs]);
@@ -46,8 +52,8 @@ export default function App(){
     if(busy.current)return;
     busy.current=true;
     try{
-      if(await authenticate()){setOpened(true);setLocked(false);}
-      else Alert.alert(copy.remainsLocked,copy.unlockHint);
+      if(await authenticate()&&foreground()){setOpened(true);setLocked(false);}
+      else if(foreground())Alert.alert(copy.remainsLocked,copy.unlockHint);
     }catch{Alert.alert(copy.unlockFailed);}
     finally{busy.current=false;}
   }
@@ -55,30 +61,39 @@ export default function App(){
     if(!prefs||busy.current)return;
     busy.current=true;
     const next={...prefs,...patch};
-    const changing=next.blockScreenshots!==prefs.blockScreenshots;
+    const changing=protectWindow(next)!==protectWindow(prefs);
     try{
       if(next.lock!==prefs.lock&&!(await authenticate())){
         Alert.alert(copy.unchanged,copy.confirm);
         return;
       }
-      if(changing)await protect(next.blockScreenshots);
+      if(changing)await protect(protectWindow(next));
       await storage.setItemAsync(key,JSON.stringify(next));
+      if(next.lock&&!foreground())setLocked(true);
+      if(prefs.lock&&!next.lock&&foreground())setLocked(false);
       setPrefs(next);
     }catch{
-      if(changing)await protect(prefs.blockScreenshots).catch(()=>setLocked(true));
+      if(changing)await protect(protectWindow(prefs)).catch(()=>setLocked(true));
       Alert.alert(copy.saveFailed);
     }finally{busy.current=false;}
   }
-  return <SafeAreaProvider>
-    {prefs&&opened&&<ThemeProvider preference={prefs.theme}>
-      <PatientEntry prefs={prefs} change={change} hidden={locked}/>
-    </ThemeProvider>}
-    <Modal visible={locked} onRequestClose={()=>{}} animationType="none">
+  const panel=locked?(
       <View style={{flex:1,justifyContent:'center',padding:36,gap:22,backgroundColor:'#FFF9EE'}}>
         <Text style={{color:'#38225B',fontSize:26,fontWeight:'700'}}>Amani</Text>
         {failed?<Button title={copy.retry} onPress={()=>{setFailed(false);retry(n=>n+1);}}/>:
           prefs?<Button color="#513789" title={copy.unlock} onPress={unlock}/>:null}
       </View>
+  ):null;
+  return <SafeAreaProvider>
+    {prefs&&opened&&<ThemeProvider preference={prefs.theme}>
+      <LockPanel.Provider value={panel}>
+        <PrivateWindow>
+          <PatientEntry prefs={prefs} change={change} hidden={locked}/>
+        </PrivateWindow>
+      </LockPanel.Provider>
+    </ThemeProvider>}
+    <Modal visible={locked} onRequestClose={()=>{}} animationType="none">
+      {panel}
     </Modal>
   </SafeAreaProvider>;
 }
