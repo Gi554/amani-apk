@@ -1,0 +1,111 @@
+import { View } from 'react-native';
+import {
+  AmaniText,
+  Band,
+  Button,
+  Icon,
+  IconButton,
+  LoadingMark,
+  Notice,
+  Screen,
+  TopBar,
+} from '../../components';
+import { spacing } from '../../theme';
+import { lookOf, type Resource } from './kinds';
+
+export interface ResourceScreenProps {
+  resource: Resource | null;
+  favorite: boolean;
+  onToggleFavorite: () => void;
+  /** Lecteur intégré, fichier ou lien, au choix de l'appelant. */
+  onOpen: () => void;
+  /** Prévient la personne qu'elle va quitter l'app. */
+  opensOutside?: boolean;
+  onWritePage: () => void;
+  onBack: () => void;
+  busy?: boolean;
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+}
+
+export function ResourceScreen({
+  resource,
+  favorite,
+  onToggleFavorite,
+  onOpen,
+  opensOutside = false,
+  onWritePage,
+  onBack,
+  busy = false,
+  loading = false,
+  error,
+  onRetry,
+}: ResourceScreenProps) {
+  if (!resource) {
+    return (
+      <Screen>
+        <Band color="palm" top bottom grow>
+          <TopBar onBack={onBack} />
+          <View style={{ flexGrow: 1, justifyContent: 'center' }}>
+            {loading ? (
+              <LoadingMark label="Chargement de la ressource" />
+            ) : (
+              <Notice
+                message={error ?? 'Cette ressource n’est plus disponible.'}
+                action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
+              />
+            )}
+          </View>
+        </Band>
+      </Screen>
+    );
+  }
+
+  const look = lookOf(resource.kind);
+  return (
+    <Screen>
+      <Band color={look.color} top>
+        <TopBar
+          onBack={onBack}
+          right={
+            <IconButton
+              icon="heart"
+              label={favorite ? 'Ne plus garder' : 'Garder'}
+              selected={favorite}
+              disabled={busy}
+              onPress={onToggleFavorite}
+            />
+          }
+        />
+        <View style={{ marginVertical: spacing.lg }}>
+          <Icon name={look.icon} size={96} />
+        </View>
+        <AmaniText>{look.label}</AmaniText>
+        <AmaniText variant="title">{resource.title}</AmaniText>
+      </Band>
+      <Band bottom grow style={{ gap: spacing.md }}>
+        {error ? <Notice message={error} /> : null}
+        {resource.description ? (
+          <AmaniText variant="reading">{resource.description}</AmaniText>
+        ) : null}
+        {resource.openable ? (
+          <View>
+            <Button label={look.action} icon={look.icon} onPress={onOpen} />
+            {opensOutside ? (
+              <AmaniText
+                variant="caption"
+                color="inkMuted"
+                align="center"
+                style={{ marginTop: spacing.xs }}
+              >
+                S’ouvre en dehors d’Amani.
+              </AmaniText>
+            ) : null}
+          </View>
+        ) : null}
+        <Button label="Écrire une page" variant="outline" onPress={onWritePage} />
+      </Band>
+    </Screen>
+  );
+}
