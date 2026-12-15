@@ -1,3 +1,4 @@
+import {createAttachment} from '../services/attachment';
 import {JournalExport} from './JournalExport';
 import {createJournalExport} from '../services/journalSelection';
 import {createVisibility} from '../services/visibility';
@@ -33,7 +34,7 @@ export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<R
     consultations:createConsultations(get),
     groups:{leave:createGroupExit(post),invited:createSupportGroups(get),detail:createGroupDetail(get),notices:createNotifications(get,post)},
     connections:createConnections(get,post),
-    messages:createMessaging(get,post),live:createLiveChat(get,origin),
+    messages:{...createMessaging(get,post),attachment:createAttachment(get,origin)},live:createLiveChat(get,origin),
     library:createResources(get,post),
     tests:createQuestionnaires(get,post)
   };
