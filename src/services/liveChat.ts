@@ -1,0 +1,63 @@
+type Reply = {status:number; data:unknown};
+type Get = (path:string, signal?:AbortSignal) => Promise<Reply>;
+type Events = 'connected'|'disconnected'|'message.created'|'message.read'|'chat.limit_reached'|'unavailable';
+type Socket = Pick<WebSocket,'onopen'|'onmessage'|'onclose'|'onerror'|'close'>;
+type Connect = (url:string)=>Socket;
+
+/** REST remains the source of truth. Refresh history on connection or a message event. */
+export function createLiveChat(get:Get,origin:string,connect:Connect=url=>new WebSocket(url)){
+  const base=new URL(origin);
+  if(base.protocol!=='https:' || base.username || base.password || base.pathname!=='/' ||
+     base.search || base.hash) throw new Error('invalid-origin');
+  return function subscribe(id:string,notify:(event:Events)=>void){
+    if(!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)) throw new Error('invalid-conversation');
+    let stopped=false;
+    let failures=0;
+    let socket:Socket|undefined;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const controller=new AbortController();
+    function retry(){
+      if(stopped) return;
+      if(++failures>5){notify('unavailable');return;}
+      timer=setTimeout(open,1000*2**(failures-1));
+      notify('disconnected');
+    }
+    async function open(){
+      if(stopped) return;
+      try{
+        const {status,data}=await get('/api/ws-ticket/',controller.signal);
+        if(stopped) return;
+        const ticket=(data as {ticket?:unknown}|null)?.ticket;
+        if(status===401||status===403){notify('unavailable');return;}
+        if(status!==200 || typeof ticket!=='string' || !ticket){retry();return;}
+        const ws=connect('wss://'+base.host+'/ws/chat/'+id+'/?ticket='+encodeURIComponent(ticket));
+        socket=ws;
+        ws.onopen=()=>{if(!stopped && socket===ws){failures=0;notify('connected');}};
+        ws.onmessage=event=>{
+          if(stopped || socket!==ws || typeof event.data!=='string') return;
+          let frame;
+          try{frame=JSON.parse(event.data);}catch{return;}
+          if(frame?.type==='message.created' && frame.message?.conversation===id) notify('message.created');
+          if(frame?.type==='message.read' && (!frame.conversation || frame.conversation===id)) notify('message.read');
+          if(frame?.type==='chat.limit_reached') notify('chat.limit_reached');
+        };
+        ws.onerror=()=>{if(!stopped && socket===ws) ws.close();};
+        ws.onclose=event=>{
+          if(stopped || socket!==ws) return;
+          socket=undefined;
+          if([1000,1008,4403].includes(event.code)){notify('disconnected');return;}
+          retry();
+        };
+      }catch{retry();}
+    }
+    void open();
+    return ()=>{
+      if(stopped) return;
+      stopped=true;
+      controller.abort();
+      clearTimeout(timer);
+      socket?.close();
+      socket=undefined;
+    };
+  };
+}
