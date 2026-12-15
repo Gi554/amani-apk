@@ -5,6 +5,8 @@ import { illustrationColors, useTheme } from '../../theme';
 export interface KnotIllustrationProps {
   /** Le fil est démêlé. */
   untied?: boolean;
+  /** Par défaut, la largeur de l'écran. */
+  width?: number;
 }
 
 const KNOT =
@@ -12,10 +14,10 @@ const KNOT =
 const UNTIED = 'M16 104C40 84 60 84 84 104S128 124 152 104S202 84 226 104';
 
 /** Un fil emmêlé, puis dénoué : il raconte la récupération du compte. Décoratif. */
-export function KnotIllustration({ untied = false }: KnotIllustrationProps) {
+export function KnotIllustration({ untied = false, width }: KnotIllustrationProps) {
   const { colors } = useTheme();
-  const { width } = useWindowDimensions();
-  const drawn = Math.min(width, 412);
+  const window = useWindowDimensions();
+  const drawn = width ?? Math.min(window.width, 412);
   return (
     <View
       importantForAccessibility="no-hide-descendants"
