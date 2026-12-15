@@ -1,4 +1,4 @@
-import { capitalize, frenchDate } from '../../components';
+import { capitalize, frenchDate, frenchTime } from '../../components';
 import type { Consultation, ConsultationMode } from './types';
 
 /** Jour local d'un instant, pour regrouper les créneaux. */
@@ -12,10 +12,7 @@ export const shortDay = (iso: string): string =>
   frenchDate(new Date(iso), { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** « 14 h 30 » */
-export const hour = (iso: string): string => {
-  const date = new Date(iso);
-  return `${date.getHours()} h ${String(date.getMinutes()).padStart(2, '0')}`;
-};
+export const hour = (iso: string): string => frenchTime(new Date(iso));
 
 /** « Jeudi 17 décembre à 14 h 30 » */
 export const moment = (iso: string): string => {

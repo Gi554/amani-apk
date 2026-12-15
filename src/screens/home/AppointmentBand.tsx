@@ -8,6 +8,7 @@ export interface NextAppointment {
   /** Jour sans la date, seul visible en mode discret, par exemple « Jeudi ». */
   weekday: string;
   /** Par exemple « 14 h 30 ». */
+  /** Heure mise en forme par `frenchTime`. */
   time: string;
   /** Par exemple « Vidéo, 45 minutes ». */
   details: string;
