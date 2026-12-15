@@ -6,8 +6,7 @@ import { MediaButtons, type MediaState } from './MediaButtons';
 
 export interface WaitingRoomScreenProps extends MediaState {
   professionalName: string;
-  /** Par exemple « 14 h 30 ». */
-  /** Heure mise en forme par `frenchTime`. */
+  /** Heure mise en forme par `frenchTime`, par exemple « 14 h 30 ». */
   time: string;
   /** Nom sous lequel la personne apparaît : le pseudonyme s'il est actif. */
   displayName: string;
@@ -19,6 +18,8 @@ export interface WaitingRoomScreenProps extends MediaState {
   connecting?: boolean;
   /** Par exemple une autorisation refusée. */
   error?: string | null;
+  /** Réglages du téléphone, si une autorisation est bloquée. */
+  onOpenSettings?: () => void;
 }
 
 const PREVIEW = 250;
@@ -34,6 +35,7 @@ export function WaitingRoomScreen({
   onHelp,
   connecting = false,
   error,
+  onOpenSettings,
   ...media
 }: WaitingRoomScreenProps) {
   return (
@@ -54,9 +56,19 @@ export function WaitingRoomScreen({
         <AmaniText style={{ marginTop: spacing.xs, marginBottom: spacing.md }}>
           {`Vous apparaîtrez sous le nom « ${displayName} ».`}
         </AmaniText>
-        {error ? <Notice message={error} /> : null}
+        {error ? (
+          <Notice
+            message={error}
+            action={
+              onOpenSettings
+                ? { label: 'Ouvrir les réglages', onPress: onOpenSettings }
+                : undefined
+            }
+          />
+        ) : null}
         <View style={{ gap: spacing.sm }}>
-          <MediaButtons {...media} />
+          {/* Le choix du haut-parleur ne sert qu'une fois l'appel commencé. */}
+          <MediaButtons {...media} onToggleSpeaker={undefined} />
           <Button label="On y va" onPress={onEnter} loading={connecting} />
         </View>
       </Band>
