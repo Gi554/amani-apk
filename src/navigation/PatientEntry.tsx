@@ -1,3 +1,5 @@
+import type {Preferences} from '../services/devicePreferences';
+import {AccountScreen,PrivacyScreen} from '../screens/account';
 import {useCallback} from 'react';
 import {Room,useIncoming,type Session} from './Room';
 import {createCalls} from '../services/calls';
@@ -53,10 +55,10 @@ const notices=createNotifications(readPatient,write('post'));
 const preferences=createPreferences(readPatient,write('patch'));
 const identity=createIdentity(readPatient,write('patch'));
 const calls=createCalls(readPatient,write('post'));
-type Route = {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
+type Route = {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
-export function PatientEntry() {
+export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean}) {
   const { loaded, error } = useAmaniFonts();
   const [stack, setStack] = useState<Route[]>([]);
   const top = stack.at(-1);
@@ -83,7 +85,7 @@ export function PatientEntry() {
   const receive=useCallback((incoming:Ring)=>{
     setStack(old=>old.length?old:[{kind:'room',session:{incoming}}]);
   },[]);
-  useIncoming(calls,canResume&&!top,receive);
+  useIncoming(calls,!hidden&&canResume&&!top,receive);
   const login = () => push({ kind: canResume ? 'account' : 'login' });
   const home = () => push({ kind: 'home' });
   if (!loaded && !error) return null;
@@ -93,29 +95,31 @@ export function PatientEntry() {
     setStack(old=>old.at(-2)?.kind==='profile'?old.slice(0,-1):[]);
   }}/>;
   return <>
-    {canResume?<PatientDashboard groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
+    {canResume?<PatientDashboard discreet={prefs.discreet} groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
       onAccount={()=>push({kind:'account'})} onTalk={home} onHelp={()=>push({kind:'help'})}/>:
     <OnboardingFlow skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
-    <Modal visible={!!top} onRequestClose={top?.kind==='room'?()=>callBack.current():close} animationType="slide">
+    <Modal key={String(prefs.blockScreenshots)} visible={!!top} onRequestClose={top?.kind==='room'?()=>callBack.current():close} animationType="slide">
       {top && <SafeAreaProvider>
         {top.kind==='room'?<Room session={top.session} api={calls} profile={profile} onBack={callBack}
           exit={()=>{setStack(old=>old.length>1?[{kind:'agenda'}]:[]);refreshIdentity(n=>n+1);}}/>:
         top.kind==='identity'?<Identity back={close} lock={value=>{locked.current=value;}}
           done={()=>{refreshIdentity(n=>n+1);setStack(old=>old.slice(0,-1));}}/>:
-        top.kind==='notifications'||top.kind==='settings'?<NotificationCenter key={top.kind}
+        top.kind==='notifications'||top.kind==='settings'?<NotificationCenter discreet={prefs.discreet} key={top.kind}
           settings={top.kind==='settings'} notices={notices} preferences={preferences} back={close}
           lock={value=>{locked.current=value;}} configure={()=>push({kind:'settings'})}
           agenda={()=>push({kind:'agenda'})} talk={()=>tab('talk')} groups={()=>{setTarget(t=>({key:t.key+1,tab:'talk',groups:true}));setStack([]);}}/>:
-        top.kind==='account'||top.kind==='help'?<Screen key={top.kind}>
+        top.kind==='privacy'?<PrivacyScreen onBack={close} theme={prefs.theme} onThemeChange={theme=>change({theme})}
+          discreet={{value:prefs.discreet,onChange:discreet=>change({discreet})}}
+          lock={{value:prefs.lock,onChange:lock=>change({lock})}}
+          blockScreenshots={{value:prefs.blockScreenshots,onChange:blockScreenshots=>change({blockScreenshots})}}/>:
+        top.kind==='account'?<Account push={push} back={close} signedOut={()=>{
+          setCanResume(false);
+          setStack([]);
+        }}/>:
+        top.kind==='help'?<Screen>
           <Band top color="sky"><TopBar onBack={close} caption="Amani · Test" /></Band>
-          <Band grow bottom style={{gap:spacing.md}}>
-            {top.kind === 'help' && <Notice message="Cette version de test ne déclenche aucune alerte. En cas de danger immédiat, contactez les services d’urgence locaux." />}
-            {top.kind === 'account' && <Account edit={()=>push({kind:'identity'})} notifications={()=>push({kind:'notifications'})} signedOut={() => {
-              setCanResume(false);
-              setStack([]);
-            }} />}
-          </Band>
+          <Band grow bottom><Notice message="Cette version de test ne déclenche aucune alerte. En cas de danger immédiat, contactez les services d’urgence locaux." /></Band>
         </Screen>:<VisitFlow join={appointment=>push({kind:'room',session:{appointment}})} key={top.kind+'-'+stack.length} route={top} visits={visits} signedIn={canResume}
           push={push} back={close} tab={tab} login={login} help={()=>push({kind:'help'})}
           busy={value=>{locked.current=value;}}
@@ -145,20 +149,27 @@ function useLoad<T>(fetchData:(signal:AbortSignal)=>Promise<T>) {
   return {data,status};
 }
 
-function Account({signedOut,notifications,edit}:{edit:()=>void;notifications:()=>void;signedOut:()=>void}) {
-  const {data,status} = useLoad(profile);
-  const [failed,setFailed] = useState(false);
-  return <>
-    <AmaniText variant="title">Mon espace</AmaniText>
-    {status}
-    {data && <AmaniText variant="heading">{data.displayName}</AmaniText>}
-    {failed && <Notice message="Impossible de supprimer la session de cet appareil. Réessayez." />}
-    <Button label="Nom et pseudonyme" onPress={edit}/>
-    <Button label="Notifications" onPress={notifications}/>
-    <Button label="Se déconnecter" variant="outline" onPress={async()=>{
-      try { await session.logout(); signedOut(); } catch { setFailed(true); }
-    }} />
-  </>;
+function Account({signedOut,push,back}:{push:Navigate;back:()=>void;signedOut:()=>void}){
+  const {data,status}=useLoad(profile);
+  const notifications=useLoad(notices.list);
+  const [busy,setBusy]=useState(false);
+  const [failed,setFailed]=useState(false);
+  async function logout(){
+    if(busy)return;
+    setBusy(true);
+    try{await session.logout();signedOut();}
+    catch{setFailed(true);setBusy(false);}
+  }
+  if(!data)return <Screen><Band top bottom grow style={{gap:spacing.md}}>
+    <TopBar onBack={back}/>{status}
+    <Button label="Me déconnecter" onPress={logout} loading={busy}/>
+    {failed&&<Notice message="Déconnexion impossible."/>}
+  </Band></Screen>;
+  return <AccountScreen displayName={data.displayName} usesPseudonym={data.usesPseudonym}
+    unreadNotifications={notifications.data?.filter(n=>!n.read).length}
+    onBack={back} onHelp={()=>push({kind:'help'})} onEditIdentity={()=>push({kind:'identity'})}
+    onOpenNotifications={()=>push({kind:'notifications'})} onOpenPrivacy={()=>push({kind:'privacy'})}
+    onLogout={logout} busy={busy} error={failed?'Déconnexion impossible. Réessayez.':null}/>;
 }
 
 function Identity({back,done,lock}:{back:()=>void;done:()=>void;lock:(busy:boolean)=>void}){
