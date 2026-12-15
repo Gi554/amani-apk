@@ -1,8 +1,10 @@
+import {createExportGate} from './src/services/exportGate';
+import {ExportGate} from './src/navigation/usePrivateExport';
 import {AppBoundary} from './src/components/AppBoundary';
 import {LockPanel,PrivateWindow} from './src/components/PrivateWindow';
 import {protectWindow,confirmForeground} from './src/services/deviceLock';
 import {translation} from './src/services/languages';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Alert,AppState,Button,Keyboard,Modal,Text,View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import * as storage from 'expo-secure-store';
@@ -39,6 +41,7 @@ function Application(){
   const busy=useRef(false);
   const copy=translation(prefs?.language).messages;
   const foreground=()=>AppState.currentState==='active';
+  const [exportsGate]=useState(()=>createExportGate(foreground));
   const authenticate=()=>confirmForeground(async()=>(await auth.authenticateAsync({
     promptMessage:copy.access,cancelLabel:copy.cancel,disableDeviceFallback:false
   })).success,foreground,resume=>{
@@ -59,12 +62,16 @@ function Application(){
     load().catch(()=>{if(active)setFailed(true);});
     return ()=>{active=false;};
   },[attempt]);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
+    let needsUnlock=locked;
+    exportsGate.allow(!needsUnlock&&foreground());
     const sub=AppState.addEventListener('change',state=>{
+      if(state!=='active'&&prefs?.lock)needsUnlock=true;
+      exportsGate.allow(state==='active'&&!needsUnlock);
       if(state!=='active'&&prefs?.lock){setLocked(true);Keyboard.dismiss();}
     });
     return ()=>sub.remove();
-  },[prefs]);
+  },[prefs,locked,exportsGate]);
   async function unlock(){
     if(busy.current)return;
     busy.current=true;
@@ -103,11 +110,11 @@ function Application(){
   ):null;
   return <SafeAreaProvider>
     {prefs&&opened&&<ThemeProvider preference={prefs.theme}>
-      <LockPanel.Provider value={panel}>
+      <ExportGate.Provider value={exportsGate}><LockPanel.Provider value={panel}>
         <PrivateWindow>
           <PatientEntry prefs={prefs} change={change} hidden={locked}/>
         </PrivateWindow>
-      </LockPanel.Provider>
+      </LockPanel.Provider></ExportGate.Provider>
     </ThemeProvider>}
     <Modal visible={locked} onRequestClose={()=>{}} animationType="none">
       {panel}

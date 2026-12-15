@@ -1,3 +1,4 @@
+import {usePrivateExport} from './usePrivateExport';
 import {usePush} from './usePush';
 import type {PushRegistry} from '../services/pushRegistration';
 import {createCallEvents} from '../services/liveChat';
@@ -301,8 +302,7 @@ function Payments({back,dismiss,help}:{back:()=>void;dismiss:{current:()=>void};
   const recorded=useRef(false);
   useEffect(()=>{recorded.current=false;},[claim]);
   const [selected,open]=useState<number>();
-  const active=useRef(false);
-  useEffect(()=>{active.current=true;return ()=>{active.current=false;};},[]);
+  const exportFile=usePrivateExport(selected);
   const [rows,setRows]=useState<Awaited<ReturnType<typeof history>>>();
   const [failed,setFailed]=useState(false);
   const [attempt,retry]=useState(0);
@@ -338,7 +338,7 @@ function Payments({back,dismiss,help}:{back:()=>void;dismiss:{current:()=>void};
     }}/>;
   const payment=rows?.find(row=>row.id===selected&&hasReceipt(row));
   if(payment)return <ReceiptScreen payment={payment} onReportProblem={contact}
-    onBack={()=>open(undefined)} onExport={receipt=>saveReceipt(receipt,()=>active.current)}/>;
+    onBack={()=>open(undefined)} onExport={receipt=>saveReceipt(receipt,exportFile)}/>;
   return <PaymentsScreen onOpenReceipt={open} payments={rows??[]} loading={!rows&&!failed} onContact={contact} onBack={back}
     error={failed?'Historique indisponible.':null} onRetry={()=>retry(n=>n+1)}/>;
 }

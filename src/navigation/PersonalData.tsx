@@ -1,6 +1,6 @@
+import {usePrivateExport} from './usePrivateExport';
 import {useEffect,useRef,useState} from 'react';
 import {Alert} from 'react-native';
-import {StorageAccessFramework as files} from 'expo-file-system/legacy';
 import {DataScreen} from '../screens/account';
 import type {createAccountData} from '../services/accountData';
 
@@ -11,6 +11,7 @@ type Props={
   removed:()=>Promise<void>;
 };
 export function PersonalData({api,back,lock,removed}:Props){
+  const save=usePrivateExport();
   const [busy,setBusy]=useState<'copy'|'erase'>();
   const [problem,setProblem]=useState<string|null>(null);
   const [deletion,setDeletion]=useState<'wrong-password'|'unavailable'|null>(null);
@@ -26,13 +27,7 @@ export function PersonalData({api,back,lock,removed}:Props){
     setDeletion(null);
     try{
       if(kind==='copy'){
-        const saved=await api.copy(async contents=>{
-          const folder=await files.requestDirectoryPermissionsAsync();
-          if(!folder.granted||controller.signal.aborted)return false;
-          const uri=await files.createFileAsync(folder.directoryUri,'amani-'+Date.now(),'application/json');
-          await files.writeAsStringAsync(uri,contents);
-          return true;
-        },controller.signal);
+        const saved=await api.copy(contents=>save('amani',contents),controller.signal);
         if(saved)Alert.alert('Copie enregistrée','Le fichier JSON est dans le dossier choisi.');
       }else{
         const result=await api.erase(password);
