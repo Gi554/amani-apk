@@ -30,9 +30,12 @@ export function createMobileMoney(post:Post) {
       return result(reply);
     } finally { busy.delete(id); }
   }
-  async function refresh(reference:string) {
+  async function refresh(reference:string,consultation?:number) {
     if (!safeRef(reference)) throw new Error('invalid-reference');
-    return result(await post('/api/payments/'+reference+'/refresh/',{}),reference);
+    const response=await post('/api/payments/'+reference+'/refresh/',{});
+    if(consultation!==undefined&&(response.data as {consultation?:unknown}|null)?.consultation!==consultation)
+      throw Error('check-payment-history');
+    return result(response,reference);
   }
   return {initiate,refresh};
 }
