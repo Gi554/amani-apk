@@ -46,3 +46,22 @@ test('does not treat a broken quota as unlimited access',async()=>{
   const api=createMessaging(async()=>({status:200,data:{limit:3,remaining:4,unlocked:false}}));
   await assert.rejects(api.quota('4'),/quota-unavailable/);
 });
+
+test('reports only the reason, requires a receipt and ignores rapid repeated taps',async()=>{
+  let calls=0;
+  const api=createMessaging(null,async(path,body)=>{
+    calls++;
+    assert.equal(path,'/api/messaging/messages/'+mid+'/report/');
+    assert.deepEqual(body,{reason:'Autre chose'});
+    return {status:201,data:{report_id:1}};
+  });
+  const first=api.report(mid,'Autre chose');
+  assert.equal(await api.report(mid,'Autre chose'),false);
+  assert.equal(await first,true);
+  assert.equal(await api.report(mid,' '),false);
+  assert.equal(calls,1);
+  await assert.rejects(api.report('../','Demo'),/invalid-chat-id/);
+  for(const reply of [{status:201,data:{}},{status:403,data:{report_id:1}}]){
+    assert.equal(await createMessaging(null,async()=>reply).report(mid,'Demo'),false);
+  }
+});

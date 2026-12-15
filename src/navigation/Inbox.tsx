@@ -149,6 +149,10 @@ function Chat({live,thread,user,api,back,help,directory}:ChatProps){
     }finally{sending.current=false;void resync.current?.();}
   }
   return <View style={{flex:1}}><ConversationScreen reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
+    onReport={async(id,reason)=>{
+      if(!messages.some(message=>message.id===id&&!message.mine))return false;
+      return api.report(id,reason);
+    }}
     onHelp={help} onSend={send} quota={quota} onUnlock={directory} loading={loading}
     error={error} onRetry={()=>retry(n=>n+1)}/>
     {quotaError&&<Notice message="Limite de messages indisponible. Envoi suspendu." action={{label:"Actualiser",onPress:()=>retry(n=>n+1)}}/>}
