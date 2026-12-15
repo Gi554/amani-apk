@@ -16,7 +16,7 @@ import {ClaimScreen} from '../screens/account';
 import {createPaymentHistory} from '../services/paymentHistory';
 import type {Preferences} from '../services/devicePreferences';
 import {AccountScreen,PrivacyScreen} from '../screens/account';
-import {useCallback} from 'react';
+import {useCallback,useSyncExternalStore} from 'react';
 import {Room,useIncoming,type Session} from './Room';
 import {createCalls} from '../services/calls';
 import type {Ring} from '../services/nativePeer';
@@ -48,16 +48,14 @@ const api = createApi(origin);
 const directory = createDirectory(api.get);
 const load = createOnboardingDirectory(directory, origin);
 const vault = createSessionVault(SecureStore, 'test');
-const session = createPatientSession(vault, api.post);
+const session = createPatientSession(vault, api.post, ()=>Alert.alert(
+  'Effacement local impossible','Avant de rouvrir Amani, effacez les données de l’application dans les paramètres Android.'
+));
 const profile = createPatientProfile(api.get, session.read);
 
 
 function write(method:'post'|'patch'){
-  return async(path:string,body:unknown)=>{
-    const tokens=await vault.read();
-    if(!tokens) throw Error('session-ended');
-    return api[method](path,body,{token:tokens.access});
-  };
+  return (path:string,body:unknown)=>session.write(token=>api[method](path,body,{token}));
 }
 const dashboard=createDashboard(
   (path,signal)=>session.read(token=>api.get(path,{signal,token})),
@@ -77,7 +75,13 @@ const personalData=createAccountData(readPatient,write('post'));
 type Route = {kind:'language'} | {kind:'after'} | {kind:'reflection'} | {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
-export function PatientEntry({prefs,change,hidden,support}:{support?:SupportAccess;prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean}) {
+type EntryProps={support?:SupportAccess;prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean};
+export function PatientEntry(props:EntryProps){
+  const boundary=useSyncExternalStore(session.subscribe,session.boundary);
+  return <PatientRoutes key={boundary} {...props}/>;
+}
+
+function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
   const { loaded, error } = useAmaniFonts();
   const selectLanguage=(value:string)=>change({language:languageOf(value)});
   const [stack, setStack] = useState<Route[]>([]);
@@ -112,7 +116,7 @@ export function PatientEntry({prefs,change,hidden,support}:{support?:SupportAcce
   const [canResume, setCanResume] = useState(false);
   useEffect(() => {
     let live = true;
-    vault.read().then(tokens => { if (live) setCanResume(!!tokens); }).catch(() => {});
+    session.available().then(available => { if (live) setCanResume(available); }).catch(() => {});
     return () => { live = false; };
   }, []);
   const supportBack=useRef<()=>void>(()=>{});
@@ -175,11 +179,8 @@ export function PatientEntry({prefs,change,hidden,support}:{support?:SupportAcce
           agenda={()=>push({kind:'agenda'})} talk={()=>tab('talk')} groups={()=>{setTarget(t=>({key:t.key+1,tab:'talk',groups:true}));setStack([]);}}/>:
         top.kind==='data'?<PersonalData api={personalData} back={close} lock={value=>{locked.current=value;}}
           removed={async()=>{
-            let cleared=true;
-            try{await session.logout();}catch{cleared=false;}
-            setCanResume(false);
-            setStack([]);
-            Alert.alert('Compte supprimé',cleared?'Vous êtes déconnecté.':'La session locale n’a pas pu être effacée. Effacez les données locales de l’application.');
+            try{await session.logout();}catch{return;}
+            Alert.alert('Compte supprimé');
           }}/>:
         top.kind==='payments'?null:
         top.kind==='privacy'?<PrivacyScreen onBack={close} theme={prefs.theme} onThemeChange={theme=>change({theme})}
@@ -187,10 +188,7 @@ export function PatientEntry({prefs,change,hidden,support}:{support?:SupportAcce
           lock={{value:prefs.lock,onChange:lock=>change({lock})}}
           blockScreenshots={{value:prefs.blockScreenshots,onChange:blockScreenshots=>change({blockScreenshots})}}/>:
         top.kind==='language'?<LanguageSettingsScreen languages={languages} selected={prefs.language} onSelect={selectLanguage} onBack={close}/>:
-        top.kind==='account'?<Account languageName={translation(prefs.language).label} push={push} back={close} signedOut={()=>{
-          setCanResume(false);
-          setStack([]);
-        }}/>:
+        top.kind==='account'?<Account languageName={translation(prefs.language).label} push={push} back={close}/>:
         top.kind==='help'?access?null:<HelpScreen contacts={[]} onCall={()=>{}} onBack={close}
           onGrounding={()=>push({kind:'grounding'})}/>:
         top.kind==='grounding'?<GroundingScreen onBack={close} onHelp={close}
@@ -225,27 +223,19 @@ function useLoad<T>(fetchData:(signal:AbortSignal)=>Promise<T>) {
   return {data,status};
 }
 
-function Account({signedOut,push,back,languageName}:{languageName:string;push:Navigate;back:()=>void;signedOut:()=>void}){
+function Account({push,back,languageName}:{languageName:string;push:Navigate;back:()=>void}){
   const {data,status}=useLoad(profile);
   const notifications=useLoad(notices.list);
-  const [busy,setBusy]=useState(false);
-  const [failed,setFailed]=useState(false);
-  async function logout(){
-    if(busy)return;
-    setBusy(true);
-    try{await session.logout();signedOut();}
-    catch{setFailed(true);setBusy(false);}
-  }
+  const logout=()=>{void session.logout().catch(()=>{});};
   if(!data)return <Screen><Band top bottom grow style={{gap:spacing.md}}>
     <TopBar onBack={back}/>{status}
-    <Button label="Me déconnecter" onPress={logout} loading={busy}/>
-    {failed&&<Notice message="Déconnexion impossible."/>}
+    <Button label="Me déconnecter" onPress={logout}/>
   </Band></Screen>;
   return <AccountScreen onOpenLanguage={()=>push({kind:'language'})} languageName={languageName} displayName={data.displayName} usesPseudonym={data.usesPseudonym}
     unreadNotifications={notifications.data?.filter(n=>!n.read).length}
     onBack={back} onHelp={()=>push({kind:'help'})} onEditIdentity={()=>push({kind:'identity'})}
     onOpenData={()=>push({kind:'data'})} onOpenPayments={()=>push({kind:'payments'})} onOpenNotifications={()=>push({kind:'notifications'})} onOpenPrivacy={()=>push({kind:'privacy'})}
-    onLogout={logout} busy={busy} error={failed?'Déconnexion impossible. Réessayez.':null}/>;
+    onLogout={logout}/>;
 }
 
 function Identity({back,done,lock}:{back:()=>void;done:()=>void;lock:(busy:boolean)=>void}){

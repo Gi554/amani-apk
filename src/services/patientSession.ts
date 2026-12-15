@@ -3,7 +3,7 @@ type Vault = { read(): Promise<Tokens | null>; write(pair: Tokens): Promise<void
 type Reply = { status: number; data: unknown };
 type Post = (path: string, body: unknown) => Promise<Reply>;
 
-export function createPatientSession(vault: Vault, post: Post) {
+export function createPatientSession(vault: Vault, post: Post, onClearFailure?: () => void) {
   let generation = 0;
   let queue = Promise.resolve();
   function serialize<T>(job: () => Promise<T>) {
@@ -12,10 +12,28 @@ export function createPatientSession(vault: Vault, post: Post) {
     return next;
   }
   let active = true;
+  let boundary = 0;
+  const listeners = new Set<() => void>();
+  function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  }
   function logout() {
     generation++;
     active = false;
-    return serialize(() => vault.clear());
+    const cleared = serialize(() => vault.clear());
+    boundary++;
+    listeners.forEach(listener => listener());
+    return cleared.catch(error => {
+      onClearFailure?.();
+      throw error;
+    });
+  }
+  async function available() {
+    if (!active) return false;
+    const epoch = generation;
+    const tokens = await serialize(() => vault.read());
+    return active && generation === epoch && !!tokens;
   }
   function login(tokens: Tokens) {
     const epoch = ++generation;
@@ -47,18 +65,37 @@ export function createPatientSession(vault: Vault, post: Post) {
     return pair.access;
   }
 
+  async function credentials(epoch: number) {
+    check(epoch);
+    const tokens = await serialize(() => vault.read());
+    check(epoch);
+    if (!tokens) {
+      await logout();
+      throw new Error('session-ended');
+    }
+    return tokens;
+  }
+
+  // Never replay a mutation, even when the server returns 401.
+  async function write<T extends Reply>(send: (access: string) => Promise<T>): Promise<T> {
+    const epoch = generation;
+    const tokens = await credentials(epoch);
+    check(epoch);
+    const result = await send(tokens.access);
+    check(epoch);
+    return result;
+  }
+
   // Only retry reads. Payments and other writes must never be replayed implicitly.
   async function read<T extends Reply>(get: (access: string) => Promise<T>): Promise<T> {
     const epoch = generation;
-    const tokens = await serialize(() => vault.read());
+    const tokens = await credentials(epoch);
     check(epoch);
-    if (!tokens) throw new Error('session-ended');
     const result = await get(tokens.access);
     check(epoch);
     if (result.status !== 401) return result;
-    const latest = await serialize(() => vault.read());
+    const latest = await credentials(epoch);
     check(epoch);
-    if (!latest) throw new Error('session-ended');
     let token = latest.access;
     if (token === tokens.access) {
       if (pending?.epoch !== epoch) {
@@ -74,5 +111,5 @@ export function createPatientSession(vault: Vault, post: Post) {
     check(epoch);
     return retried;
   }
-  return { login, logout, read };
+  return { login, logout, read, write, available, subscribe, boundary: () => boundary };
 }

@@ -28,3 +28,13 @@ test('propagates device storage errors',async()=>{
   const blocked = createSessionVault({...store,setItemAsync:async()=>{throw Error('locked')}},'test');
   await assert.rejects(blocked.write({access:'a',refresh:'b'}),/locked/);
 });
+
+test('failed deletion overwrites credentials so a restart cannot restore them',async()=>{
+  const locked={...store,deleteItemAsync:async()=>{throw Error('locked')}};
+  const session=createSessionVault(locked,'test');
+  await session.write({access:'old',refresh:'r'});
+  await session.clear();
+  assert.equal(await createSessionVault(locked,'test').read(),null);
+  assert.deepEqual([...values.values()],['null']);
+  values.clear();
+});
