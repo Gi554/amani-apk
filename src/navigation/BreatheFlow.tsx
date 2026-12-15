@@ -1,3 +1,5 @@
+import {usePlayback} from './usePlayback';
+import {hostedResource,loadResourceFile} from '../services/resourceFile';
 import {StringActivity} from './StringActivity';
 import {useEffect,useState} from 'react';
 import {Alert,BackHandler,Linking} from 'react-native';
@@ -22,6 +24,12 @@ export function BreatheFlow({library,tab,help,write}:Props){
   const [error,setError]=useState<string|null>(null);
   const [busy,setBusy]=useState(false);
   const [attempt,retry]=useState(0);
+  const link=item&&item.id===activity?resourceLink(item):null;
+  const inlineAudio=!!link&&hostedResource(link)&&(item?.kind==='AUDIO'||item?.kind==='PODCAST');
+  const audio=usePlayback(String(activity),async(id,signal)=>{
+    if(!inlineAudio||!link||id!==String(activity))throw Error('not-audio');
+    return loadResourceFile(link,signal);
+  },!inlineAudio);
   const done=()=>open(undefined);
   function back(){
     if(!busy)open(typeof activity==='number'?'library':undefined);
@@ -79,6 +87,7 @@ export function BreatheFlow({library,tab,help,write}:Props){
     favoriteIds={ids??[]} onOpen={id=>{setItem(undefined);setLoading(true);open(id);}} onSelectTab={tab} onHelp={help}/>;
   if(typeof activity==='number')return <ResourceScreen {...common} resource={item?display(item):null}
     favorite={ids?.includes(activity)??false} onToggleFavorite={toggle} busy={busy||!ids}
+    playback={inlineAudio?audio.playbackOf(String(activity)):undefined}
     onOpen={launch} opensOutside onWritePage={write}/>;
   return <BreatheScreen onBreathe={()=>open('breath')} onStrings={()=>open('strings')}
     onUntangle={()=>open('untangle')} onOpenResources={()=>open('library')} onSelectTab={tab} onHelp={help}/>;
