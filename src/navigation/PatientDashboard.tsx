@@ -30,7 +30,7 @@ export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<R
     tests:createQuestionnaires(get,post)
   };
 }
-type Props={
+type Props={discreet:boolean;
   groups:boolean;revision:number;edit:()=>void;
   data:ReturnType<typeof createDashboard>;
   profile:(signal?:AbortSignal)=>Promise<{displayName:string;usesPseudonym:boolean;userId?:string}>;
@@ -52,7 +52,7 @@ function nextAppointment(rows:Awaited<ReturnType<Props['data']['consultations'][
     details:[row.mode==='VIDEO'?'Vidéo':row.mode==='AUDIO'?'Audio':'Chat',row.minutes && row.minutes+' min'].filter(Boolean).join(' · ')};
 }
 
-export function PatientDashboard({groups,revision,edit,data,profile,onAccount,onHelp,onTalk,start,onAgenda}:Props){
+export function PatientDashboard({discreet,groups,revision,edit,data,profile,onAccount,onHelp,onTalk,start,onAgenda}:Props){
   const [route,setRoute]=useState<Route>(start);
   const [days,setDays]=useState<JournalDay[]>([]);
   const [pages,setPages]=useState<JournalPage[]>([]);
@@ -140,7 +140,7 @@ export function PatientDashboard({groups,revision,edit,data,profile,onAccount,on
   if(route==='talk')return <Inbox live={data.live} startGroups={groups&&start==='talk'} access={data.groups} edit={edit} revision={revision} api={data.messages} profile={profile} tab={tab} help={onHelp} directory={onTalk} agenda={onAgenda}/>
   if(route==='breathe')return <BreatheFlow library={data.library} tab={tab} help={onHelp} write={()=>write()}/>;
   if(route==='tests')return <QuestionnaireFlow tests={data.tests} back={back} tab={tab} help={onHelp} talk={onTalk} write={()=>write()}/>;
-  return <HomeScreen displayName={name} appointment={appointment} voice={current??null} discreet
+  return <HomeScreen displayName={name} appointment={appointment} voice={current??null} discreet={discreet}
     onSelectTab={tab} onHelp={onHelp} onOpenAccount={onAccount} onCheckIn={check} onBreathe={()=>go('breathe')}
     onOpenAppointment={onAgenda} suggestions={[{id:'agenda',title:'Mon agenda',subtitle:'Retrouver mes rendez-vous',color:'sky',icon:'calendar'}]} onOpenSuggestion={onAgenda} onFindProfessional={onTalk} error={warning} onRetry={retry}/>;
 }
