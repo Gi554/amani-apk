@@ -19,13 +19,15 @@ import { spacing, type BandColor } from '../../theme';
 export interface AccountScreenProps {
   /** Nom visible par les autres. */
   displayName: string;
-  usesPseudonym: boolean;
+  /** Absent tant que le choix n'est pas connu : l'écran n'affirme alors rien. */
+  usesPseudonym?: boolean;
   unreadNotifications?: number;
-  onEditIdentity: () => void;
-  onOpenPrivacy: () => void;
-  onOpenNotifications: () => void;
-  onOpenPayments: () => void;
-  onOpenData: () => void;
+  /** Une destination absente n'est pas affichée. */
+  onEditIdentity?: () => void;
+  onOpenPrivacy?: () => void;
+  onOpenNotifications?: () => void;
+  onOpenPayments?: () => void;
+  onOpenData?: () => void;
   onLogout: () => void;
   onHelp: () => void;
   onBack: () => void;
@@ -38,7 +40,7 @@ interface Entry {
   subtitle: string;
   icon: IconName;
   color: BandColor;
-  onPress: () => void;
+  onPress?: () => void;
 }
 
 export function AccountScreen({
@@ -104,31 +106,35 @@ export function AccountScreen({
           <PersonPhoto name={displayName} uri={null} size={92} />
           <View style={{ flex: 1 }}>
             <AmaniText variant="title">{displayName}</AmaniText>
-            <AmaniText>
-              {usesPseudonym
-                ? 'Votre vrai nom est caché aux spécialistes'
-                : 'Votre vrai nom est visible'}
-            </AmaniText>
-            <TextLink label="Modifier" onPress={onEditIdentity} />
+            {usesPseudonym === undefined ? null : (
+              <AmaniText>
+                {usesPseudonym
+                  ? 'Votre vrai nom est caché aux spécialistes'
+                  : 'Votre vrai nom est visible'}
+              </AmaniText>
+            )}
+            {onEditIdentity ? <TextLink label="Modifier" onPress={onEditIdentity} /> : null}
           </View>
         </View>
       </Band>
       <Band bottom grow>
         {error ? <Notice message={error} /> : null}
         <Divided>
-          {entries.map(({ title, subtitle, icon, color, onPress }) => (
-            <ListRow
-              key={title}
-              title={title}
-              subtitle={subtitle}
-              leading={
-                <Thumb color={color}>
-                  <Icon name={icon} />
-                </Thumb>
-              }
-              onPress={onPress}
-            />
-          ))}
+          {entries.map(({ title, subtitle, icon, color, onPress }) =>
+            onPress ? (
+              <ListRow
+                key={title}
+                title={title}
+                subtitle={subtitle}
+                leading={
+                  <Thumb color={color}>
+                    <Icon name={icon} />
+                  </Thumb>
+                }
+                onPress={onPress}
+              />
+            ) : null,
+          )}
         </Divided>
         <View style={{ marginTop: spacing.md }}>
           <TextLink label="Me déconnecter" onPress={onLogout} disabled={busy} />
