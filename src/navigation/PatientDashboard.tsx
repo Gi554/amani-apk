@@ -1,6 +1,7 @@
+import { QuestionnaireFlow } from './QuestionnaireFlow';
 import { useState, useEffect, useRef } from 'react';
 import { BackHandler } from 'react-native';
-import { AmaniText, Band, Button, ListRow, Notice, Screen, TopBar, type TabKey } from '../components';
+import { AmaniText, Band, Button, Screen, type TabKey } from '../components';
 import { HomeScreen, type NextAppointment } from '../screens/home';
 import { CheckInSavedScreen, CheckInScreen, DayScreen, JournalScreen, PageEditorScreen,
   PagesScreen, type JournalDay, type JournalPage, type CheckInValues, type PageValues } from '../screens/journal';
@@ -128,7 +129,7 @@ export function PatientDashboard({data,profile,onAccount,onHelp,onTalk,start,onA
     onOpen={id=>write(pages.find(p=>p.id===id))} loading={loading} error={warning} onRetry={retry}/>;
   if(route==='write')return <PageEditorScreen page={page} onBack={back} onSave={savePage} saving={saving} error={error}/>;
   if(route==='breathe')return <Pause onBack={back}/>;
-  if(route==='tests')return <Tests data={data} onBack={back}/>;
+  if(route==='tests')return <QuestionnaireFlow tests={data.tests} back={back} tab={tab} help={onHelp} talk={onTalk} write={()=>write()}/>;
   return <HomeScreen displayName={name} appointment={appointment} voice={current??null} discreet
     onSelectTab={tab} onHelp={onHelp} onOpenAccount={onAccount} onCheckIn={check} onBreathe={()=>go('breathe')}
     onOpenAppointment={onAgenda} suggestions={[{id:'agenda',title:'Mon agenda',subtitle:'Retrouver mes rendez-vous',color:'sky',icon:'calendar'}]} onOpenSuggestion={onAgenda} onFindProfessional={onTalk} error={warning} onRetry={retry}/>;
@@ -142,26 +143,5 @@ function Pause({onBack}:{onBack:()=>void}){
     <AmaniText variant="title">{!active?'Pause':phase==='in'?'Inspirez':'Expirez'}</AmaniText>
     <Button label={active?'Pause':'Reprendre'} onPress={()=>setActive(!active)}/>
     <Button label="Terminer" variant="outline" onPress={onBack}/>
-  </Band></Screen>;
-}
-
-function Tests({data,onBack}:{data:Props['data'];onBack:()=>void}){
-  const [items,setItems]=useState<Awaited<ReturnType<typeof data.tests.list>>>();
-  const [failed,setFailed]=useState(false);
-  const [selected,setSelected]=useState<string>();
-  useEffect(()=>{
-    const c=new AbortController();
-    data.tests.list(c.signal).then(setItems).catch(()=>{if(!c.signal.aborted)setFailed(true);});
-    return ()=>c.abort();
-  },[data]);
-  const item=items?.find(it=>it.slug===selected);
-  return <Screen><Band top bottom grow style={{gap:spacing.md}}>
-    <TopBar onBack={item?()=>setSelected(undefined):onBack}/>
-    <AmaniText variant="title">{item?.title??'Questionnaires'}</AmaniText>
-    {failed?<Notice message="Questionnaires indisponibles."/>:!items?<AmaniText>Chargement…</AmaniText>:
-      item?<><AmaniText>{item.description}</AmaniText><AmaniText>{item.disclaimer}</AmaniText>
-        <Notice message="La passation n’est pas encore disponible dans cette version de test."/></>:
-      items.length===0?<AmaniText>Aucun questionnaire disponible.</AmaniText>:
-      items.map(q=><ListRow key={q.slug} title={q.title} onPress={()=>setSelected(q.slug)}/>)}
   </Band></Screen>;
 }
