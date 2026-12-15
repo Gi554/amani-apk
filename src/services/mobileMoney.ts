@@ -1,0 +1,38 @@
+type Reply = {status:number; data:unknown};
+type Post = (path:string, payload:unknown) => Promise<Reply>;
+type Network = 'mtn' | 'moov' | 'celtiis_bj';
+const safeRef = (v:unknown):v is string => typeof v==='string' && /^[A-Za-z0-9_-]+$/.test(v);
+
+function result(reply:Reply, expected?:string) {
+  if (reply.status===409) throw new Error('already-paid');
+  if (reply.status!==200 && reply.status!==202) throw new Error('check-payment-history');
+  const data=reply.data as Record<string,unknown>|null;
+  if (!data || !safeRef(data.reference) || (expected && data.reference!==expected)) {
+    throw new Error('check-payment-history');
+  }
+  const status=data.status==='SUCCESS' || data.status==='FAILED' ? data.status : 'PENDING';
+  return {reference:data.reference,status} as const;
+}
+export function createMobileMoney(post:Post) {
+  const busy=new Set<number>();
+  async function initiate(id:number,network:Network,input:string) {
+    const phone=input.trim().replace(/[\s.()-]/g,'').replace(/^(?:\+|00)?229(?=01\d{8}$)/,'');
+    if (!/^01\d{8}$/.test(phone)) throw new Error('invalid-phone');
+    if (!Number.isSafeInteger(id) || id<=0 || !['mtn','moov','celtiis_bj'].includes(network)) {
+      throw new Error('invalid-payment');
+    }
+    if (busy.has(id)) throw new Error('payment-in-progress');
+    busy.add(id);
+    try {
+      const reply=await post('/api/consultations/'+id+'/pay/', {
+        payment_network:network,payment_phone:phone,
+      }).catch(()=>{throw new Error('check-payment-history');});
+      return result(reply);
+    } finally { busy.delete(id); }
+  }
+  async function refresh(reference:string) {
+    if (!safeRef(reference)) throw new Error('invalid-reference');
+    return result(await post('/api/payments/'+reference+'/refresh/',{}),reference);
+  }
+  return {initiate,refresh};
+}
