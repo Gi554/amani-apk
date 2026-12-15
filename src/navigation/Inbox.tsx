@@ -1,3 +1,5 @@
+import {useAttachment} from './useAttachment';
+import type {createAttachment} from '../services/attachment';
 import {Requests} from './Requests';
 import type {createConnections} from '../services/connections';
 import {syncConversation} from '../services/conversationSync';
@@ -9,7 +11,7 @@ import {Notice,type TabKey} from '../components';
 import type {createMessaging} from '../services/messaging';
 import {TalkScreen,ConversationScreen,type ChatQuota,type ChatMessage} from '../screens/talk';
 
-type Service=ReturnType<typeof createMessaging>;
+type Service=ReturnType<typeof createMessaging>&{attachment:ReturnType<typeof createAttachment>};
 type Thread=Awaited<ReturnType<Service['conversations']>>[number];
 type Props={
   connections:ReturnType<typeof createConnections>;startRequests:boolean;
@@ -82,6 +84,7 @@ export function Inbox({connections,startRequests,live,startGroups,access,edit,re
 
 type ChatProps=Pick<Props,'live'|'api'|'help'|'directory'>&{thread:Thread;user:string;back:()=>void};
 function Chat({live,thread,user,api,back,help,directory}:ChatProps){
+  const preview=useAttachment(api.attachment,thread.id);
   const [messages,setMessages]=useState<ChatMessage[]>([]);
   const [quotaError,setQuotaError]=useState(false);
   const [quota,setQuota]=useState<ChatQuota|null>(null);
@@ -150,6 +153,7 @@ function Chat({live,thread,user,api,back,help,directory}:ChatProps){
     }finally{sending.current=false;void resync.current?.();}
   }
   return <View style={{flex:1}}><ConversationScreen group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
+    onOpenAttachment={id=>{if(messages.some(m=>m.id===id))preview(id);}}
     onReport={async(id,reason)=>{
       if(!messages.some(message=>message.id===id&&!message.mine))return false;
       return api.report(id,reason);
