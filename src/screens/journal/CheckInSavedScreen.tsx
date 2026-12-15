@@ -1,5 +1,14 @@
 import { View } from 'react-native';
-import { AmaniText, Band, Button, Screen, TextLink, VoiceLine, type Voice } from '../../components';
+import {
+  AmaniText,
+  Band,
+  Button,
+  Notice,
+  Screen,
+  TextLink,
+  VoiceLine,
+  type Voice,
+} from '../../components';
 import { moodBands, spacing } from '../../theme';
 
 export interface CheckInSavedScreenProps {
@@ -9,6 +18,8 @@ export interface CheckInSavedScreenProps {
   onFindProfessional: () => void;
   onBreathe: () => void;
   onHelp: () => void;
+  /** Visibilité confirmée par le serveur. */
+  shared?: boolean;
 }
 
 /** Une journée lourde et très tendue. Sert à proposer du soutien, jamais à poser un diagnostic. */
@@ -21,7 +32,11 @@ export function CheckInSavedScreen({
   onFindProfessional,
   onBreathe,
   onHelp,
+  shared = false,
 }: CheckInSavedScreenProps) {
+  const visibility = shared ? (
+    <Notice icon="eye" message="Vos accompagnants peuvent voir cette journée, sans la note." />
+  ) : null;
   return (
     <Screen>
       <Band color={moodBands[voice.mood]} top grow>
@@ -46,10 +61,12 @@ export function CheckInSavedScreen({
           <Button label="Parler à quelqu’un" onPress={onFindProfessional} />
           <Button label="Respirer deux minutes" variant="outline" onPress={onBreathe} />
           <Button label="J’ai besoin d’aide tout de suite" variant="help" onPress={onHelp} />
+          {visibility}
           <TextLink align="center" label="Juste voir mon carnet" onPress={onOpenJournal} />
         </Band>
       ) : (
         <Band bottom style={{ gap: spacing.sm }}>
+          {visibility}
           <AmaniText variant="reading">
             Votre journée rejoint la bande de votre carnet. Revenez quand vous voulez : un jour sans
             trait n’est pas un jour raté.

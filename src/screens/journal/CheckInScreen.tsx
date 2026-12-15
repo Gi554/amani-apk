@@ -18,6 +18,7 @@ import {
 import { moodBands, spacing } from '../../theme';
 import { longDate } from './dates';
 import { ScaleInput } from './ScaleInput';
+import { ShareConsentSheet } from './ShareConsentSheet';
 import { NOTE_MAX_LENGTH, type CheckInValues } from './types';
 import { VoicePad } from './VoicePad';
 
@@ -60,8 +61,10 @@ export interface CheckInScreenProps {
   initial?: Partial<CheckInValues>;
   onSubmit: (values: CheckInValues) => void;
   onExit: () => void;
-  /** Le partage n'est proposé que si un spécialiste est lié au compte. */
+  /** Le partage n'est proposé que si une personne accompagne déjà ce compte. */
   canShare?: boolean;
+  /** L'écran demande lui-même l'accord. L'appelant ne doit alors plus le redemander. */
+  confirmsSharing?: boolean;
   submitting?: boolean;
   /** Message lisible. La saisie est conservée. */
   error?: string | null;
@@ -74,12 +77,14 @@ export function CheckInScreen({
   onSubmit,
   onExit,
   canShare = false,
+  confirmsSharing = false,
   submitting = false,
   error,
 }: CheckInScreenProps) {
   const [start] = useState<CheckInValues>({ ...emptyValues, ...initial });
   const [values, setValues] = useState(start);
   const [leaving, setLeaving] = useState(false);
+  const [consenting, setConsenting] = useState(false);
   // Redessiner un geste est rapide, réécrire des mots non : seuls les mots demandent confirmation.
   const written = wordsOf(values) !== wordsOf(start);
   const [words, setWords] = useState(false);
@@ -199,14 +204,17 @@ export function CheckInScreen({
         />
         {canShare ? (
           <SwitchRow
-            label="Partager avec mes spécialistes"
+            label="Partager cette journée"
             description={
               values.shared
-                ? 'Ils verront l’humeur et les mots choisis, jamais la note'
+                ? 'Visible par vos accompagnants une fois gardée, sans la note'
                 : 'Personne d’autre ne voit cette journée'
             }
             value={values.shared}
-            onChange={(shared) => patch({ shared })}
+            disabled={submitting}
+            onChange={(shared) =>
+              shared && confirmsSharing ? setConsenting(true) : patch({ shared })
+            }
           />
         ) : null}
         {failure}
@@ -217,6 +225,14 @@ export function CheckInScreen({
           style={{ marginTop: spacing.xs }}
         />
       </Band>
+      <ShareConsentSheet
+        visible={consenting}
+        onClose={() => setConsenting(false)}
+        onShare={() => {
+          patch({ shared: true });
+          setConsenting(false);
+        }}
+      />
     </Screen>
   );
 }
