@@ -16,6 +16,7 @@ export * from './icons/Icon';
 export type { IconName } from './icons/iconPaths';
 export * from './illustrations/DuoIllustration';
 export * from './illustrations/KnotIllustration';
+export * from './illustrations/PhoneIllustration';
 export * from './illustrations/StoolIllustration';
 export * from './layout/Band';
 export * from './layout/Screen';
