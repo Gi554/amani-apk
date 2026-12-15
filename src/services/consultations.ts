@@ -5,7 +5,11 @@ function parse(value:unknown) {
   const row=value as Record<string,unknown> | null;
   if (!row || typeof row.id!=='number' || !Number.isSafeInteger(row.id) ||
       typeof row.status!=='string' || typeof row.mode!=='string') throw new Error('invalid-consultation');
+  const connection=row.connection_detail as {professional_detail?:{user_id?:number;display_name?:string}}|null;
+  const pro=connection?.professional_detail;
   return {
+    receiver:row.payment_required===false&&typeof pro?.user_id==='number'?pro.user_id:undefined,
+    professionalName:typeof pro?.display_name==='string'&&!pro.display_name.includes('@')?pro.display_name:undefined,
     id:row.id, status:row.status, mode:row.mode,
     date:typeof row.scheduled_for==='string' ? row.scheduled_for : null,
     minutes:typeof row.duration_minutes==='number' ? row.duration_minutes : null,
@@ -30,4 +34,11 @@ export function createConsultations(get:Get) {
     return row;
   }
   return {list,detail};
+}
+
+export function canJoin(item:ReturnType<typeof parse>,now=Date.now()){
+  if(!item.receiver||item.paymentRequired||!item.date||!item.minutes||
+    !['CONFIRMED','IN_PROGRESS'].includes(item.status)||!['AUDIO','VIDEO'].includes(item.mode))return false;
+  const time=Date.parse(item.date);
+  return time-600000<=now&&now<=time+item.minutes*60000;
 }

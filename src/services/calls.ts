@@ -20,7 +20,10 @@ function call(value:unknown,expected?:string){
   const id=uuid(row?.id);
   if(!row || (expected && id!==expected) || typeof row.status!=='string' ||
       (row.call_type!=='audio'&&row.call_type!=='video')) throw new Error('invalid-call');
-  return {id,status:row.status,media:row.call_type,consultationId:typeof row.consultation==='number'?row.consultation:null};
+  return {id,status:row.status,media:row.call_type as Media,
+    caller:typeof row.caller==='number'?row.caller:null,receiver:typeof row.receiver==='number'?row.receiver:null,
+    name:typeof row.caller_display_name==='string'&&!row.caller_display_name.includes('@')?row.caller_display_name:'Votre interlocuteur',
+    consultationId:typeof row.consultation==='number'?row.consultation:null};
 }
 function signal(value:unknown,id:string){
   const row=value as Record<string,unknown>|null;
@@ -68,5 +71,10 @@ export function createCalls(get:Get,post:Post){
     if(reply.status!==201) throw new Error('signal-not-sent');
     return signal(reply.data,id);
   }
-  return {start,incoming,action,signals,sendSignal};
+  async function detail(id:string,abort?:AbortSignal){
+    const reply=await get(root+'call_detail/'+uuid(id)+'/',abort);
+    if(reply.status!==200)throw Error('call-unavailable');
+    return call(reply.data,id);
+  }
+  return {detail,start,incoming,action,signals,sendSignal};
 }
