@@ -1,3 +1,4 @@
+import {chatSending} from '../services/chatSending';
 import {useAttachment} from './useAttachment';
 import type {createAttachment} from '../services/attachment';
 import {Requests} from './Requests';
@@ -6,8 +7,8 @@ import {syncConversation} from '../services/conversationSync';
 import type {createLiveChat} from '../services/liveChat';
 import {Groups,type GroupAccess} from './Groups';
 import {useEffect,useRef,useState} from 'react';
-import {Alert,AppState,BackHandler,View} from 'react-native';
-import {Notice,type TabKey} from '../components';
+import {Alert,AppState,BackHandler} from 'react-native';
+import type {TabKey} from '../components';
 import type {createMessaging} from '../services/messaging';
 import {TalkScreen,ConversationScreen,type ChatQuota,type ChatMessage} from '../screens/talk';
 
@@ -86,7 +87,6 @@ type ChatProps=Pick<Props,'live'|'api'|'help'|'directory'>&{thread:Thread;user:s
 function Chat({live,thread,user,api,back,help,directory}:ChatProps){
   const preview=useAttachment(api.attachment,thread.id);
   const [messages,setMessages]=useState<ChatMessage[]>([]);
-  const [quotaError,setQuotaError]=useState(false);
   const [quota,setQuota]=useState<ChatQuota|null>(null);
   const [error,setError]=useState<string|null>(null);
   const [loading,setLoading]=useState(true);
@@ -96,6 +96,7 @@ function Chat({live,thread,user,api,back,help,directory}:ChatProps){
   const sending=useRef(false);
   const revision=useRef(0);
   const professional=thread.professional;
+  const {paused,canSend,canRetry}=chatSending({loading,error,professional,quota});
   const close=()=>{if(!sending.current)back();};
   useEffect(()=>{
     const sub=BackHandler.addEventListener('hardwareBackPress',()=>{close();return true;});
@@ -105,6 +106,7 @@ function Chat({live,thread,user,api,back,help,directory}:ChatProps){
     let stop:(()=>void)|undefined;
     function resume(){
       if(stop)return;
+      setLoading(true);
       const c=new AbortController();
       const sync=syncConversation(live,thread.id,refresh,setReconnecting);
       resync.current=sync.refresh;
@@ -118,7 +120,6 @@ function Chat({live,thread,user,api,back,help,directory}:ChatProps){
           if(c.signal.aborted||version!==revision.current)return;
           setMessages(rows.map(m=>({...m,mine:m.senderId===user,
             authorName:thread.participants.find(p=>p.id===m.senderId)?.name||undefined})));
-          setQuotaError(!!professional&&!limit);
           setQuota(limit);
           setError(null);
         }catch{
@@ -136,7 +137,7 @@ function Chat({live,thread,user,api,back,help,directory}:ChatProps){
     return ()=>{stop?.();sub.remove();};
   },[thread,user,api,attempt,live]);
   async function send(text:string){
-    if(sending.current||loading||error||quotaError)return false;
+    if(sending.current||!canSend)return false;
     sending.current=true;
     revision.current++;
     try{
@@ -152,14 +153,12 @@ function Chat({live,thread,user,api,back,help,directory}:ChatProps){
       return false;
     }finally{sending.current=false;void resync.current?.();}
   }
-  return <View style={{flex:1}}><ConversationScreen group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
+  return <ConversationScreen sendingPaused={paused} group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
     onOpenAttachment={id=>{if(messages.some(m=>m.id===id))preview(id);}}
     onReport={async(id,reason)=>{
       if(!messages.some(message=>message.id===id&&!message.mine))return false;
       return api.report(id,reason);
     }}
     onHelp={help} onSend={send} quota={quota} onUnlock={directory} loading={loading}
-    error={error} onRetry={()=>retry(n=>n+1)}/>
-    {quotaError&&<Notice message="Limite de messages indisponible. Envoi suspendu." action={{label:"Actualiser",onPress:()=>retry(n=>n+1)}}/>}
-  </View>;
+    error={loading?null:error} onRetry={canRetry?()=>{setLoading(true);void resync.current?.();}:undefined}/>;
 }
