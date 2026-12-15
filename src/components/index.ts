@@ -6,6 +6,7 @@ export * from './actions/TextLink';
 export * from './brand';
 export * from './feedback/LoadingMark';
 export * from './feedback/Notice';
+export * from './feedback/PageStatus';
 export * from './feedback/Sheet';
 export * from './feedback/Toast';
 export * from './forms/ChipGroup';
