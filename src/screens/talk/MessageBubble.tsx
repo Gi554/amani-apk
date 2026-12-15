@@ -18,16 +18,25 @@ export const timeOf = (iso: string): string => {
 
 export interface MessageBubbleProps {
   message: ChatMessage;
+  /** Utilisé si le message n'indique pas son auteur. */
   authorName: string;
+  /** Par défaut, le nom n'apparaît que s'il est fourni avec le message. */
+  showAuthor?: boolean;
   onOpen?: (id: string) => void;
   /** Appui long sur un message reçu. */
   onReport?: (id: string) => void;
 }
 
-export function MessageBubble({ message, authorName, onOpen, onReport }: MessageBubbleProps) {
+export function MessageBubble({
+  message,
+  authorName,
+  showAuthor = Boolean(message.authorName),
+  onOpen,
+  onReport,
+}: MessageBubbleProps) {
   const { colors } = useTheme();
   const { id, type, content, mine, date, read } = message;
-  const author = message.authorName ?? authorName;
+  const author = message.authorName || authorName;
   const attachment = type === 'TEXT' ? undefined : attachments[type];
   const text = type === 'TEXT' || !attachment ? content || 'Message non pris en charge' : null;
   const open = attachment?.action && onOpen ? () => onOpen(id) : undefined;
@@ -51,15 +60,16 @@ export function MessageBubble({ message, authorName, onOpen, onReport }: Message
         marginBottom: spacing.sm,
       }}
     >
-      {message.authorName && !mine ? (
+      {showAuthor && !mine ? (
         <AmaniText variant="captionStrong" style={{ marginBottom: 2, marginLeft: spacing.xs }}>
-          {message.authorName}
+          {author}
         </AmaniText>
       ) : null}
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
+          alignSelf: mine ? 'flex-end' : 'flex-start',
           gap: spacing.xs,
           minHeight: sizes.touch,
           paddingVertical: spacing.sm,

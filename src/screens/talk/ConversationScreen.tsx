@@ -21,6 +21,8 @@ import type { ChatMessage, ChatQuota } from './types';
 
 export interface ConversationScreenProps {
   name: string;
+  /** Vrai : chaque message reçu montre son auteur. Faux : conversation à deux, sans nom répété. */
+  group?: boolean;
   /** Du plus ancien au plus récent. */
   messages: readonly ChatMessage[];
   /** Vrai si le serveur a confirmé l'envoi. Sinon la saisie est conservée. */
@@ -55,6 +57,7 @@ const quotaText = ({ limit, remaining }: ChatQuota) =>
 
 export function ConversationScreen({
   name,
+  group,
   messages,
   onSend,
   onBack,
@@ -126,7 +129,7 @@ export function ConversationScreen({
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs }}>
               <TextInput
-                accessibilityLabel={`Message à ${name}`}
+                accessibilityLabel={group ? `Message au groupe ${name}` : `Message à ${name}`}
                 placeholder="Votre message"
                 placeholderTextColor={colors.inkMuted}
                 selectionColor={colors.accent}
@@ -219,7 +222,8 @@ export function ConversationScreen({
                 ) : null}
                 <MessageBubble
                   message={item}
-                  authorName={name}
+                  authorName={group ? 'Une personne du groupe' : name}
+                  showAuthor={group}
                   onOpen={onOpenAttachment}
                   onReport={onReport ? setReported : undefined}
                 />
