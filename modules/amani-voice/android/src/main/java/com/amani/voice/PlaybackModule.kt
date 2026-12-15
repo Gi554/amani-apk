@@ -2,6 +2,7 @@ package com.amani.voice
 
 import android.media.MediaDataSource
 import android.media.MediaPlayer
+import android.view.WindowManager
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -23,7 +24,22 @@ class PlaybackModule : Module() {
   private var player: MediaPlayer? = null
   private var source: Clip? = null
 
+  // Only while sound is playing: a long track must not stop because the screen went off.
+  private fun keepScreenOn(on: Boolean) {
+    val activity = appContext.currentActivity ?: return
+    activity.runOnUiThread {
+      if (on) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+      else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+  }
+
+  @Synchronized private fun pause() {
+    runCatching { if (player?.isPlaying == true) player?.pause() }
+    keepScreenOn(false)
+  }
+
   @Synchronized private fun clear() {
+    keepScreenOn(false)
     owner = null
     runCatching { player?.release() }
     player = null
@@ -32,13 +48,14 @@ class PlaybackModule : Module() {
   }
 
   @Synchronized private fun prepare(id: String, bytes: ByteArray) {
-    check(foreground && bytes.size in 1..33554432)
+    check(bytes.size in 1..33554432)
     clear()
     try {
       val clip = Clip(bytes)
       source = clip
       val audio = MediaPlayer()
       player = audio
+      audio.setOnCompletionListener { keepScreenOn(false) }
       audio.setDataSource(clip)
       audio.prepare()
       check(audio.duration > 0)
@@ -51,10 +68,13 @@ class PlaybackModule : Module() {
 
   @Synchronized private fun control(id: String, action: String, ms: Int): Map<String,Any> {
     val audio = requireNotNull(player)
-    check(foreground && id == owner)
+    check(id == owner && (foreground || action != "play"))
     when (action) {
-      "play" -> audio.start()
-      "pause" -> if (audio.isPlaying) audio.pause()
+      "play" -> {
+        audio.start()
+        keepScreenOn(true)
+      }
+      "pause" -> pause()
       "seek" -> audio.seekTo(ms.coerceIn(0,audio.duration))
     }
     return mapOf("playing" to audio.isPlaying, "position" to audio.currentPosition, "duration" to audio.duration)
@@ -67,7 +87,7 @@ class PlaybackModule : Module() {
     AsyncFunction("stop") { id: String ->
       synchronized(this@PlaybackModule) { if (owner == id) clear() }
     }
-    OnActivityEntersBackground { synchronized(this@PlaybackModule) { foreground = false; clear() } }
+    OnActivityEntersBackground { synchronized(this@PlaybackModule) { foreground = false; pause() } }
     OnActivityEntersForeground { synchronized(this@PlaybackModule) { foreground = true } }
     OnDestroy { clear() }
   }

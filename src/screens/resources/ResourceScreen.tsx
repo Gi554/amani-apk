@@ -8,6 +8,7 @@ import {
   LoadingMark,
   Notice,
   Screen,
+  TextLink,
   TopBar,
 } from '../../components';
 import { spacing } from '../../theme';
@@ -22,7 +23,7 @@ export interface ResourceScreenProps {
   onOpen: () => void;
   /** Prévient la personne qu'elle va quitter l'app. */
   opensOutside?: boolean;
-  /** Pour un son : le lecteur remplace le bouton d'ouverture. */
+  /** Pour un son : le lecteur passe devant, l'ouverture ailleurs reste possible. */
   playback?: ResourcePlayback;
   onWritePage: () => void;
   onBack: () => void;
@@ -98,7 +99,12 @@ export function ResourceScreen({
           <AmaniText variant="reading">{resource.description}</AmaniText>
         ) : null}
         {playback ? (
-          <AudioPlayer playback={playback} seed={resource.id} />
+          <View>
+            <AudioPlayer playback={playback} seed={resource.id} />
+            {resource.openable && opensOutside ? (
+              <TextLink align="center" label="Ouvrir dans une autre application" onPress={onOpen} />
+            ) : null}
+          </View>
         ) : resource.openable ? (
           <View>
             <Button label={look.action} icon={look.icon} onPress={onOpen} />
