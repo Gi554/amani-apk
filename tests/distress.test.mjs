@@ -10,7 +10,7 @@ test('requires an explicit action and never triggers twice on a double tap',asyn
   assert.equal((await first).state,'PENDING');assert.equal(hits,1);
 });
 test('distinguishes unavailable and unknown delivery without retrying',async()=>{
-  const api=createDistress(null,async()=>({status:503,data:{emergency_contacts:['unverified']}}));
+  const api=createDistress(null,async()=>({status:503,data:{error:"Aucun accompagnant n'est disponible pour le moment.",emergency_contacts:['unverified']}}));
   assert.deepEqual(await api.request(true),{state:'unavailable'});
   await assert.rejects(createDistress(null,async()=>{throw Error()}).request(true),/unconfirmed/);
 });
