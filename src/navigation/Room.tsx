@@ -1,3 +1,4 @@
+import {callExit} from '../services/callExit';
 import {useEffect,useRef,useState,type MutableRefObject} from 'react';
 import {Alert,AppState} from 'react-native';
 import {RTCView} from 'react-native-webrtc';
@@ -58,7 +59,7 @@ export function Room({session,api,exit,onBack,profile}:Props){
     exit(started.current>0);
   }
   async function end(){
-    if(ending.current||pending.current)return;
+    if(!alive.current||ending.current||pending.current)return;
     ending.current=true;
     peer.current?.stop();
     const call=active.current;
@@ -69,12 +70,22 @@ export function Room({session,api,exit,onBack,profile}:Props){
     }catch{Alert.alert('Appel fermé sur ce téléphone','La fin de l’appel n’a pas été confirmée par le serveur.');}
   }
   function back(){
-    if(interrupted){leave();return;}
-    if(pending.current)return;
-    if(!active.current){void end();return;}
-    backForBoth();
+    const action=callExit({interrupted,pending:pending.current,hasCall:!!active.current,
+      connected:started.current>0,incoming:!!ring});
+    if(action==='local'){leave();return;}
+    if(action==='reject'){void end();return;}
+    if(action==='confirm-end'){backForBoth();return;}
+    const options=[
+      {text:'Rester',style:'cancel' as const},
+      {text:'Quitter ici',onPress:leave}
+    ];
+    if(action==='choose')options.push({text:'Clôturer le rendez-vous',onPress:backForBoth});
+    Alert.alert('Quitter sur ce téléphone ?',
+      'Le micro et la caméra seront coupés ici. La demande peut encore être active sur le serveur.'+
+      (ring?'':' L’appel peut continuer à sonner chez le spécialiste.'),options);
   }
   function backForBoth(){
+    if(!alive.current||!active.current)return;
     Alert.alert('Terminer cet appel ?',active.current?.consultationId?'Le serveur clôturera également le rendez-vous.':'La communication sera coupée.',[
       {text:interrupted?'Annuler':'Rester',style:'cancel'},{text:'Terminer',onPress:()=>void end()}
     ]);
@@ -126,21 +137,24 @@ export function Room({session,api,exit,onBack,profile}:Props){
   async function join(){
     if(pending.current||active.current||!peer.current||!alive.current)return;
     if(visit&&(!display||!visit.receiver))return;
+    const joining=peer.current;
     pending.current=true;
     setBusy(true);
     try{
       const call=ring?await api.action(ring.id,'accept'):
         await api.start(visit!.receiver!,video?'video':'audio',visit!.id);
-      active.current=call;
+      if(!alive.current||peer.current!==joining)return;
       const other=ring?ring.caller:visit?.receiver;
       if(!other||call.media!==(video?'video':'audio')||
           (ring?call.caller!==other:call.receiver!==other||call.consultationId!==visit?.id))throw Error('unexpected-peer');
+      active.current=call;
       setJoined(true);
-      await peer.current.start(call,!ring,other);
+      await joining.start(call,!ring,other);
     }catch{
+      if(!alive.current||peer.current!==joining)return;
       if(active.current)fail();
       else if(ring){Alert.alert('Appel indisponible');leave();}
-      else setError('Connexion non confirmée. Vérifiez le rendez-vous et le créneau avant de réessayer.');
+      else {joining.silence();setMedia(joining.media());setError('Connexion non confirmée. Vérifiez le rendez-vous et le créneau avant de réessayer.');}
     }finally{pending.current=false;setBusy(false);}
   }
   function toggle(kind:Kind){
