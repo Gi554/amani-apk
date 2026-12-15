@@ -25,3 +25,15 @@ test('does not fabricate results when the directory is unavailable',async()=>{
   const load=createOnboardingDirectory({list:async()=>{throw Error('offline')}},base);
   await assert.rejects(load(signal),/offline/);
 });
+
+test('ranks stated topics locally before limiting to three, without disclosing answers',async()=>{
+  const load=createOnboardingDirectory({list:async(...args)=>{
+    assert.deepEqual(args,[signal]);
+    return ['one','two','three','four','five'].map((slug,i)=>({...profile,slug,
+      specialty:i===3?'Anxiété et famille':'Écoute',bio:i===4?'Sommeil':'',available:i!==4}));
+  }},base);
+  const items=await load(signal,{needs:['anxiety','family','sleep'],styles:['listen']});
+  assert.deepEqual(items.map(p=>p.id),['four','one','two']);
+  assert.ok(items[0].matched);
+  assert.equal((await load(signal,{needs:['grief'],styles:[],intensity:'high'}))[0].matched,false);
+});

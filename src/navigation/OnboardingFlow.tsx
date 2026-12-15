@@ -14,7 +14,7 @@ export type OnboardingFlowProps = {
   onSkip:()=>void;
   onContinue:(answers:Answers)=>void;
   onOpen:(id:string,answers:Answers)=>void;
-  loadProfessionals:(signal:AbortSignal)=>Promise<readonly MatchedProfessional[]>;
+  loadProfessionals:(signal:AbortSignal,answers:Answers)=>Promise<readonly (MatchedProfessional & {matched?:boolean})[]>;
 };
 
 export function OnboardingFlow(props:OnboardingFlowProps){
@@ -51,6 +51,7 @@ function Results({answers,loadProfessionals,onBack,onOpen,onContinue}:Onboarding
   answers:Answers; onBack:()=>void;
 }){
   const [attempt,retry]=useReducer((n:number)=>n+1,0);
+  const [matched,setMatched]=useState(false);
   const [people,setPeople]=useState<readonly MatchedProfessional[]|null>(null);
   const [error,setError]=useState<string|null>(null);
   useEffect(()=>{
@@ -58,14 +59,14 @@ function Results({answers,loadProfessionals,onBack,onOpen,onContinue}:Onboarding
     setError(null);
     setPeople(null);
     // The public directory must never receive private orientation answers.
-    void loadProfessionals(controller.signal).then(list=>{
-      if(!controller.signal.aborted) setPeople(list);
+    void loadProfessionals(controller.signal,answers).then(list=>{
+      if(!controller.signal.aborted){setPeople(list);setMatched(list.some(p=>p.matched));}
     }).catch(()=>{
       if(!controller.signal.aborted) setError('Vérifiez votre connexion et réessayez.');
     });
     return ()=>controller.abort();
   },[attempt,loadProfessionals]);
-  return <MatchesScreen professionals={people??[]} loading={people===null && !error}
+  return <MatchesScreen matched={matched} professionals={people??[]} loading={people===null && !error}
     error={error} onRetry={retry} onBack={onBack} onOpen={id=>onOpen(id,answers)}
     onContinue={()=>onContinue(answers)}/>;
 }
