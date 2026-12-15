@@ -1,3 +1,5 @@
+import {createAccountData} from '../services/accountData';
+import {PersonalData} from './PersonalData';
 import {HelpScreen,GroundingScreen} from '../screens/help';
 import {BreathingScreen} from '../screens/breathe';
 import {PaymentsScreen} from '../screens/account';
@@ -61,7 +63,8 @@ const preferences=createPreferences(readPatient,write('patch'));
 const identity=createIdentity(readPatient,write('patch'));
 const calls=createCalls(readPatient,write('post'));
 const history=createPaymentHistory(readPatient);
-type Route = {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
+const personalData=createAccountData(readPatient,write('post'));
+type Route = {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
 export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean}) {
@@ -128,6 +131,14 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
           settings={top.kind==='settings'} notices={notices} preferences={preferences} back={close}
           lock={value=>{locked.current=value;}} configure={()=>push({kind:'settings'})}
           agenda={()=>push({kind:'agenda'})} talk={()=>tab('talk')} groups={()=>{setTarget(t=>({key:t.key+1,tab:'talk',groups:true}));setStack([]);}}/>:
+        top.kind==='data'?<PersonalData api={personalData} back={close} lock={value=>{locked.current=value;}}
+          removed={async()=>{
+            let cleared=true;
+            try{await session.logout();}catch{cleared=false;}
+            setCanResume(false);
+            setStack([]);
+            Alert.alert('Compte supprimé',cleared?'Vous êtes déconnecté.':'La session locale n’a pas pu être effacée. Effacez les données locales de l’application.');
+          }}/>:
         top.kind==='payments'?<Payments back={close}/>:
         top.kind==='privacy'?<PrivacyScreen onBack={close} theme={prefs.theme} onThemeChange={theme=>change({theme})}
           discreet={{value:prefs.discreet,onChange:discreet=>change({discreet})}}
@@ -190,7 +201,7 @@ function Account({signedOut,push,back}:{push:Navigate;back:()=>void;signedOut:()
   return <AccountScreen displayName={data.displayName} usesPseudonym={data.usesPseudonym}
     unreadNotifications={notifications.data?.filter(n=>!n.read).length}
     onBack={back} onHelp={()=>push({kind:'help'})} onEditIdentity={()=>push({kind:'identity'})}
-    onOpenPayments={()=>push({kind:'payments'})} onOpenNotifications={()=>push({kind:'notifications'})} onOpenPrivacy={()=>push({kind:'privacy'})}
+    onOpenData={()=>push({kind:'data'})} onOpenPayments={()=>push({kind:'payments'})} onOpenNotifications={()=>push({kind:'notifications'})} onOpenPrivacy={()=>push({kind:'privacy'})}
     onLogout={logout} busy={busy} error={failed?'Déconnexion impossible. Réessayez.':null}/>;
 }
 
