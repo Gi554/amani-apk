@@ -1,3 +1,4 @@
+import {createCallEvents} from '../services/liveChat';
 import {createResumeTab} from '../services/resumeTab';
 import {draftVault} from './draftVault';
 import {SupportFlow,forgetSupport,type SupportAccess} from './SupportFlow';
@@ -76,6 +77,7 @@ const readPatient=(path:string,signal?:AbortSignal)=>session.read(token=>api.get
 const notices=createNotifications(readPatient,write('post'));
 const preferences=createPreferences(readPatient,write('patch'));
 const identity=createIdentity(readPatient,write('patch'));
+const callEvents=createCallEvents(readPatient,origin);
 const calls=createCalls(readPatient,write('post'));
 const history=createPaymentHistory(readPatient);
 const submitClaim=createPaymentClaim(api.post);
@@ -144,7 +146,7 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
     if(locked.current||alerting.current)return;
     setStack(old=>acceptsCalls(old)?[...old,{kind:'room',session:{incoming}}]:old);
   },[]);
-  useIncoming(calls,!hidden&&canResume&&acceptsCalls(stack),receive);
+  useIncoming(calls,callEvents,!hidden&&canResume&&acceptsCalls(stack),receive);
   function dismiss(){
     if(locked.current)return;
     if(top?.kind==='help'&&access){supportBack.current();return;}
