@@ -1,0 +1,230 @@
+import { useMemo, useState } from 'react';
+import { FlatList, TextInput, View } from 'react-native';
+import {
+  AmaniText,
+  Band,
+  Button,
+  capitalize,
+  HelpButton,
+  IconButton,
+  LoadingMark,
+  Notice,
+  Screen,
+  Sheet,
+  TextLink,
+  TopBar,
+} from '../../components';
+import { borders, radii, sizes, spacing, useTheme } from '../../theme';
+import { MessageBubble } from './MessageBubble';
+import type { ChatMessage, ChatQuota } from './types';
+
+export interface ConversationScreenProps {
+  name: string;
+  /** Du plus ancien au plus récent. */
+  messages: readonly ChatMessage[];
+  /** Vrai si le message est parti. Sinon la saisie est conservée. */
+  onSend: (text: string) => Promise<boolean>;
+  onBack: () => void;
+  onHelp: () => void;
+  /** Absent : conversation sans limite, par exemple un groupe. */
+  quota?: ChatQuota | null;
+  onUnlock?: () => void;
+  onOpenAttachment?: (id: string) => void;
+  /** Signalement déjà confirmé par la personne. */
+  onReport?: (id: string) => void;
+  loading?: boolean;
+  /** Connexion temps réel perdue. */
+  reconnecting?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+}
+
+const dayOf = (iso: string) =>
+  capitalize(
+    new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
+  );
+
+const quotaText = ({ limit, remaining }: ChatQuota) =>
+  remaining > 0
+    ? `Encore ${remaining} message${remaining > 1 ? 's' : ''} gratuit${remaining > 1 ? 's' : ''} sur ${limit}. Un appel compte pour un.`
+    : `Vos ${limit} messages gratuits sont utilisés.`;
+
+export function ConversationScreen({
+  name,
+  messages,
+  onSend,
+  onBack,
+  onHelp,
+  quota,
+  onUnlock,
+  onOpenAttachment,
+  onReport,
+  loading = false,
+  reconnecting = false,
+  error,
+  onRetry,
+}: ConversationScreenProps) {
+  const { colors, typography } = useTheme();
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [reported, setReported] = useState<string | null>(null);
+  // La liste est inversée : elle s'ouvre sur le dernier message sans défilement à calculer.
+  const newestFirst = useMemo(() => [...messages].reverse(), [messages]);
+  const limited = quota && !quota.unlocked ? quota : null;
+  const exhausted = limited !== null && limited.remaining <= 0;
+
+  const send = async () => {
+    const text = draft.trim();
+    if (!text || sending) return;
+    setSending(true);
+    setFailed(false);
+    const sent = await onSend(text).catch(() => false);
+    setSending(false);
+    if (sent) setDraft((current) => (current.trim() === text ? '' : current));
+    else setFailed(true);
+  };
+
+  return (
+    <Screen
+      scroll={false}
+      footer={
+        <Band bottom style={{ paddingTop: spacing.xs }}>
+          {failed ? <Notice message="Votre message n’est pas parti. Il est toujours ici." /> : null}
+          {limited ? (
+            <AmaniText
+              variant="caption"
+              color="inkMuted"
+              accessibilityLiveRegion="polite"
+              style={{ marginBottom: spacing.xs }}
+            >
+              {quotaText(limited)}
+            </AmaniText>
+          ) : null}
+          {exhausted ? (
+            onUnlock ? (
+              <Button label="Voir comment continuer" onPress={onUnlock} />
+            ) : null
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs }}>
+              <TextInput
+                accessibilityLabel={`Message à ${name}`}
+                placeholder="Votre message"
+                placeholderTextColor={colors.inkMuted}
+                selectionColor={colors.accent}
+                value={draft}
+                onChangeText={setDraft}
+                multiline
+                style={{
+                  flex: 1,
+                  minHeight: sizes.touch + 4,
+                  maxHeight: 140,
+                  borderWidth: borders.control,
+                  borderColor: colors.ink,
+                  borderRadius: radii.chip,
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.sm,
+                  color: colors.ink,
+                  fontFamily: typography.body.fontFamily,
+                  fontSize: typography.body.fontSize,
+                }}
+              />
+              <IconButton
+                icon="send"
+                label={sending ? 'Envoi en cours' : 'Envoyer'}
+                solid
+                disabled={!draft.trim() || sending}
+                onPress={send}
+              />
+            </View>
+          )}
+        </Band>
+      }
+    >
+      <Band color="rose" top style={{ paddingBottom: spacing.xs }}>
+        <TopBar onBack={onBack} right={<HelpButton onPress={onHelp} />} />
+        <AmaniText variant="heading" numberOfLines={1}>
+          {name}
+        </AmaniText>
+      </Band>
+      {reconnecting ? (
+        <Band color="linen" style={{ paddingTop: spacing.xs, paddingBottom: spacing.xs }}>
+          <AmaniText variant="caption" accessibilityLiveRegion="polite">
+            Reconnexion en cours. Les nouveaux messages arriveront ensuite.
+          </AmaniText>
+        </Band>
+      ) : null}
+      {loading || error ? (
+        <Band grow>
+          {loading ? (
+            <LoadingMark label="Chargement des messages" />
+          ) : (
+            <Notice
+              message={error ?? ''}
+              action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
+            />
+          )}
+        </Band>
+      ) : (
+        <FlatList
+          inverted
+          data={newestFirst}
+          keyExtractor={({ id }) => id}
+          keyboardShouldPersistTaps="handled"
+          style={{ flex: 1, backgroundColor: colors.paper }}
+          contentContainerStyle={{ paddingHorizontal: spacing.gutter, paddingVertical: spacing.sm }}
+          ListFooterComponent={
+            <AmaniText
+              variant="caption"
+              color="inkMuted"
+              align="center"
+              style={{ marginVertical: spacing.sm }}
+            >
+              Les réponses peuvent prendre du temps. Ce n’est pas un service d’urgence.
+            </AmaniText>
+          }
+          renderItem={({ item, index }) => {
+            const older = newestFirst[index + 1];
+            const firstOfDay = !older || dayOf(older.date) !== dayOf(item.date);
+            return (
+              <View>
+                {firstOfDay ? (
+                  <AmaniText
+                    variant="captionStrong"
+                    align="center"
+                    style={{ marginVertical: spacing.sm }}
+                  >
+                    {dayOf(item.date)}
+                  </AmaniText>
+                ) : null}
+                <MessageBubble
+                  message={item}
+                  authorName={name}
+                  onOpen={onOpenAttachment}
+                  onReport={onReport ? setReported : undefined}
+                />
+              </View>
+            );
+          }}
+        />
+      )}
+      <Sheet
+        visible={reported !== null}
+        title="Signaler ce message ?"
+        onClose={() => setReported(null)}
+      >
+        <AmaniText style={{ marginBottom: spacing.md }}>
+          L’équipe Amani pourra le lire pour vérifier ce qui s’est passé.
+        </AmaniText>
+        <Button
+          label="Signaler"
+          onPress={() => {
+            if (reported) onReport?.(reported);
+            setReported(null);
+          }}
+        />
+        <TextLink align="center" label="Ne rien faire" onPress={() => setReported(null)} />
+      </Sheet>
+    </Screen>
+  );
+}
