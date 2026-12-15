@@ -27,4 +27,5 @@ export * from './lists/Thumb';
 export * from './navigation/TabBar';
 export * from './people/PersonPhoto';
 export * from './text/AmaniText';
+export * from './text/formatPrice';
 export * from './voice';
