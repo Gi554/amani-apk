@@ -15,7 +15,12 @@ export function createBooking(post:Post) {
       const {status,data} = await post('/api/consultations/', {
         professional, availability_slot:id, mode,
       });
-      if (status===409) throw new Error('slot-conflict');
+      // The booking API currently returns a message instead of a machine-readable slot code.
+      const error = (data as {error?:unknown} | null)?.error;
+      if (status===409 || (status===400 &&
+          (error==='This slot is not available.' || error==='This slot is in the past.'))) {
+        throw new Error('slot-conflict');
+      }
       if (status===403) throw new Error('booking-forbidden');
       if (status!==201) throw new Error('booking-failed');
       const result = data as Record<string,unknown> | null;
