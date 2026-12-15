@@ -184,7 +184,7 @@ export function AttachmentPreviewSheet({
           } pourra l’ouvrir et en garder une copie. Le nom du fichier ne sera pas transmis, mais ses informations cachées, comme la date ou le lieu d’une photo, le seront.`}
         </AmaniText>
       )}
-      {sendingPaused && !problem ? (
+      {sendingPaused && !sending && !problem ? (
         <Notice message="L’envoi est suspendu pour le moment. Votre fichier reste ici." />
       ) : null}
       {state === 'failed' ? (
