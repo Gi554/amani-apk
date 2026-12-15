@@ -1,37 +1,56 @@
-import {useRef,useState} from 'react';
+import * as store from 'expo-secure-store';
+import {useEffect,useRef,useState} from 'react';
 import {PaymentPendingScreen,PaymentScreen,type PaymentNetwork} from '../screens/booking';
 import {AmaniText,Band,Button,Screen,formatPrice} from '../components';
-import {createPaymentAttempt,paymentQuote,type Stage} from '../services/paymentAttempt';
+import {createPaymentAttempt,paymentQuote,type Stage,type Recovery} from '../services/paymentAttempt';
 import type {createMobileMoney} from '../services/mobileMoney';
 import type {createConsultations} from '../services/consultations';
 import type {Appointment} from './Room';
 
-type Props={item:Appointment;gateway:ReturnType<typeof createMobileMoney>;
+type Props={history:Recovery['history'];item:Appointment;gateway:ReturnType<typeof createMobileMoney>;
   agenda:ReturnType<typeof createConsultations>;back:()=>void;busy:(value:boolean)=>void};
 
-export function PaymentFlow({item,gateway,agenda,back,busy}:Props){
-  const [attempt]=useState(()=>createPaymentAttempt(item,gateway,agenda));
-  const [stage,show]=useState<Stage>('form');
+export function PaymentFlow({history,item,gateway,agenda,back,busy}:Props){
+  const [attempt]=useState(()=>createPaymentAttempt(item,gateway,agenda,{history,store,environment:'test'}));
+  const [stage,show]=useState<Stage|'checking'>('checking');
   const [working,setWorking]=useState(false);
   const [invalid,setInvalid]=useState(false);
-  const [checked,setChecked]=useState(false);
   const pending=useRef(false);
+  const [resumed,setResumed]=useState(false);
   const quote=paymentQuote(item);
+  useEffect(()=>{
+    let live=true;
+    void attempt.run().then(result=>{if(live){setResumed(result==='pending');show(result);}}).catch(()=>{if(live)show('unknown');});
+    return ()=>{live=false;};
+  },[attempt]);
   function leave(){if(!pending.current)back();}
   async function run(input?:{network:PaymentNetwork;phone:string}){
     if(pending.current)return;
     pending.current=true;
     busy(true);setWorking(true);setInvalid(false);
     try{
-      show(await attempt.run(input));
-      setChecked(!input);
+      const result=await attempt.run(input);
+      setResumed(result==='pending'&&(!input||attempt.recovered()));
+      show(result);
     }catch(e){
       if(e instanceof Error&&e.message==='invalid-phone')setInvalid(true);
       else show('unknown');
     }finally{pending.current=false;setWorking(false);busy(false);}
   }
+  if(stage==='checking'||stage==='unknown')return <Screen><Band top bottom grow>
+    <AmaniText variant="heading">{stage==='checking'?'Vérification du paiement…':
+      'Paiement non confirmé. Ne payez pas une deuxième fois. Consultez vos paiements ou vérifiez à nouveau.'}</AmaniText>
+    {stage==='unknown'&&<Button label="Vérifier à nouveau" loading={working} onPress={()=>void run()}/>}
+    <Button label="Retour à l’agenda" onPress={leave} disabled={working}/>
+  </Band></Screen>;
+  if(stage==='pending'&&resumed)return <Screen><Band top bottom grow>
+    <AmaniText variant="heading">Un paiement est déjà en attente pour ce rendez-vous.</AmaniText>
+    <AmaniText>Ne payez pas une deuxième fois. Vous pouvez vérifier le résultat ici ou revenir plus tard.</AmaniText>
+    <Button label="Vérifier le paiement" loading={working} onPress={()=>void run()}/>
+    <Button label="Retour à l’agenda" onPress={leave} disabled={working}/>
+  </Band></Screen>;
   if(stage==='pending'&&quote)return <PaymentPendingScreen amount={formatPrice(quote.price,quote.currency)}
-    onCheck={()=>void run()} checking={working} stillPending={checked} onLater={leave}/>;
+    onCheck={()=>void run()} checking={working} onLater={leave}/>;
   if(stage==='form'&&quote)return <PaymentScreen {...quote} professionalName={item.professionalName||'Spécialiste'}
     date={item.date} submitting={working} error={invalid?'invalid-phone':null} onSubmit={run} onLater={leave} onBack={leave}/>;
   const message=stage==='paid'?'Le paiement est confirmé dans votre agenda.':
