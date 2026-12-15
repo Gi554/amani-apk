@@ -16,10 +16,13 @@ function valid(value: unknown): value is Tokens {
 /** Pass the expo-secure-store module. There is no unencrypted fallback. */
 export function createSessionVault(store: SecureStore, environment: 'test' | 'production') {
   const key = 'amani.' + environment + '.patient.session.v1';
-  const clear = () => store.deleteItemAsync(key);
+  async function clear() {
+    try { await store.deleteItemAsync(key); }
+    catch { await store.setItemAsync(key, 'null'); }
+  }
   async function read(): Promise<Tokens | null> {
     const raw = await store.getItemAsync(key);
-    if (raw === null) return null;
+    if (raw === null || raw === 'null') return null;
     let value: unknown;
     try { value = JSON.parse(raw); } catch { value = null; }
     if (!valid(value)) {
