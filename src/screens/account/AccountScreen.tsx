@@ -26,6 +26,9 @@ export interface AccountScreenProps {
   onEditIdentity?: () => void;
   onOpenPrivacy?: () => void;
   onOpenNotifications?: () => void;
+  onOpenLanguage?: () => void;
+  /** Nom de la langue actuelle, par exemple « Français ». */
+  languageName?: string;
   onOpenPayments?: () => void;
   onOpenData?: () => void;
   onLogout: () => void;
@@ -50,6 +53,8 @@ export function AccountScreen({
   onEditIdentity,
   onOpenPrivacy,
   onOpenNotifications,
+  onOpenLanguage,
+  languageName,
   onOpenPayments,
   onOpenData,
   onLogout,
@@ -75,6 +80,13 @@ export function AccountScreen({
       icon: 'bell',
       color: 'mango',
       onPress: onOpenNotifications,
+    },
+    {
+      title: 'Langue',
+      subtitle: languageName ?? 'Celle de l’application',
+      icon: 'talk',
+      color: 'rose',
+      onPress: onOpenLanguage,
     },
     {
       title: 'Paiements',

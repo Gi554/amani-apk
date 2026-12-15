@@ -2,6 +2,7 @@ export * from './AccountScreen';
 export * from './ClaimScreen';
 export * from './DataScreen';
 export * from './IdentityScreen';
+export * from './LanguageSettingsScreen';
 export * from './NotificationSettingsScreen';
 export * from './NotificationsScreen';
 export * from './PaymentsScreen';
