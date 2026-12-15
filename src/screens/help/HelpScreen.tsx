@@ -20,7 +20,7 @@ export interface HelpScreenProps {
 /** Le rouge ne sert qu'à l'appel. L'écran reste doux : tout en rouge, il ajouterait de la panique. */
 export function HelpScreen({ contacts, onCall, onAlert, onGrounding, onBack }: HelpScreenProps) {
   return (
-    <Screen>
+    <Screen animated={false}>
       <Band color="rose" top grow style={{ paddingBottom: 0 }}>
         <TopBar onBack={onBack} />
         <AmaniText variant="title" style={{ marginTop: 'auto' }}>
