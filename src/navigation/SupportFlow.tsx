@@ -1,3 +1,4 @@
+import {whileActive} from '../services/whileActive';
 import {useEffect,useState} from 'react';
 import {AppState} from 'react-native';
 import {AlertCountdownScreen,AlertStatusScreen,HelpScreen,type EmergencyContact} from '../screens/help';
@@ -33,8 +34,10 @@ export function SupportFlow({access,close,ground,visible,dismiss,alerting}:Props
   },[session,visible]);
   useEffect(()=>{
     if(!visible||state.phase!=='waiting')return;
-    const interval=setInterval(()=>void session.follow(),10000);
-    return ()=>clearInterval(interval);
+    return whileActive(AppState,()=>{
+      const interval=setInterval(()=>void session.follow(),10000);
+      return ()=>clearInterval(interval);
+    });
   },[session,visible,state.phase]);
   useEffect(()=>{
     dismiss.current=()=>{
