@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import {
   AmaniText,
@@ -34,6 +35,12 @@ export interface AlertStatusScreenProps {
   onClose: () => void;
 }
 
+/**
+ * Le serveur relance après deux minutes, mais son compteur ne bouge pas s'il ne trouve personne.
+ * Passé ce délai, les appels d'urgence passent devant sans attendre le compteur.
+ */
+const LONG_WAIT = 180_000;
+
 const bands: Record<AlertState, BandColor> = {
   sending: 'lilac',
   waiting: 'lilac',
@@ -55,10 +62,19 @@ export function AlertStatusScreen({
   onMessage,
   onClose,
 }: AlertStatusScreenProps) {
-  const exhausted = state === 'waiting' && escalations >= MAX_ESCALATIONS;
+  const [late, setLate] = useState(false);
+
+  useEffect(() => {
+    setLate(false);
+    if (state !== 'waiting') return;
+    const timer = setTimeout(() => setLate(true), LONG_WAIT);
+    return () => clearTimeout(timer);
+  }, [state]);
+
+  const exhausted = state === 'waiting' && (late || escalations >= MAX_ESCALATIONS);
   const urgentFirst = state === 'unavailable' || state === 'unconfirmed' || exhausted;
   const person = name ?? 'Une personne d’Amani';
-  const { title, text } = copy(state, person, escalations, Boolean(onMessage));
+  const { title, text } = copy(state, person, escalations, Boolean(onMessage), late);
   const calls = <EmergencyCalls contacts={contacts} onCall={onCall} />;
 
   return (
@@ -92,7 +108,7 @@ export function AlertStatusScreen({
       </Band>
       <Band bottom style={{ gap: spacing.sm }}>
         {exhausted ? (
-          <Notice message="Les personnes prévenues n’ont pas encore répondu. Si c’est grave, n’attendez pas." />
+          <Notice message="Pas encore de réponse. Si c’est grave, n’attendez pas." />
         ) : null}
         {urgentFirst ? calls : null}
         {state === 'acknowledged' && onMessage ? (
@@ -118,7 +134,13 @@ export function AlertStatusScreen({
   );
 }
 
-function copy(state: AlertState, person: string, escalations: number, canWrite: boolean) {
+function copy(
+  state: AlertState,
+  person: string,
+  escalations: number,
+  canWrite: boolean,
+  late: boolean,
+) {
   switch (state) {
     case 'sending':
       return { title: 'On envoie l’alerte.', text: 'Encore un instant.' };
@@ -127,8 +149,10 @@ function copy(state: AlertState, person: string, escalations: number, canWrite: 
         title: 'L’alerte est partie.',
         text:
           escalations === 0
-            ? `Message envoyé à ${person}. Sans réponse en deux minutes, nous cherchons quelqu’un d’autre.`
-            : `Une autre personne vient d’être prévenue : ${person}.`,
+            ? `Message envoyé à ${person}.${
+                late ? '' : ' Sans réponse en deux minutes, nous cherchons quelqu’un d’autre.'
+              }`
+            : `Une autre personne a été prévenue : ${person}.`,
       };
     case 'acknowledged':
       return {
