@@ -23,7 +23,10 @@ export function createAccountData(get:Read,post:Write){
       if(!password)return 'wrong-password' as const;
       const {status,data}=await post('/api/me/delete-account/',{password});
       if(status===400)return 'wrong-password' as const;
-      if(status!==200||typeof (data as {message?:unknown}|null)?.message!=='string')throw Error('unconfirmed');
+      const message=(data as {message?:unknown}|null)?.message;
+      if(status!==200||typeof message!=='string'||!message.trim()||Object.keys(data as object).length!==1){
+        throw Error('unconfirmed');
+      }
       return 'deleted' as const;
     });
   }
