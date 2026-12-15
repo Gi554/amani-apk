@@ -23,3 +23,15 @@ test('uses server limits and disclaimer, never scores on device',async()=>{
   assert.equal(loaded.questions[0].max,7);assert.equal(loaded.disclaimer,'Example');
   await assert.rejects(service.load('../'),/invalid-slug/);
 });
+test('blocks duplicate submissions and rejects a shared result',async()=>{
+  let count=0;
+  const service=createQuestionnaires(null,async()=>{
+    count++;
+    return {status:201,data:{id:2,test_slug:'demo',visibility:'SHARED_WITH_PRO'}};
+  });
+  const answers=new Map([[1,0]]);
+  const first=service.submit(form,answers);
+  await Promise.all([assert.rejects(first,/unexpected-result/),
+    assert.rejects(service.submit(form,answers),/submit-in-progress/)]);
+  assert.equal(count,1);
+});
