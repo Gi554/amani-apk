@@ -4,6 +4,7 @@ import {
   AmaniText,
   Band,
   Button,
+  HelpButton,
   Icon,
   LoadingMark,
   Notice,
@@ -34,6 +35,8 @@ export interface GroupScreenProps {
   /** Départ déjà confirmé par la personne. */
   onLeave?: () => void;
   onBack: () => void;
+  /** Ouvre l'aide urgente. */
+  onHelp?: () => void;
   busy?: boolean;
   loading?: boolean;
   error?: string | null;
@@ -48,18 +51,22 @@ export function GroupScreen({
   onChangeName,
   onLeave,
   onBack,
+  onHelp,
   busy = false,
   loading = false,
   error,
   onRetry,
 }: GroupScreenProps) {
   const [leaving, setLeaving] = useState(false);
+  const topBar = (
+    <TopBar onBack={onBack} right={onHelp ? <HelpButton onPress={onHelp} /> : undefined} />
+  );
 
   if (!group) {
     return (
       <Screen>
         <Band color="lilac" top bottom grow>
-          <TopBar onBack={onBack} />
+          {topBar}
           <View style={{ flexGrow: 1, justifyContent: 'center' }}>
             {loading ? (
               <LoadingMark label="Chargement du groupe" />
@@ -79,7 +86,7 @@ export function GroupScreen({
   return (
     <Screen>
       <Band color="lilac" top grow>
-        <TopBar onBack={onBack} />
+        {topBar}
         <View
           style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', marginTop: -20 }}
         >
