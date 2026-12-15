@@ -122,7 +122,14 @@ export const illustrationColors = {
   skinWarmShade: '#6F3920',
   skinDeep: '#5E3222',
   skinDeepShade: '#482418',
+  skinCopper: '#A5633B',
+  skinCopperShade: '#874C2A',
+  skinBrown: '#73402A',
+  hairLight: '#33203D',
+  braid: '#5A4070',
   indigo: '#2F4DA0',
+  terracotta: '#E2582B',
+  forest: '#2C5A4B',
 } as const;
 
 /** Fonds possibles d'une bande pleine largeur. */
