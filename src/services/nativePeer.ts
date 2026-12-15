@@ -1,3 +1,4 @@
+import {callRecovery} from './callRecovery';
 import {captureGuard} from './captureGuard';
 import {MediaStream,RTCPeerConnection,mediaDevices,type RTCRtpSender} from 'react-native-webrtc';
 import {signalQueue} from './signalQueue';
@@ -16,6 +17,7 @@ export function createPeer(api:Calls,video:boolean,events:{
   const kinds:Kind[]=video?['audio','video']:['audio'];
   const guard=captureGuard();
   let closed=false;
+  const recovery=callRecovery(events.failed);
   const controller=new AbortController();
   let timer:ReturnType<typeof setTimeout>|undefined;
   function off(kind:Kind){
@@ -32,6 +34,7 @@ export function createPeer(api:Calls,video:boolean,events:{
   function stop(){
     if(closed)return;
     closed=true;
+    recovery.stop();
     controller.abort();
     clearTimeout(timer);
     silence();
@@ -64,7 +67,11 @@ export function createPeer(api:Calls,video:boolean,events:{
     pc.addEventListener('track',e=>{
       if(!closed&&video&&e.track?.kind==='video'&&e.streams[0])events.remote(e.streams[0].toURL());
     });
-    pc.addEventListener('connectionstatechange',()=>{if(!closed)events.state(pc.connectionState);});
+    pc.addEventListener('connectionstatechange',()=>{
+      if(closed)return;
+      recovery.state(pc.connectionState);
+      events.state(pc.connectionState);
+    });
     pc.addEventListener('icecandidate',e=>{
       if(e.candidate)void send('ice_candidate',{...e.candidate.toJSON()}).catch(()=>{if(!closed)events.failed();});
     });

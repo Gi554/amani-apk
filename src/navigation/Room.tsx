@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type MutableRefObject} from 'react';
 import {Alert,AppState} from 'react-native';
 import {RTCView} from 'react-native-webrtc';
-import {CallScreen,IncomingCallScreen,WaitingRoomScreen,type CallStatus} from '../screens/call';
+import {CallInterruptedScreen,CallScreen,IncomingCallScreen,WaitingRoomScreen,type CallStatus} from '../screens/call';
 import {createPeer,type Calls,type Ring,type Kind} from '../services/nativePeer';
 import type {createConsultations} from '../services/consultations';
 
@@ -39,6 +39,7 @@ export function Room({session,api,exit,onBack,profile}:Props){
   const [display,setDisplay]=useState('');
   const [status,setStatus]=useState<CallStatus>('connecting');
   const [busy,setBusy]=useState(false);
+  const [interrupted,setInterrupted]=useState(false);
   const [joined,setJoined]=useState(false);
   const [media,setMedia]=useState<{audio:boolean;video?:string}>({audio:false});
   const [remote,setRemote]=useState<string>();
@@ -68,20 +69,23 @@ export function Room({session,api,exit,onBack,profile}:Props){
     }catch{Alert.alert('Appel fermé sur ce téléphone','La fin de l’appel n’a pas été confirmée par le serveur.');}
   }
   function back(){
+    if(interrupted){leave();return;}
     if(pending.current)return;
     if(!active.current){void end();return;}
-    Alert.alert('Terminer cet appel ?',active.current.consultationId?'Le serveur clôturera également le rendez-vous.':'La communication sera coupée.',[
-      {text:'Rester',style:'cancel'},{text:'Terminer',onPress:()=>void end()}
+    backForBoth();
+  }
+  function backForBoth(){
+    Alert.alert('Terminer cet appel ?',active.current?.consultationId?'Le serveur clôturera également le rendez-vous.':'La communication sera coupée.',[
+      {text:interrupted?'Annuler':'Rester',style:'cancel'},{text:'Terminer',onPress:()=>void end()}
     ]);
   }
   useEffect(()=>{onBack.current=back;});
   function fail(){
     if(!alive.current)return;
     peer.current?.stop();
-    Alert.alert('Communication interrompue','Le micro et la caméra sont coupés.',[
-      {text:'Fermer',onPress:leave},
-      {text:'Terminer aussi sur le serveur',onPress:()=>void end()}
-    ]);
+    setMedia({audio:false});
+    setRemote(undefined);
+    setInterrupted(true);
   }
   useEffect(()=>{
     alive.current=true;
@@ -159,6 +163,8 @@ export function Room({session,api,exit,onBack,profile}:Props){
     onToggleCamera:video?()=>toggle('video'):undefined};
   const image=(url?:string,mirror=false)=>url?<RTCView streamURL={url} mirror={mirror} zOrder={mirror?1:0}
     objectFit="cover" style={{flex:1,width:'100%'}}/>:undefined;
+  if(interrupted)return <CallInterruptedScreen professionalName={name} onClose={leave} onHelp={help}
+    busy={busy} onEndForBoth={active.current?backForBoth:undefined}/>;
   if(joined)return <CallScreen {...controls} status={status} professionalName={name} photoUrl={null}
     remoteVideo={image(remote)} localVideo={image(media.video,true)} elapsedMinutes={minutes}
     plannedMinutes={visit?.minutes??undefined} onEnd={back} onHelp={help}/>;
