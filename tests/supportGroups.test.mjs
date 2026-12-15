@@ -32,3 +32,25 @@ test('reads live status only from a matching active group',async()=>{
   row.conversation.id='another';
   await assert.rejects(detail(n),/unavailable/);
 });
+
+test('leaving requires a group identifier, a single post and server confirmation',async()=>{
+  const {createGroupExit}=await import('../src/services/supportGroups.ts');
+  let calls=0;
+  const leave=createGroupExit(async(path,body)=>{
+    assert.equal(path,'/api/messaging/'+id+'/leave/');
+    assert.deepEqual(body,{});
+    calls++;return {status:200,data:{message:'ok'}};
+  });
+  await assert.rejects(leave('../'),/invalid/);
+  const one=leave(id);
+  await assert.rejects(leave(id),/invalid/);
+  await one;assert.equal(calls,1);
+  await assert.rejects(createGroupExit(async()=>({status:403}))(id),/unconfirmed/);
+});
+test('group authors use display names without exposing fallback emails',async()=>{
+  const {createGroupDetail}=await import('../src/services/supportGroups.ts');
+  const detail=createGroupDetail(async()=>({status:200,data:{id:4,title:'Demo',members_count:2,
+    capacity:4,is_live:false,is_archived:false,conversation:{id,type:'GROUP',participants:[
+      {id:1,profile:{display_name:'Lune'}},{id:2,profile:{display_name:'demo@example.org'}}]}}}));
+  assert.deepEqual((await detail(n)).participants,[{id:'1',name:'Lune'},{id:'2',name:''}]);
+});

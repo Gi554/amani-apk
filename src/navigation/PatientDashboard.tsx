@@ -1,7 +1,7 @@
 import {createConnections} from '../services/connections';
 import {createLiveChat} from '../services/liveChat';
 import {createNotifications} from '../services/notifications';
-import {createSupportGroups,createGroupDetail} from '../services/supportGroups';
+import {createSupportGroups,createGroupDetail,createGroupExit} from '../services/supportGroups';
 import { Inbox } from './Inbox';
 import { createMessaging } from '../services/messaging';
 import { QuestionnaireFlow } from './QuestionnaireFlow';
@@ -25,7 +25,7 @@ export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<R
     journal:createEmotionalJournal(get,post,patch),
     pages:createPages(get,post,patch),
     consultations:createConsultations(get),
-    groups:{invited:createSupportGroups(get),detail:createGroupDetail(get),notices:createNotifications(get,post)},
+    groups:{leave:createGroupExit(post),invited:createSupportGroups(get),detail:createGroupDetail(get),notices:createNotifications(get,post)},
     connections:createConnections(get,post),
     messages:createMessaging(get,post),live:createLiveChat(get,origin),
     library:createResources(get,post),

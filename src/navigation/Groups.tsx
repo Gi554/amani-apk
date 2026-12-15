@@ -1,11 +1,12 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {BackHandler} from 'react-native';
 import type {TabKey} from '../components';
-import {GroupScreen,GroupsScreen,type InvitedGroup,type SupportGroup} from '../screens/groups';
-import type {createSupportGroups,createGroupDetail} from '../services/supportGroups';
+import {GroupScreen,GroupsScreen,type InvitedGroup} from '../screens/groups';
+import type {createSupportGroups,createGroupDetail,createGroupExit} from '../services/supportGroups';
 import type {createNotifications} from '../services/notifications';
 
 export type GroupAccess={
+  leave:ReturnType<typeof createGroupExit>;
   invited:ReturnType<typeof createSupportGroups>;
   detail:ReturnType<typeof createGroupDetail>;
   notices:ReturnType<typeof createNotifications>;
@@ -19,17 +20,20 @@ type Props={
   back:()=>void;
   help:()=>void;
   directory:()=>void;
-  enter:(id:string,user:string,title:string)=>void;
+  left:(id:string)=>void;
+  enter:(id:string,user:string,title:string,participants:{id:string;name:string}[])=>void;
 };
 
-export function Groups({access,profile,edit,revision,tab,back,help,directory,enter}:Props){
+export function Groups({access,profile,edit,revision,tab,back,help,directory,enter,left}:Props){
   const [groups,setGroups]=useState<InvitedGroup[]>([]);
   const [selected,select]=useState<InvitedGroup>();
-  const [info,setInfo]=useState<{group:SupportGroup;person:Awaited<ReturnType<Props['profile']>>;version:number}>();
+  const [info,setInfo]=useState<{group:Awaited<ReturnType<GroupAccess['detail']>>;person:Awaited<ReturnType<Props['profile']>>;version:number}>();
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState<string|null>(null);
   const [attempt,retry]=useState(0);
-  function close(){if(selected)select(undefined);else back();}
+  const pending=useRef(false);
+  const [leaving,setLeaving]=useState(false);
+  function close(){if(pending.current)return;if(selected)select(undefined);else back();}
   useEffect(()=>{
     const sub=BackHandler.addEventListener('hardwareBackPress',()=>{close();return true;});
     return ()=>sub.remove();
@@ -58,12 +62,26 @@ export function Groups({access,profile,edit,revision,tab,back,help,directory,ent
     return ()=>c.abort();
   },[access,profile,revision,selected,attempt]);
 
+  async function leave(){
+    if(!selected||!info||pending.current)return;
+    pending.current=true;
+    setLeaving(true);
+    try{
+      await access.leave(selected.conversationId);
+      left(selected.conversationId);
+      setGroups(old=>old.filter(g=>g.conversationId!==selected.conversationId));
+      select(undefined);
+    }catch{
+      setInfo(undefined);
+      setError('Départ non confirmé. Actualisez le groupe pour vérifier votre accès.');
+    }finally{pending.current=false;setLeaving(false);}
+  }
   const common={loading,error,onRetry:()=>retry(n=>n+1),onBack:close};
   const current=info?.version===revision?info:undefined;
-  if(selected)return <GroupScreen onHelp={help} {...common} group={current?.group??null}
+  if(selected)return <GroupScreen busy={leaving} onLeave={leave} onHelp={help} {...common} group={current?.group??null}
     displayName={current?.person.displayName??''} usesPseudonym={current?.person.usesPseudonym??false}
     onChangeName={edit} onEnter={()=>{
-      if(current?.person.userId)enter(selected.conversationId,current.person.userId,current.group.title);
+      if(current?.person.userId)enter(selected.conversationId,current.person.userId,current.group.title,current.group.participants);
     }}/>;
   return <GroupsScreen {...common} groups={groups} onOpen={id=>{
     setLoading(true);
