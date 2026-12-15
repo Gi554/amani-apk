@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, FlatList, TextInput, View } from 'react-native';
 import {
   AmaniText,
+  type AudioPlayback,
   Band,
   Button,
   capitalize,
@@ -43,6 +44,8 @@ export interface ConversationScreenProps {
   /** Choix puis aperçu intégrés à l'écran. Remplace alors `attachmentControl`. */
   attachments?: AttachmentPicker;
   onOpenAttachment?: (id: string) => void;
+  /** Écoute d'un message vocal dans sa bulle. Absent : il s'ouvre comme un fichier. */
+  playbackOf?: (id: string) => AudioPlayback | undefined;
   /** Envoie le motif choisi. Vrai si le serveur a confirmé le signalement. */
   onReport?: (id: string, reason: ReportReason) => Promise<boolean>;
   loading?: boolean;
@@ -83,6 +86,7 @@ export function ConversationScreen({
   attachmentControl,
   attachments,
   onOpenAttachment,
+  playbackOf,
   onReport,
   loading = false,
   reconnecting = false,
@@ -298,6 +302,7 @@ export function ConversationScreen({
                   authorName={group ? 'Une personne du groupe' : name}
                   showAuthor={group}
                   onOpen={onOpenAttachment}
+                  playback={item.type === 'AUDIO' ? playbackOf?.(item.id) : undefined}
                   onReport={onReport ? setReported : undefined}
                 />
               </View>
