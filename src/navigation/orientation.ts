@@ -29,7 +29,7 @@ export function transition(state:State,action:Action):State {
       return state.step===action.from ? {...state,step:order[index+1]??state.step} : state;
     case 'back':
       if(index<=1) return state;
-      if(state.step==='language') return {...initial,step:'welcome'};
+      if(state.step==='language') return {...initial,language:state.language,step:'welcome'};
       return {...state,step:order[index-1]??'welcome'};
     case 'language': return {...state,language:action.value};
     case 'need': return {...state,needs:toggle(state.needs,action.value)};

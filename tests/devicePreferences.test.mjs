@@ -13,3 +13,12 @@ test('discreet notification removes content, time and category',()=>{
   assert.deepEqual(redact(item),{id:2,kind:'PRIVATE',title:'Amani',message:'Vous avez une notification.',createdAt:null});
   assert.equal(item.title,'Demo');
 });
+
+test('existing privacy settings survive language migration and an unknown locale',()=>{
+  const old={theme:'dark',lock:true,blockScreenshots:true,discreet:true};
+  for(const language of [undefined,'fr','__proto__','constructor',7]){
+    const saved=readPreferences(JSON.stringify({...old,language}));
+    assert.deepEqual(saved,{...old,language:'fr'});
+    assert.deepEqual(readPreferences(JSON.stringify(saved)),saved);
+  }
+});

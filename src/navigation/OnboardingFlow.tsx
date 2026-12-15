@@ -1,3 +1,4 @@
+import {languages,languageOf,translation,type Language} from '../services/languages';
 import {useEffect, useReducer, useState} from 'react';
 import {BackHandler} from 'react-native';
 import {OpeningScreen} from '../screens/opening';
@@ -9,6 +10,8 @@ import {initial, transition, type Answers} from './orientation';
 
 export type OnboardingFlowProps = {
   skipOpening?:boolean;
+  language:Language;
+  onLanguage:(value:Language)=>void;
   onLogin:()=>void;
   onHelp:()=>void;
   onSkip:()=>void;
@@ -18,7 +21,7 @@ export type OnboardingFlowProps = {
 };
 
 export function OnboardingFlow(props:OnboardingFlowProps){
-  const [state,dispatch]=useReducer(transition,props.skipOpening ? {...initial,step:"welcome"} : initial);
+  const [state,dispatch]=useReducer(transition,{...initial,language:props.language,step:props.skipOpening?"welcome":"opening"});
   const {step,language,needs,styles,intensity}=state;
   const advance=()=>dispatch({type:'advance',from:step});
   const back=()=>dispatch({type:'back'});
@@ -34,9 +37,9 @@ export function OnboardingFlow(props:OnboardingFlowProps){
   switch(step){
     case 'opening':return <OpeningScreen onFinish={advance}/>;
     case 'welcome':return <WelcomeScreen onStart={advance} onLogin={props.onLogin}/>;
-    case 'language':return <LanguageScreen languages={[{value:'fr',label:'Français'}]}
-      selected={language} onSelect={value=>dispatch({type:'language',value})}
-      onBack={back} onContinue={advance}/>;
+    case 'language':return <LanguageScreen languages={languages}
+      selected={language} onSelect={value=>dispatch({type:'language',value:languageOf(value)})}
+      onBack={back} onContinue={()=>{props.onLanguage(languageOf(language));advance();}}/>;
     case 'needs':return <NeedsScreen selected={needs} onToggle={value=>dispatch({type:'need',value})}
       onBack={back} onSkip={props.onSkip} onContinue={advance}/>;
     case 'support':return <SupportScreen styles={styles} intensity={intensity}
@@ -62,7 +65,7 @@ function Results({answers,loadProfessionals,onBack,onOpen,onContinue}:Onboarding
     void loadProfessionals(controller.signal,answers).then(list=>{
       if(!controller.signal.aborted){setPeople(list);setMatched(list.some(p=>p.matched));}
     }).catch(()=>{
-      if(!controller.signal.aborted) setError('Vérifiez votre connexion et réessayez.');
+      if(!controller.signal.aborted) setError(translation(answers.language).messages.offline);
     });
     return ()=>controller.abort();
   },[attempt,loadProfessionals]);
