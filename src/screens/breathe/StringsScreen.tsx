@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, View } from 'react-native';
+import { PanResponder, View, type AccessibilityActionEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useReducedMotion } from '../../animations';
 import { AmaniText, Band, Screen, TextLink, TopBar } from '../../components';
@@ -8,6 +8,11 @@ import { brandColors, spacing, useTheme } from '../../theme';
 const STRINGS = 7;
 const indexes = Array.from({ length: STRINGS }, (_, index) => index);
 const REACH = 24;
+const actions = [
+  { name: 'increment' },
+  { name: 'decrement' },
+  { name: 'activate', label: 'Rejouer la corde' },
+];
 
 export interface StringsScreenProps {
   onDone: () => void;
@@ -50,6 +55,15 @@ export function StringsScreen({ onDone, onPluck, sound }: StringsScreenProps) {
     if (reduced === false) vibrate();
     onPluck?.(index);
   };
+  // Au lecteur d'écran : une corde plus aiguë, plus grave, ou la même. 0 : rien n'est encore joué.
+  const [current, setCurrent] = useState(0);
+  const onAction = ({ nativeEvent: { actionName } }: AccessibilityActionEvent) => {
+    const step = actionName === 'increment' ? 1 : actionName === 'decrement' ? -1 : 0;
+    const next = Math.min(STRINGS, Math.max(1, current + step));
+    setCurrent(next);
+    pluck(next - 1);
+  };
+
   const live = useRef({ width, pluck, xOf });
   live.current = { width, pluck, xOf };
   const last = useRef({ start: 0, x: 0 });
@@ -98,7 +112,17 @@ export function StringsScreen({ onDone, onPluck, sound }: StringsScreenProps) {
         <View
           {...responder.panHandlers}
           accessible
-          accessibilityLabel="Sept cordes. Exercice à faire au doigt."
+          accessibilityRole="adjustable"
+          accessibilityLabel="Sept cordes, de la plus grave à la plus aiguë"
+          accessibilityHint="Augmentez ou diminuez pour jouer la corde voisine"
+          accessibilityValue={{
+            min: 0,
+            max: STRINGS,
+            now: current,
+            text: current ? `Corde ${current} sur ${STRINGS}` : 'Aucune corde jouée',
+          }}
+          accessibilityActions={actions}
+          onAccessibilityAction={onAction}
           onLayout={({ nativeEvent: { layout } }) =>
             setSize({ width: layout.width, height: layout.height })
           }
