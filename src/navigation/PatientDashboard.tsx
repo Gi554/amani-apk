@@ -13,7 +13,7 @@ import { createMessaging } from '../services/messaging';
 import { QuestionnaireFlow } from './QuestionnaireFlow';
 import { useState, useEffect, useRef } from 'react';
 import { BackHandler } from 'react-native';
-import { AmaniText, Band, Screen, type TabKey } from '../components';
+import { AmaniText, Band, HelpButton, Screen, TopBar, type TabKey } from '../components';
 import { HomeScreen, type NextAppointment } from '../screens/home';
 import { CheckInSavedScreen, CheckInScreen, DayScreen, JournalScreen, PageEditorScreen,
   PagesScreen, type JournalDay, type JournalPage, type CheckInValues, type PageValues } from '../screens/journal';
@@ -180,7 +180,12 @@ export function PatientDashboard({trackTab,deviceLock,requests,discreet,groups,r
   }
   const warning=failed?'Certaines informations n’ont pas pu être chargées.':null;
   const retry=()=>setRefresh(n=>n+1);
-  if(route==='today'&&loading)return <Screen><Band top bottom grow><AmaniText>Ouverture de votre espace…</AmaniText></Band></Screen>;
+  if(route==='today'&&loading)return <Screen animated={false}>
+    <Band top bottom grow>
+      <TopBar right={<HelpButton onPress={onHelp}/>}/>
+      <AmaniText>Ouverture de votre espace…</AmaniText>
+    </Band>
+  </Screen>;
   if(route==='export')return <JournalExport collect={data.collect} back={back}/>
   if(route==='journal')return <JournalScreen onExport={()=>go('export')} entries={days} today={today()} onOpenDay={openDay}
     onCheckIn={check} onWritePage={()=>write()} onOpenPages={()=>go('pages')}

@@ -13,7 +13,7 @@ export function HelpButton({ onPress }: HelpButtonProps) {
     <PressableScale
       onPress={onPress}
       accessibilityLabel="Aide"
-      accessibilityHint="Ouvre les numéros d’urgence et l’alerte"
+      accessibilityHint="Affiche les options d’aide disponibles"
       style={{
         minHeight: sizes.touch,
         justifyContent: 'center',
