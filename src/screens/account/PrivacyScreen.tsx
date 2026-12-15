@@ -90,12 +90,12 @@ export function PrivacyScreen({
           {lock ? (
             <SwitchRow
               label="Verrouiller l’application"
-              description="Avec l’empreinte ou le code du téléphone"
+              description="Avec l’empreinte ou le code du téléphone. Le verrouillage masque aussi l’aperçu récent et bloque les captures."
               {...lock}
             />
           ) : null}
           {blockScreenshots ? (
-            <SwitchRow label="Bloquer les captures d’écran" {...blockScreenshots} />
+            <SwitchRow label="Bloquer les captures d’écran" {...blockScreenshots} disabled={lock?.value} value={!!lock?.value || blockScreenshots.value} />
           ) : null}
         </Divided>
         <AmaniText variant="heading" style={{ marginTop: spacing.lg }}>

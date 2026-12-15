@@ -30,6 +30,8 @@ import {createPreferences} from '../services/notificationPreferences';
 import {VisitFlow, createVisits, type Visit} from './VisitFlow';
 import {createDashboard, PatientDashboard} from './PatientDashboard';
 import { useEffect, useRef, useState } from 'react';
+import {PrivateWindow} from '../components/PrivateWindow';
+import {protectWindow} from '../services/deviceLock';
 import { Modal } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { spacing, useAmaniFonts } from '../theme';
@@ -158,8 +160,8 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
       onAccount={()=>push({kind:'account'})} onTalk={home} onHelp={()=>push({kind:'help'})}/></VoiceBlocked.Provider>:
     <OnboardingFlow language={prefs.language} onLanguage={selectLanguage} skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
-    <Modal key={String(prefs.blockScreenshots)} visible={!!top} onRequestClose={dismiss} animationType="slide">
-      {top && <SafeAreaProvider>
+    <Modal key={String(protectWindow(prefs))} visible={!!top} onRequestClose={hidden?()=>{}:dismiss} animationType="slide">
+      {top && <PrivateWindow><SafeAreaProvider>
         {access&&stack.some(route=>route.kind==='help')&&<View style={{flex:1,display:top.kind==='help'?'flex':'none'}}>
           <SupportFlow access={access} visible={!hidden&&top.kind==='help'} dismiss={supportBack}
             alerting={alerting} close={close} ground={()=>push({kind:'grounding'})}/>
@@ -203,7 +205,7 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
           push={push} back={close} tab={tab} login={login} help={()=>push({kind:'help'})}
           busy={value=>{locked.current=value;}}
           finish={confirmed=>{setTarget(t=>({key:t.key+1,tab:'today'}));setStack([{kind:'requested',confirmed}]);}}/>}
-      </SafeAreaProvider>}
+      </SafeAreaProvider></PrivateWindow>}
     </Modal>
   </>;
 }
