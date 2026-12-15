@@ -23,7 +23,7 @@ export interface ConversationScreenProps {
   name: string;
   /** Du plus ancien au plus récent. */
   messages: readonly ChatMessage[];
-  /** Vrai si le message est parti. Sinon la saisie est conservée. */
+  /** Vrai si le serveur a confirmé l'envoi. Sinon la saisie est conservée. */
   onSend: (text: string) => Promise<boolean>;
   onBack: () => void;
   onHelp: () => void;
@@ -36,8 +36,11 @@ export interface ConversationScreenProps {
   loading?: boolean;
   /** Connexion temps réel perdue. */
   reconnecting?: boolean;
+  /** Les messages déjà chargés restent affichés sous l'erreur. */
   error?: string | null;
   onRetry?: () => void;
+  /** Raison pour laquelle l'envoi est suspendu. On peut continuer à écrire, pas à envoyer. */
+  sendingPaused?: string | null;
 }
 
 const dayOf = (iso: string) =>
@@ -64,6 +67,7 @@ export function ConversationScreen({
   reconnecting = false,
   error,
   onRetry,
+  sendingPaused,
 }: ConversationScreenProps) {
   const { colors, typography } = useTheme();
   const [draft, setDraft] = useState('');
@@ -74,10 +78,12 @@ export function ConversationScreen({
   const newestFirst = useMemo(() => [...messages].reverse(), [messages]);
   const limited = quota && !quota.unlocked ? quota : null;
   const exhausted = limited !== null && limited.remaining <= 0;
+  const retry = onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined;
+  const empty = messages.length === 0;
 
   const send = async () => {
     const text = draft.trim();
-    if (!text || sending) return;
+    if (!text || sending || sendingPaused) return;
     setSending(true);
     setFailed(false);
     const sent = await onSend(text).catch(() => false);
@@ -91,7 +97,18 @@ export function ConversationScreen({
       scroll={false}
       footer={
         <Band bottom style={{ paddingTop: spacing.xs }}>
-          {failed ? <Notice message="Votre message n’est pas parti. Il est toujours ici." /> : null}
+          {sendingPaused ? (
+            <Notice message={sendingPaused} action={error ? undefined : retry} />
+          ) : failed && !error ? (
+            // Sans réponse du serveur, le message est peut-être arrivé : ne pas affirmer le contraire.
+            <Notice
+              message={
+                exhausted
+                  ? 'L’envoi n’est pas confirmé.'
+                  : 'L’envoi n’est pas confirmé. Votre texte est toujours ici.'
+              }
+            />
+          ) : null}
           {limited ? (
             <AmaniText
               variant="caption"
@@ -134,7 +151,7 @@ export function ConversationScreen({
                 icon="send"
                 label={sending ? 'Envoi en cours' : 'Envoyer'}
                 solid
-                disabled={!draft.trim() || sending}
+                disabled={!draft.trim() || sending || Boolean(sendingPaused)}
                 onPress={send}
               />
             </View>
@@ -155,15 +172,17 @@ export function ConversationScreen({
           </AmaniText>
         </Band>
       ) : null}
-      {loading || error ? (
+      {error && !empty ? (
+        <Band style={{ paddingTop: spacing.xs, paddingBottom: spacing.xs }}>
+          <Notice message={error} action={retry} />
+        </Band>
+      ) : null}
+      {empty && (loading || error) ? (
         <Band grow>
           {loading ? (
             <LoadingMark label="Chargement des messages" />
           ) : (
-            <Notice
-              message={error ?? ''}
-              action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
-            />
+            <Notice message={error ?? ''} action={retry} />
           )}
         </Band>
       ) : (
