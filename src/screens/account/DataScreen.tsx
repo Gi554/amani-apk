@@ -70,7 +70,7 @@ export function DataScreen({
         <Button
           label="Effacer mon compte"
           variant="outline"
-          onPress={() => setConfirming(true)}
+          disabled={exporting} onPress={() => setConfirming(true)}
         />
       </Band>
       <Sheet visible={confirming} title="Effacer votre compte ?" onClose={close}>
@@ -89,12 +89,12 @@ export function DataScreen({
           autoComplete="current-password"
         />
         {deleteError === 'unavailable' ? (
-          <Notice message="L’effacement n’a pas pu se faire. Votre compte est intact. Réessayez plus tard." />
+          <Notice message="Effacement non confirmé. Vérifiez votre accès avant de réessayer." />
         ) : null}
         <Button
           label="Effacer définitivement"
           onPress={() => onDelete(password)}
-          disabled={!password}
+          disabled={!password || deleting}
           loading={deleting}
         />
         <TextLink align="center" label="Garder mon compte" onPress={close} disabled={deleting} />
