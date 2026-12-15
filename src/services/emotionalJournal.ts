@@ -33,13 +33,15 @@ export function createEmotionalJournal(get:Get,post:Write,patch?:Write) {
     const {mood,anxiety,energy,sleep,note=''}=entry;
     if(![mood,anxiety,energy,sleep].every(valid)||Array.from(note).length>2000)throw new Error('invalid-entry');
     const body={mood_score:mood,anxiety_level:anxiety,energy_level:energy,
-      sleep_quality:sleep,note,emotions:tags(entry.emotions),context_tags:tags(entry.contextTags)};
+      sleep_quality:sleep,note,emotions:tags(entry.emotions),context_tags:tags(entry.contextTags),
+      // A private edit must not inherit sharing enabled elsewhere since the last read.
+      visibility:confirmed?'SHARED_WITH_PRO':'PRIVATE'};
     let reply:Reply;
     if(id===undefined){
-      reply=await post(root,{...body,visibility:confirmed?'SHARED_WITH_PRO':'PRIVATE'});
+      reply=await post(root,body);
     }else{
       if(!patch||!Number.isSafeInteger(id)||id<=0)throw Error('invalid-id');
-      reply=await patch(root+id+'/',confirmed?{...body,visibility:'SHARED_WITH_PRO'}:body);
+      reply=await patch(root+id+'/',body);
     }
     if(reply.status!==(id===undefined?201:200))throw new Error('entry-not-saved');
     const created=parse(reply.data);
