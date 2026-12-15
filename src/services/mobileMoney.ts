@@ -27,7 +27,12 @@ export function createMobileMoney(post:Post) {
       const reply=await post('/api/consultations/'+id+'/pay/', {
         payment_network:network,payment_phone:phone,
       }).catch(()=>{throw new Error('check-payment-history');});
-      return result(reply);
+      const parsed=result(reply);
+      const data=reply.data as Record<string,unknown>;
+      if('consultation' in data&&data.consultation!==id)throw Error('check-payment-history');
+      // A pre-existing pending transaction may return only its reference and status.
+      const priced='amount' in data||'currency' in data;
+      return {...parsed,quote:priced?{amount:data.amount,currency:data.currency}:null};
     } finally { busy.delete(id); }
   }
   async function refresh(reference:string,consultation?:number) {

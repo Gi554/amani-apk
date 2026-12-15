@@ -11,6 +11,10 @@ export function paymentQuote(item:Appointment):Price|null{
   return {price:item.price,currency:item.currency};
 }
 
+function matchesQuote(amount:unknown,currency:unknown,quote:Price){
+  return currency===quote.currency&&(typeof amount==='string'||typeof amount==='number')&&
+    /^\d+(\.0+)?$/.test(String(amount))&&Number(amount)===Number(quote.price);
+}
 type Storage={
   getItemAsync:(key:string)=>Promise<string|null>;
   setItemAsync:(key:string,value:string)=>Promise<void>;
@@ -62,13 +66,14 @@ export function createPaymentAttempt(item:Appointment,gateway:Gateway,
       const marker=await store.getItemAsync(key);
       if(marker!==null&&!/^\d+$/.test(marker))return stage='unknown';
       const rows=await history();
-      if(rows.some(p=>p.purpose==='CONSULTATION'&&p.consultation===undefined))return stage='unknown';
+      if(rows.some(p=>p.purpose==='CONSULTATION'&&
+        (p.consultation===undefined||(p.consultation===null&&p.status!=='FAILED'))))return stage='unknown';
       const payments=rows.filter(p=>p.consultation===item.id);
       const unresolved=payments.filter(p=>p.status!=='FAILED'||(marker!==null&&p.id>Number(marker)));
       if(unresolved.length){
         const row=unresolved[0];
         if(unresolved.length!==1||!row||row.purpose!=='CONSULTATION'||
-          row.currency!==quote.currency||Number(row.amount)!==Number(quote.price)||
+          !matchesQuote(row.amount,row.currency,quote)||
           !['PENDING','FAILED','SUCCESS'].includes(row.status))return stage='unknown';
         recovered=true;
         reference=row.reference;
@@ -79,7 +84,14 @@ export function createPaymentAttempt(item:Appointment,gateway:Gateway,
       // A high-water mark distinguishes older refusals from this attempt. No phone number is saved.
       await store.setItemAsync(key,String(payments.reduce((max,p)=>Math.max(max,p.id),0)));
       reserved=true;
-      return stage=await finish(await gateway.initiate(item.id,input.network,input.phone));
+      const result=await gateway.initiate(item.id,input.network,input.phone);
+      const verified=result.quote
+        ? matchesQuote(result.quote.amount,result.quote.currency,quote)
+        : result.status==='PENDING';
+      if(!verified){
+        return stage='unknown';
+      }
+      return stage=await finish(result);
     }catch(e){
       if(reserved&&e instanceof Error&&e.message==='invalid-phone'){
         await store.deleteItemAsync(key);
