@@ -61,6 +61,7 @@ export function createPeer(api:Calls,video:boolean,events:{
   }
   async function start(call:Ring,caller:boolean,remote:number){
     if(closed)return;
+    recovery.waitFor(call.status);
     const send=async(kind:'offer'|'answer'|'ice_candidate',value:Record<string,unknown>)=>{
       if(!closed)await api.sendSignal(call.id,kind,value);
     };
@@ -77,6 +78,7 @@ export function createPeer(api:Calls,video:boolean,events:{
     });
     async function local(type:'offer'|'answer'){
       const desc=type==='offer'?await pc.createOffer():await pc.createAnswer();
+      if(closed)return;
       await pc.setLocalDescription(desc);
       await send(type,{type,sdp:desc.sdp});
     }
@@ -110,6 +112,7 @@ export function createPeer(api:Calls,video:boolean,events:{
         const current=await api.detail(call.id,controller.signal);
         if(closed)return;
         if(!['pending','active'].includes(current.status)){events.state('ended');return;}
+        recovery.waitFor(current.status);
         if(current.status==='active'&&pc.connectionState!=='connected'){
           const rows=await api.signals(call.id,controller.signal);
           if(!closed)await apply(rows);

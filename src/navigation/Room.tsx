@@ -88,6 +88,8 @@ export function Room({session,api,exit,onBack,profile}:Props){
     peer.current?.stop();
     setMedia({audio:false});
     setRemote(undefined);
+    pending.current=false;
+    setBusy(false);
     setInterrupted(true);
   }
   useEffect(()=>{
