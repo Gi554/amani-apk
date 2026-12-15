@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { radii, sizes, useTheme } from '../../theme';
+import { useBandColor } from '../layout/bandContext';
 import { AmaniText } from '../text/AmaniText';
 
 export interface PersonPhotoProps {
@@ -21,6 +22,7 @@ const initials = (name: string) =>
 /** Photo ronde d'un spécialiste. Décorative : le nom est toujours écrit à côté. */
 export function PersonPhoto({ name, uri, size = sizes.avatar }: PersonPhotoProps) {
   const { colors } = useTheme();
+  const band = useBandColor();
   const [failedUri, setFailedUri] = useState<string | null>(null);
   return (
     <View
@@ -32,7 +34,7 @@ export function PersonPhoto({ name, uri, size = sizes.avatar }: PersonPhotoProps
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.paper,
+        backgroundColor: band === 'paper' ? colors.linen : colors.paper,
       }}
     >
       {uri && uri !== failedUri ? (
