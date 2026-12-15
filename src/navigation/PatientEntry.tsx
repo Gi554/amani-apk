@@ -284,6 +284,8 @@ function Identity({back,done,lock}:{back:()=>void;done:()=>void;lock:(busy:boole
 function Payments({back,dismiss,help}:{back:()=>void;dismiss:{current:()=>void};help:()=>void}){
   const [claim,contact]=useState<string>();
   const sending=useRef(false);
+  const recorded=useRef(false);
+  useEffect(()=>{recorded.current=false;},[claim]);
   const [selected,open]=useState<number>();
   const active=useRef(false);
   useEffect(()=>{active.current=true;return ()=>{active.current=false;};},[]);
@@ -300,7 +302,8 @@ function Payments({back,dismiss,help}:{back:()=>void;dismiss:{current:()=>void};
   useEffect(()=>{
     dismiss.current=()=>{
       if(sending.current)return;
-      if(claim)Alert.alert('Fermer la réclamation ?','Le texte non envoyé sera perdu.',[
+      if(claim&&recorded.current)contact(undefined);
+      else if(claim)Alert.alert('Fermer la réclamation ?','Le texte non envoyé sera perdu.',[
         {text:'Continuer',style:'cancel'},{text:'Fermer',onPress:()=>contact(undefined)}
       ]);
       else if(selected)open(undefined);
@@ -312,7 +315,11 @@ function Payments({back,dismiss,help}:{back:()=>void;dismiss:{current:()=>void};
     onBack={()=>contact(undefined)} onHelp={help} onSend={async values=>{
       if(sending.current)return 'failed';
       sending.current=true;
-      try{return await submitClaim(claim,values);}
+      try{
+        const result=await submitClaim(claim,values);
+        recorded.current=result!=='failed';
+        return result;
+      }
       finally{sending.current=false;}
     }}/>;
   const payment=rows?.find(row=>row.id===selected&&hasReceipt(row));
