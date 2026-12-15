@@ -87,5 +87,12 @@ export function createConnections(get:Get,post:Post){
   async function hasActiveLink(signal?:AbortSignal){
     return (await list(signal)).some(item=>item.active && linked.includes(item.status));
   }
-  return {list,request,change,discussion,hasActiveLink};
+  async function continuation(user:string,signal?:AbortSignal){
+    if(!/^[1-9]\d*$/.test(user))return 'unknown';
+    const links=(await list(signal)).filter(item=>item.active&&String(item.user)===user);
+    if(links.some(item=>item.status==='EMERGENCY'))return 'help';
+    if(links.length===1&&['ACCEPTED','SYSTEM_LINKED'].includes(links[0]!.status))return 'directory';
+    return 'unknown';
+  }
+  return {list,request,change,discussion,hasActiveLink,continuation};
 }

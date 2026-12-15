@@ -63,7 +63,7 @@ export function Inbox({connections,startRequests,live,startGroups,access,edit,re
     }).finally(()=>{if(!c.signal.aborted)setLoading(false);});
     return ()=>c.abort();
   },[thread,api,profile,attempt,revision]);
-  if(thread)return <Chat key={thread.id} drafts={drafts} live={live} thread={thread} api={api} user={user} back={()=>open(undefined)}
+  if(thread)return <Chat connections={connections} key={thread.id} drafts={drafts} live={live} thread={thread} api={api} user={user} back={()=>open(undefined)}
     help={help} directory={directory}/>;
   if(showRequests)return <Requests service={connections} me={user} tab={tab} directory={directory} help={help}
     back={()=>setShowRequests(false)} open={(id,item)=>open({id,name:item.name,group:false,unread:0,
@@ -91,8 +91,8 @@ export function Inbox({connections,startRequests,live,startGroups,access,edit,re
     error={error} onRetry={()=>retry(n=>n+1)}/>;
 }
 
-type ChatProps=Pick<Props,'live'|'api'|'help'|'directory'>&{drafts:ReturnType<typeof createChatDrafts>;thread:Thread;user:string;back:()=>void};
-function Chat({drafts,live,thread,user,api,back,help,directory}:ChatProps){
+type ChatProps=Pick<Props,'connections'|'live'|'api'|'help'|'directory'>&{drafts:ReturnType<typeof createChatDrafts>;thread:Thread;user:string;back:()=>void};
+function Chat({connections,drafts,live,thread,user,api,back,help,directory}:ChatProps){
   const preview=useAttachment(api.attachment,thread.id);
   const [messages,setMessages]=useState<ChatMessage[]>([]);
   const [quota,setQuota]=useState<ChatQuota|null>(null);
@@ -163,6 +163,27 @@ function Chat({drafts,live,thread,user,api,back,help,directory}:ChatProps){
       return false;
     }finally{sending.current=false;setUploading(false);void resync.current?.();}
   }
+  const lookup=useRef<AbortController|null>(null);
+  const exhausted=!!quota&&!quota.unlocked&&quota.remaining===0;
+  useEffect(()=>{
+    const cancel=()=>{lookup.current?.abort();lookup.current=null;};
+    const sub=AppState.addEventListener('change',state=>{if(state!=='active')cancel();});
+    return ()=>{sub.remove();cancel();};
+  },[exhausted,professional]);
+  async function continueChat(){
+    if(!professional||!exhausted||lookup.current)return;
+    const c=new AbortController();
+    lookup.current=c;
+    const next=await connections.continuation(professional,c.signal).catch(()=>'unknown');
+    if(c.signal.aborted)return;
+    lookup.current=null;
+    if(AppState.currentState!=='active')return;
+    if(next==='help'){help();return;}
+    if(next==='directory'){directory();return;}
+    Alert.alert('Discussion indisponible','Le lien avec votre accompagnant n’a pas pu être vérifié.',[
+      {text:'Retour',style:'cancel'},{text:'Ouvrir l’aide',onPress:help}
+    ]);
+  }
   const attachments=useChatUpload(!canSend||uploading,send);
   const voice=useChatVoice(send,canSend&&!uploading);
   const audio=usePlayback(thread.id,async(id,signal)=>{
@@ -180,6 +201,6 @@ function Chat({drafts,live,thread,user,api,back,help,directory}:ChatProps){
       if(!messages.some(message=>message.id===id&&!message.mine))return false;
       return api.report(id,reason);
     }}
-    onHelp={help} onSend={send} quota={quota} onUnlock={directory} loading={loading}
+    onHelp={help} onSend={send} quota={quota} onUnlock={continueChat} loading={loading}
     error={loading?null:error} onRetry={canRetry?()=>{setLoading(true);void resync.current?.();}:undefined}/>;
 }
