@@ -6,6 +6,7 @@ import {describeAttachment} from '../src/services/messaging.ts';
 function setup(permission=async()=>true,overrides={}){
   const states=[],begun=[],deleted=[];
   const device={
+    monitor:async()=>({elapsed:100,playing:false,level:0.5}),
     begin:async id=>{begun.push(id);},
     finish:async()=>({uri:'file:///cache/clip.m4a',size:500,durationMs:1200}),
     discard:async id=>{deleted.push(id);},
@@ -79,7 +80,33 @@ test('the timer stops recording without sending, ambiguous sends are never retri
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(states.at(-1).phase,'ready');
   assert.equal(await voice.sendConfirmed(async()=>{throw Error('offline');}),false);
-  assert.equal(states.at(-1).reason,'unconfirmed');
+  assert.equal(states.at(-1).phase,'ready');
+  assert.equal(deleted.length,0);
+  await voice.cancel();
   assert.equal(deleted.length,1);
-  assert.equal(await voice.sendConfirmed(assert.fail),false);
+});
+
+test('monitoring stops on cancel and a delayed preview cannot follow into a new recording',async()=>{
+  const deferred=Promise.withResolvers();
+  const {voice}=setup(undefined,{monitor:()=>deferred.promise});
+  await voice.start();
+  await voice.finish();
+  const reading=voice.monitor('toggle');
+  await voice.cancel();
+  deferred.resolve({playing:true,elapsed:50,level:0});
+  assert.equal(await reading,undefined);
+});
+
+test('leaving before preview stops prevents transmission',async()=>{
+  const deferred=Promise.withResolvers();
+  const {voice,deleted}=setup(undefined,{monitor:()=>deferred.promise});
+  await voice.start();
+  await voice.finish();
+  let calls=0;
+  const result=voice.sendConfirmed(async()=>{calls++;return true;});
+  await voice.cancel();
+  deferred.resolve({});
+  assert.equal(await result,false);
+  assert.equal(calls,0);
+  assert.equal(deleted.length,1);
 });

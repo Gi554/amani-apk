@@ -2,11 +2,12 @@ import type {SelectedFile} from './messaging';
 
 export type VoiceFile = SelectedFile & {durationMs:number};
 export type VoiceState =
-  | {phase:'idle'|'permission'|'recording'|'finishing'|'sending'}
-  | {phase:'ready';clip:VoiceFile}
-  | {phase:'error';reason:'permission'|'capture'|'unconfirmed'};
+  | {phase:'idle'|'permission'|'recording'|'finishing'}
+  | {phase:'ready'|'sending';clip:VoiceFile}
+  | {phase:'error';reason:'permission'|'capture'};
 
 export interface VoiceDevice {
+  monitor(id:string,command:string,seekMs:number):Promise<{elapsed:number;level:number;playing:boolean}>;
   begin(id:string):Promise<void>;
   finish(id:string):Promise<{uri:string;size:number;durationMs:number}>;
   discard(id:string):Promise<void>;
@@ -21,6 +22,7 @@ export function createVoiceRecorder(
   contentUri:(path:string)=>Promise<string>,
   notify:(state:VoiceState)=>void,
 ){
+  let abandoned=false;
   let current:string|undefined;
   let state:VoiceState={phase:'idle'};
   let timer:ReturnType<typeof setTimeout>|undefined;
@@ -41,6 +43,7 @@ export function createVoiceRecorder(
   async function start(){
     if(current)return;
     const id=String(++sequence);
+    abandoned=false;
     current=id;
     update({phase:'permission'});
     try{
@@ -68,20 +71,38 @@ export function createVoiceRecorder(
       if(current===id)update({phase:'ready',clip:{uri,size:file.size,durationMs:file.durationMs,type:'audio/mp4'}});
     }catch{await end(id,{phase:'error',reason:'capture'});}
   }
+  async function monitor(command:'sample'|'toggle'|'seek'|'stop',seekMs=0){
+    const id=current;
+    if(!id || (state.phase!=='recording' && state.phase!=='ready'))return;
+    const phase=state.phase;
+    try{
+      const reading=await device.monitor(id,command,seekMs);
+      if(id===current && phase===state.phase)return reading;
+    }catch{
+      if(id!==current||phase!==state.phase)return;
+      if(phase==='recording')await end(id,{phase:'error',reason:'capture'});
+      else throw Error('preview-unavailable');
+    }
+  }
   async function sendConfirmed(send:(clip:SelectedFile)=>Promise<boolean>){
     const id=current;
     if(!id||state.phase!=='ready')return false;
-    const {uri,type,size}=state.clip;
-    update({phase:'sending'});
+    const clip=state.clip;
+    const {uri,type,size}=clip;
+    update({phase:'sending',clip});
     let sent=false;
-    try{sent=await send({uri,type,size});}catch{/* No automatic replay. */}
-    await end(id,sent?{phase:'idle'}:{phase:'error',reason:'unconfirmed'});
+    try{
+      await device.monitor(id,'stop',0);
+      if(current===id&&!abandoned)sent=await send({uri,type,size});
+    }catch{/* No automatic replay. */}
+    if(!sent&&!abandoned&&current===id)update({phase:'ready',clip});
+    else await end(id,{phase:'idle'});
     return sent;
   }
   async function cancel(){
-    if(state.phase==='sending')return;
+    if(state.phase==='sending'){abandoned=true;return;}
     if(current)await end(current,{phase:'idle'});
     else if(state.phase==='error')update({phase:'idle'});
   }
-  return {start,finish,cancel,sendConfirmed};
+  return {start,finish,cancel,sendConfirmed,monitor};
 }
