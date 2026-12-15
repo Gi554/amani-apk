@@ -26,3 +26,4 @@ export * from './lists/Thumb';
 export * from './navigation/TabBar';
 export * from './people/PersonPhoto';
 export * from './text/AmaniText';
+export * from './voice';
