@@ -1,0 +1,102 @@
+package com.amani.voice
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.MediaRecorder
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.File
+
+class VoiceModule : Module() {
+  private var owner: String? = null
+  private var recorder: MediaRecorder? = null
+  private var clip: File? = null
+  private var started = 0L
+  private var background = false
+
+  @Synchronized private fun clear() {
+    val device = recorder
+    recorder = null
+    owner = null
+    runCatching { device?.release() }
+    clip?.delete()
+    clip = null
+  }
+
+  @Synchronized private fun discard(id: String) {
+    if (owner == id) clear()
+  }
+
+  @Synchronized private fun suspendCapture() {
+    background = true
+    if (recorder != null) clear()
+  }
+
+  @Suppress("DEPRECATION")
+  @Synchronized private fun begin(id: String) {
+    val context = requireNotNull(appContext.reactContext)
+    check(!background && owner == null && appContext.currentActivity?.isFinishing == false)
+    check(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    val folder = File(context.cacheDir, "amani-voice")
+    check(folder.isDirectory || folder.mkdir())
+    folder.listFiles()?.filter { it.name.startsWith("clip-") && it.extension == "m4a" }?.forEach { it.delete() }
+    owner = id
+    try {
+      val output = File.createTempFile("clip-", ".m4a", folder)
+      clip = output
+      val device = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
+      recorder = device
+      device.setAudioSource(MediaRecorder.AudioSource.MIC)
+      device.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+      device.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+      device.setAudioChannels(1)
+      device.setAudioSamplingRate(44100)
+      device.setAudioEncodingBitRate(64000)
+      device.setOutputFile(output.absolutePath)
+      // Native safety limit if the JS timer is stalled.
+      device.setMaxDuration(305000)
+      device.setMaxFileSize(10L * 1024 * 1024)
+      device.setOnErrorListener { _, _, _ -> discard(id) }
+      device.setOnInfoListener { _, what, _ ->
+        if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED ||
+            what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) discard(id)
+      }
+      device.prepare()
+      device.start()
+      started = SystemClock.elapsedRealtime()
+    } catch (error: Exception) {
+      clear()
+      throw error
+    }
+  }
+
+  @Synchronized private fun finish(id: String): Map<String, Any> {
+    check(owner == id)
+    val device = requireNotNull(recorder)
+    val output = requireNotNull(clip)
+    try {
+      val elapsed = SystemClock.elapsedRealtime() - started
+      device.stop()
+      device.release()
+      recorder = null
+      check(output.length() in 1L..10485760L)
+      return mapOf("uri" to Uri.fromFile(output).toString(), "size" to output.length(), "durationMs" to elapsed)
+    } catch (error: Exception) {
+      clear()
+      throw error
+    }
+  }
+
+  override fun definition() = ModuleDefinition {
+    Name("AmaniVoice")
+    AsyncFunction("begin") { id: String -> begin(id) }
+    AsyncFunction("finish") { id: String -> finish(id) }
+    AsyncFunction("discard") { id: String -> discard(id) }
+    OnActivityEntersBackground { suspendCapture() }
+    OnActivityEntersForeground { synchronized(this@VoiceModule) { background = false } }
+    OnDestroy { clear() }
+  }
+}
