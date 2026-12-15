@@ -63,5 +63,16 @@ export function createMessaging(get:Get,post:Post) {
       q.limit<0||q.remaining<0||q.remaining>q.limit)throw Error('quota-unavailable');
     return {limit:q.limit,remaining:q.remaining,unlocked:q.unlocked};
   }
-  return {conversations,history,send,quota};
+  const reporting=new Set<string>();
+  async function report(id:string,reason:string){
+    const path=root+'messages/'+uuid(id)+'/report/';
+    if(!reason.trim()||reporting.has(id))return false;
+    reporting.add(id);
+    try{
+      const {status,data}=await post(path,{reason:reason.trim()});
+      const receipt=(data as {report_id?:unknown}|null)?.report_id;
+      return status===201&&typeof receipt==='number'&&Number.isSafeInteger(receipt)&&receipt>0;
+    }finally{reporting.delete(id);}
+  }
+  return {conversations,history,send,quota,report};
 }
