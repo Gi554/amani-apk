@@ -5,7 +5,7 @@ function parse(value:unknown) {
   const row=value as Record<string,unknown> | null;
   if (!row || typeof row.id!=='number' || !Number.isSafeInteger(row.id) ||
       typeof row.status!=='string' || typeof row.mode!=='string') throw new Error('invalid-consultation');
-  const connection=row.connection_detail as {professional_detail?:{user_id?:number;display_name?:string}}|null;
+  const connection=row.connection_detail as {professional_detail?:{user_id?:number;display_name?:string;current_price?:unknown;price_currency?:unknown}}|null;
   const pro=connection?.professional_detail;
   return {
     receiver:row.payment_required===false&&typeof pro?.user_id==='number'?pro.user_id:undefined,
@@ -13,6 +13,8 @@ function parse(value:unknown) {
     id:row.id, status:row.status, mode:row.mode,
     date:typeof row.scheduled_for==='string' ? row.scheduled_for : null,
     minutes:typeof row.duration_minutes==='number' ? row.duration_minutes : null,
+    price:typeof pro?.current_price==='string'?pro.current_price:null,
+    currency:typeof pro?.price_currency==='string'?pro.price_currency:null,
     paymentStatus:typeof row.payment_status==='string' ? row.payment_status : null,
     paymentRequired:row.payment_required===true,
   };

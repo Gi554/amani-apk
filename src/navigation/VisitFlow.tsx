@@ -1,3 +1,6 @@
+import {PaymentFlow} from './PaymentFlow';
+import {paymentQuote} from '../services/paymentAttempt';
+import type {createMobileMoney} from '../services/mobileMoney';
 import type {Appointment} from './Room';
 import {canJoin} from '../services/consultations';
 import {useEffect, useState} from 'react';
@@ -17,10 +20,11 @@ export type Visit =
   | {kind:'profile';slug:string}
   | {kind:'slots';person:DirectoryProfile}
   | {kind:'appointment';item:Appointment}
+  | {kind:'payment';item:Appointment}
   | {kind:'requested';confirmed:boolean};
 
 export function createVisits(directory:ReturnType<typeof createDirectory>,agenda:ReturnType<typeof createConsultations>,
-  read:Parameters<typeof createAvailability>[0],write:Parameters<typeof createBooking>[0],origin:string){
+  read:Parameters<typeof createAvailability>[0],write:Parameters<typeof createBooking>[0],origin:string,gateway?:ReturnType<typeof createMobileMoney>){
   const adapt=(p:Awaited<ReturnType<typeof directory.detail>>):DirectoryProfile=>{
     let photoUrl=null;
     if(p.avatarUrl){
@@ -34,7 +38,7 @@ export function createVisits(directory:ReturnType<typeof createDirectory>,agenda
   return {
     list:async(s:AbortSignal)=>(await directory.list(s)).map(adapt),
     detail:async(slug:string,s:AbortSignal)=>adapt(await directory.detail(slug,s)),
-    slots:createAvailability(read),book:createBooking(write),agenda
+    slots:createAvailability(read),book:createBooking(write),agenda,gateway
   };
 }
 type Props={
@@ -94,8 +98,17 @@ export function VisitFlow(props:Props){
       const item=data?.agenda?.find(r=>r.id===id);
       if(item)push({kind:'appointment',item});
     }}/>;
-  if(route.kind==='appointment')return <AppointmentScreen onJoin={canJoin(route.item)?()=>props.join(route.item):undefined} consultation={route.item} onBack={back} onHelp={help}
-    error={route.item.paymentRequired?'Paiement indisponible dans cette version de test.':null}/>;
+  if(route.kind==='payment'){
+    if(!visits.gateway||!props.signedIn)return <Screen><Band top bottom grow>
+      <Notice message="Paiement indisponible."/><Button label="Retour" onPress={back}/>
+    </Band></Screen>;
+    return <PaymentFlow item={route.item} gateway={visits.gateway} agenda={visits.agenda} back={back} busy={props.busy}/>;
+  }
+  if(route.kind==='appointment'){
+    const enabled=props.signedIn&&!!visits.gateway&&!!paymentQuote(route.item);
+    return <AppointmentScreen onPay={enabled?()=>push({kind:'payment',item:route.item}):undefined} onJoin={canJoin(route.item)?()=>props.join(route.item):undefined} consultation={route.item} onBack={back} onHelp={help}
+    error={route.item.paymentRequired&&!enabled?'Paiement indisponible dans cette version de test.':null}/>;
+  }
   if(route.kind==='slots'){
     async function submit(id:number,mode:ConsultationMode){
       const slot=data?.slots?.find(s=>s.id===id);

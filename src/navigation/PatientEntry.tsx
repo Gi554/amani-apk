@@ -104,7 +104,8 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
       Alert.alert('Demande non confirmée','Vérifiez Mes demandes avant de réessayer.');
     }finally{requesting.current=false;locked.current=false;}
   }
-  const push: Navigate = route => setStack(entries => [...entries, route]);
+  const push: Navigate = route => setStack(entries =>
+    route.kind==='payment'&&entries.at(-1)?.kind==='appointment'?[...entries.slice(0,-1),route]:[...entries,route]);
   const close = () => {if(!locked.current)setStack(entries => entries.slice(0,-1));};
   const [returned,setReturned]=useState(false);
   const [canResume, setCanResume] = useState(false);
