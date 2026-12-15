@@ -23,7 +23,21 @@ function message(value:unknown,conversation:string) {
 }
 export function createMessaging(get:Get,post:Post) {
   async function conversations(signal?:AbortSignal) {
-    return rows(await get(root+'conversations/',signal)).map(value=>{
+    const unique=new Map<string,unknown>();
+    for(let page=1;page<=100;page++){
+      if(signal?.aborted)throw Error('inbox-cancelled');
+      // Only request local page numbers, never follow a URL from the response.
+      const reply=await get(root+'conversations/'+(page===1?'':'?page='+page),signal);
+      if(signal?.aborted)throw Error('inbox-cancelled');
+      const before=unique.size;
+      for(const item of rows(reply)){
+        const id=uuid((item as {id?:unknown}|null)?.id);
+        if(!unique.has(id))unique.set(id,item);
+      }
+      if(!(reply.data as {next?:unknown}).next)break;
+      if(unique.size===before||page===100)throw Error('invalid-inbox-pages');
+    }
+    return [...unique.values()].map(value=>{
       const row=value as Record<string,unknown>|null;
       const participants=Array.isArray(row?.participants)?row.participants:[];
       const pro=row?.type==='PRIVATE'?participants.find(p=>['PROFESSIONAL','VOLUNTEER'].includes(p?.role)):null;
