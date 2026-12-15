@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMessaging } from '../src/services/messaging.ts';
+const id='00000000-0000-0000-0000-000000000001';
+const mid='00000000-0000-0000-0000-000000000002';
+const msg={id:mid,conversation:id,type:'TEXT',content:'Hi',created_at:'2026-01-01',sender_id:1};
+test('lists participant display names without copying private fields',async()=>{
+  const service=createMessaging(async()=>({status:200,data:[{id,participants:[{id:1,email:'private',profile:{display_name:'Demo'}}]}]}));
+  assert.deepEqual((await service.conversations())[0].participants,[{id:'1',name:'Demo'}]);
+});
+test('renders history oldest first and rejects a different conversation',async()=>{
+  const service=createMessaging(async()=>({status:200,data:[msg,{...msg,id,content:'first'}]}));
+  assert.equal((await service.history(id))[0].content,'first');
+  await assert.rejects(service.history(mid),/invalid-message/);
+});
+test('text send excludes client sender and checks quota errors',async()=>{
+  const service=createMessaging(null,async(path,payload)=>{
+    assert.equal(path,'/api/messaging/messages/');
+    assert.deepEqual(payload,{conversation:id,type:'TEXT',content:'Hi'});
+    return {status:403,data:{code:'CHAT_LIMIT_REACHED'}};
+  });
+  await assert.rejects(service.send(id,' Hi '),/chat-limit-reached/);
+  await assert.rejects(service.send(id,'  '),/empty-message/);
+});
+test('double tap sends once',async()=>{
+  let count=0;
+  const service=createMessaging(null,async()=>{count++;return {status:201,data:msg}});
+  const first=service.send(id,'Hi');
+  await assert.rejects(service.send(id,'Hi'),/send-in-progress/);
+  assert.equal((await first).id,mid);assert.equal(count,1);
+});
