@@ -60,9 +60,10 @@ export function Inbox({connections,startRequests,live,startGroups,access,edit,re
       professional:String(item.user),participants:[]})}/>;
   if(showGroups)return <Groups access={access} profile={profile} edit={edit} revision={revision}
     tab={key=>{setShowGroups(false);tab(key);}} back={()=>setShowGroups(false)} help={help} directory={directory}
-    enter={(id,account,name)=>{
+    left={id=>{setThreads(old=>old.filter(t=>t.id!==id));retry(n=>n+1);}}
+    enter={(id,account,name,participants)=>{
       setUser(account);
-      open(threads.find(t=>t.id===id)??{id,name,group:true,professional:null,unread:0,participants:[]});
+      open({id,name,group:true,professional:null,unread:0,participants});
     }}/>;
   return <TalkScreen onOpenRequests={()=>setShowRequests(true)} onOpenGroups={()=>setShowGroups(true)} conversations={threads.map(t=>({id:t.id,name:title(t,user),unread:t.unread,photoUrl:null}))}
     onOpenConversation={id=>{
@@ -148,7 +149,7 @@ function Chat({live,thread,user,api,back,help,directory}:ChatProps){
       return false;
     }finally{sending.current=false;void resync.current?.();}
   }
-  return <View style={{flex:1}}><ConversationScreen reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
+  return <View style={{flex:1}}><ConversationScreen group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
     onReport={async(id,reason)=>{
       if(!messages.some(message=>message.id===id&&!message.mine))return false;
       return api.report(id,reason);

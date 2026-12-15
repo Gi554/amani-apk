@@ -37,8 +37,25 @@ export function createGroupDetail(get:Get){
     if(status!==200||row?.id!==groupId||row.is_archived!==false||chat?.id!==conversationId||
       chat.type!=='GROUP'||chat.deleted_at||typeof row.title!=='string'||typeof row.is_live!=='boolean'||
       typeof row.members_count!=='number'||typeof row.capacity!=='number')throw Error('group-unavailable');
-    return {id:groupId,title:row.title,live:row.is_live,members:row.members_count,capacity:row.capacity,
+    const participants=(Array.isArray(chat.participants)?chat.participants:[]).map(p=>{
+      const name=p?.profile?.display_name;
+      return {id:String(p?.id??''),name:typeof name==='string'&&!name.includes('@')?name:''};
+    });
+    return {participants,id:groupId,title:row.title,live:row.is_live,members:row.members_count,capacity:row.capacity,
       schedule:typeof row.schedule_label==='string'?row.schedule_label:'',
       languages:typeof row.languages==='string'?row.languages:''};
+  };
+}
+
+export function createGroupExit(post:(path:string,body:unknown)=>Promise<Reply>){
+  const pending=new Set<string>();
+  return async function leave(id:string){
+    if(!uuid.test(id)||pending.has(id))throw Error('invalid-group-exit');
+    pending.add(id);
+    try{
+      const result=await post('/api/messaging/'+id+'/leave/',{});
+      if(result.status!==200||typeof (result.data as {message?:unknown}|null)?.message!=='string')
+        throw Error('unconfirmed-exit');
+    }finally{pending.delete(id);}
   };
 }
