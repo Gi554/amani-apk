@@ -1,7 +1,9 @@
+import {notificationAccess,notificationTarget} from '../services/notificationAccess';
+import {AmaniText,Button,Sheet} from '../components';
 import type {PushControl} from './usePush';
 import {redact} from '../services/devicePreferences';
 import {useEffect,useRef,useState} from 'react';
-import {Alert} from 'react-native';
+import {AppState} from 'react-native';
 import {NotificationsScreen,NotificationSettingsScreen,type NotificationPreferences,type InboxItem} from '../screens/account';
 import type {createNotifications} from '../services/notifications';
 import type {createPreferences} from '../services/notificationPreferences';
@@ -22,6 +24,16 @@ export function NotificationCenter({pushControl,discreet,notices,preferences,set
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState<string|null>(null);
   const [attempt,retry]=useState(0);
+  const [access]=useState(notificationAccess);
+  const [selected,select]=useState<InboxItem>();
+  const [detail,reveal]=useState<InboxItem>();
+  useEffect(()=>{
+    const sub=AppState.addEventListener('change',state=>{
+      if(state==='active')return;
+      access.invalidate();select(undefined);reveal(undefined);
+    });
+    return ()=>{access.invalidate();sub.remove();};
+  },[access]);
   const pending=useRef(false);
   useEffect(()=>{
     const c=new AbortController();
@@ -46,22 +58,42 @@ export function NotificationCenter({pushControl,discreet,notices,preferences,set
   }
   function open(id:number){
     const item=items.find(n=>n.id===id);
-    if(!item)return;
+    if(!item||loading||pending.current||AppState.currentState!=='active')return;
+    if(discreet){select(item);return;}
+    display(item);
+  }
+  function display(item:InboxItem){
+    select(undefined);
+    if(AppState.currentState!=='active')return;
+    const valid=access.request();
+    const id=item.id;
     void run(async()=>{
       if(!item.read){
         const saved=await notices.markRead(id);
         setItems(old=>old.map(n=>n.id===id?saved:n));
       }
-      if(item.kind.startsWith('APPOINTMENT'))agenda();
-      else if(item.kind.startsWith('SUPPORT_GROUP'))groups();
-      else if(item.kind==='MESSAGE')talk();
-      else Alert.alert(item.title||'Notification',item.message);
+      if(!valid()||AppState.currentState!=='active')return;
+      const target=notificationTarget(item.kind);
+      if(target==='agenda')agenda();
+      else if(target==='groups')groups();
+      else if(target==='talk')talk();
+      else reveal(item);
     });
   }
   const common={error,onRetry:()=>retry(n=>n+1),onBack:back};
   if(settings)return <NotificationSettingsScreen {...common} pushControl={pushControl} preferences={choices} saving={loading}
     onChange={value=>void run(async()=>setChoices(await preferences.change(value)))}/>;
-  return <NotificationsScreen {...common} items={discreet?items.map(redact):items} loading={loading} onOpen={open}
+  return <><NotificationsScreen {...common} items={discreet?items.map(redact):items} loading={loading} onOpen={open}
     onOpenSettings={()=>{if(!pending.current)configure();}}
-    onMarkAllRead={()=>void run(async()=>{await notices.markAllRead();retry(n=>n+1);})}/>;
+    onMarkAllRead={()=>void run(async()=>{await notices.markAllRead();retry(n=>n+1);})}/>
+    {selected&&<Sheet visible title="Ouvrir cette notification ?" onClose={()=>select(undefined)}>
+      <AmaniText>Des informations personnelles pourront apparaître à l’écran.</AmaniText>
+      <Button label="Ouvrir" onPress={()=>display(selected)}/>
+      <Button label="Annuler" variant="outline" onPress={()=>select(undefined)}/>
+    </Sheet>}
+    {detail&&<Sheet visible title={detail.title||'Notification'} onClose={()=>reveal(undefined)}>
+      <AmaniText>{detail.message}</AmaniText>
+      <Button label="Fermer" onPress={()=>reveal(undefined)}/>
+    </Sheet>}
+  </>;
 }
