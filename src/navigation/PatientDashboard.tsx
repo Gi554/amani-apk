@@ -1,7 +1,7 @@
 import { QuestionnaireFlow } from './QuestionnaireFlow';
 import { useState, useEffect, useRef } from 'react';
 import { BackHandler } from 'react-native';
-import { AmaniText, Band, Button, Screen, type TabKey } from '../components';
+import { AmaniText, Band, Screen, type TabKey } from '../components';
 import { HomeScreen, type NextAppointment } from '../screens/home';
 import { CheckInSavedScreen, CheckInScreen, DayScreen, JournalScreen, PageEditorScreen,
   PagesScreen, type JournalDay, type JournalPage, type CheckInValues, type PageValues } from '../screens/journal';
@@ -9,8 +9,8 @@ import { createConsultations } from '../services/consultations';
 import { createPages } from '../services/pages';
 import { createQuestionnaires } from '../services/questionnaires';
 import { createEmotionalJournal } from '../services/emotionalJournal';
-import { BreathingHeart, type BreathPhase } from '../animations';
-import { spacing } from '../theme';
+import { BreatheFlow } from './BreatheFlow';
+import { createResources } from '../services/resources';
 
 type Reply={status:number;data:unknown};
 type Write=(path:string,body:unknown)=>Promise<Reply>;
@@ -19,6 +19,7 @@ export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<R
     journal:createEmotionalJournal(get,post,patch),
     pages:createPages(get,post,patch),
     consultations:createConsultations(get),
+    library:createResources(get,post),
     tests:createQuestionnaires(get,post)
   };
 }
@@ -128,20 +129,9 @@ export function PatientDashboard({data,profile,onAccount,onHelp,onTalk,start,onA
   if(route==='pages')return <PagesScreen pages={pages} onBack={back} onCreate={()=>write()}
     onOpen={id=>write(pages.find(p=>p.id===id))} loading={loading} error={warning} onRetry={retry}/>;
   if(route==='write')return <PageEditorScreen page={page} onBack={back} onSave={savePage} saving={saving} error={error}/>;
-  if(route==='breathe')return <Pause onBack={back}/>;
+  if(route==='breathe')return <BreatheFlow library={data.library} tab={tab} help={onHelp} write={()=>write()}/>;
   if(route==='tests')return <QuestionnaireFlow tests={data.tests} back={back} tab={tab} help={onHelp} talk={onTalk} write={()=>write()}/>;
   return <HomeScreen displayName={name} appointment={appointment} voice={current??null} discreet
     onSelectTab={tab} onHelp={onHelp} onOpenAccount={onAccount} onCheckIn={check} onBreathe={()=>go('breathe')}
     onOpenAppointment={onAgenda} suggestions={[{id:'agenda',title:'Mon agenda',subtitle:'Retrouver mes rendez-vous',color:'sky',icon:'calendar'}]} onOpenSuggestion={onAgenda} onFindProfessional={onTalk} error={warning} onRetry={retry}/>;
-}
-
-function Pause({onBack}:{onBack:()=>void}){
-  const [active,setActive]=useState(true);
-  const [phase,setPhase]=useState<BreathPhase>('in');
-  return <Screen darkTop><Band color="night" top bottom grow style={{alignItems:'center',justifyContent:'center',gap:spacing.xl}}>
-    <BreathingHeart active={active} onPhaseChange={setPhase}/>
-    <AmaniText variant="title">{!active?'Pause':phase==='in'?'Inspirez':'Expirez'}</AmaniText>
-    <Button label={active?'Pause':'Reprendre'} onPress={()=>setActive(!active)}/>
-    <Button label="Terminer" variant="outline" onPress={onBack}/>
-  </Band></Screen>;
 }
