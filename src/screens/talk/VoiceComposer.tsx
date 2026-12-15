@@ -19,8 +19,8 @@ export interface VoiceRecording {
   status: 'idle' | 'recording' | 'ready';
   /** Durée enregistrée, en secondes. */
   seconds: number;
-  /** Volumes récents entre 0 et 1, du plus ancien au plus récent. */
-  levels: readonly number[];
+  /** Volumes récents entre 0 et 1, du plus ancien au plus récent. Absent : aucun dessin. */
+  levels?: readonly number[];
   /** L'appelant arrête l'enregistrement à cette durée. */
   maxSeconds: number;
   /** Demande l'autorisation du micro si besoin, puis enregistre. */
@@ -30,7 +30,7 @@ export interface VoiceRecording {
   onDiscard: () => void;
   /** Vrai si le serveur a confirmé : l'appelant repasse alors à `idle`. Sinon il garde le fichier. */
   onSend: () => Promise<boolean>;
-  /** Réécoute avant l'envoi. */
+  /** Réécoute avant l'envoi. Absente : pas de bouton de lecture. */
   playback?: AudioPlayback;
   /** Par exemple un micro refusé. */
   error?: string | null;
@@ -61,8 +61,10 @@ export function VoiceComposer({ recording, sendingPaused = false }: VoiceCompose
   };
 
   if (status === 'recording') {
-    const recent = levels.slice(-BARS);
-    const bars = [...Array.from({ length: BARS - recent.length }, () => 0), ...recent];
+    const recent = levels?.slice(-BARS) ?? [];
+    const bars = levels
+      ? [...Array.from({ length: BARS - recent.length }, () => 0), ...recent]
+      : [];
     return (
       <View style={{ gap: spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -102,7 +104,7 @@ export function VoiceComposer({ recording, sendingPaused = false }: VoiceCompose
             : 'Le micro est ouvert.'}
         </AmaniText>
         {error ? <Notice message={error} /> : null}
-        <Button label="Arrêter et réécouter" onPress={recording.onStop} />
+        <Button label="Arrêter" onPress={recording.onStop} />
         <TextLink align="center" label="Effacer" onPress={recording.onDiscard} />
       </View>
     );
