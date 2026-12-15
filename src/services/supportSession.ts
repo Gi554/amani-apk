@@ -2,23 +2,39 @@ import type {createDistress} from './distress';
 
 type Api=ReturnType<typeof createDistress>;
 export type SupportState={phase:'home'|'countdown'|'sending'|'waiting'|'acknowledged'|'unavailable'|'unconfirmed';
-  name?:string|null;escalations?:number};
+  name?:string|null;escalations?:number;sentAt?:number};
+/** In memory only: the alert still waiting for an answer after the help page was closed. */
+export type SupportMemory={current?:{id:number;state:SupportState}};
+/** The server stops looking for someone after a day. */
+const TRACKED=86_400_000;
 
-export function supportSession(api:Api,notify:(state:SupportState)=>void){
-  let state:SupportState={phase:'home'};
+export function rememberedSupport(memory:SupportMemory,now=Date.now()){
+  const saved=memory.current;
+  if(saved&&now-(saved.state.sentAt??0)<TRACKED)return saved;
+  memory.current=undefined;
+  return undefined;
+}
+
+export function supportSession(api:Api,notify:(state:SupportState)=>void,memory:SupportMemory={}){
+  const saved=rememberedSupport(memory);
+  let state:SupportState=saved?.state??{phase:'home'};
+  let before:SupportState={phase:'home'};
   let active=false;
-  let id:number|undefined;
+  let id=saved?.id;
   let reading:AbortController|undefined;
   let attempt=0;
   function set(next:SupportState){state=next;notify(next);}
   function show(result:Awaited<ReturnType<Api['request']>>){
     if(result.state==='unavailable'){set({phase:'unavailable'});return;}
+    const sentAt=result.id===id&&state.sentAt?state.sentAt:Date.now();
     id=result.id;
-    set({phase:result.state==='ACKNOWLEDGED'?'acknowledged':'waiting',
+    const waiting=result.state!=='ACKNOWLEDGED';
+    set({phase:waiting?'waiting':'acknowledged',sentAt,
       name:result.name?.includes('@')?null:result.name,escalations:result.escalations??0});
+    memory.current=waiting?{id,state}:undefined;
   }
   function cancel(){
-    if(state.phase==='countdown')set({phase:'home'});
+    if(state.phase==='countdown')set(before);
   }
   function visible(value:boolean){
     active=value;
@@ -26,6 +42,13 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void){
   }
   function begin(){
     if(!active||!['home','unconfirmed','unavailable'].includes(state.phase))return;
+    before={phase:'home'};
+    set({phase:'countdown'});
+  }
+  /** A new alert while the first one stays unanswered. Cancelling returns to the first one. */
+  function again(){
+    if(!active||state.phase!=='waiting')return;
+    before=state;
     set({phase:'countdown'});
   }
   async function confirm(){
@@ -49,5 +72,5 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void){
     }finally{if(reading===controller)reading=undefined;}
   }
   function dispose(){attempt++;active=false;reading?.abort();reading=undefined;}
-  return {begin,cancel,visible,confirm,follow,dispose};
+  return {begin,again,cancel,visible,confirm,follow,dispose};
 }

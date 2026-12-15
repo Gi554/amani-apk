@@ -1,8 +1,12 @@
 import {useEffect,useState} from 'react';
 import {AppState} from 'react-native';
 import {AlertCountdownScreen,AlertStatusScreen,HelpScreen,type EmergencyContact} from '../screens/help';
-import {supportSession,type SupportState} from '../services/supportSession';
+import {rememberedSupport,supportSession,type SupportMemory,type SupportState} from '../services/supportSession';
 import type {createDistress} from '../services/distress';
+
+const memory:SupportMemory={};
+/** At sign-out: the next account must not see this alert. */
+export function forgetSupport(){memory.current=undefined;}
 
 export type SupportAccess={
   api:ReturnType<typeof createDistress>;
@@ -15,8 +19,8 @@ type Props={access:SupportAccess;close:()=>void;ground:()=>void;visible:boolean;
   alerting:{current:boolean}};
 
 export function SupportFlow({access,close,ground,visible,dismiss,alerting}:Props){
-  const [state,show]=useState<SupportState>({phase:'home'});
-  const [session]=useState(()=>supportSession(access.api,show));
+  const [state,show]=useState<SupportState>(()=>rememberedSupport(memory)?.state??{phase:'home'});
+  const [session]=useState(()=>supportSession(access.api,show,memory));
   useEffect(()=>()=>session.dispose(),[session]);
   useEffect(()=>{
     const update=()=>{
@@ -56,6 +60,6 @@ export function SupportFlow({access,close,ground,visible,dismiss,alerting}:Props
       else session.cancel();
     }}/>;
   return <AlertStatusScreen contacts={contacts} onCall={onCall} state={state.phase}
-    name={state.name??null} escalations={state.escalations} onGrounding={ground}
-    onRetry={session.begin} onClose={close}/>;
+    name={state.name??null} escalations={state.escalations} sentAt={state.sentAt} onGrounding={ground}
+    onRetry={state.phase==='waiting'?session.again:session.begin} onClose={close}/>;
 }

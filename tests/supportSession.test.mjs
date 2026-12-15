@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDistress} from '../src/services/distress.ts';
-import {supportSession} from '../src/services/supportSession.ts';
+import {rememberedSupport,supportSession} from '../src/services/supportSession.ts';
 
 const pending={status:201,data:{alert_id:8,status:'PENDING',escalation_count:0}};
 function setup(post,get=assert.fail){
@@ -32,6 +32,45 @@ test('one confirmed request, no replay on failed checks, then acknowledgement of
   session.begin();await session.confirm();await session.follow();await session.follow();
   assert.equal(states.at(-1).phase,'acknowledged');
   assert.equal(posts,1);assert.equal(checks,2);
+});
+test('closing the help page keeps track of the alert until someone answers',async()=>{
+  const memory={};
+  let posts=0,answered=false;
+  const api=createDistress(async()=>({status:200,data:{alert_id:8,status:answered?'ACKNOWLEDGED':'PENDING'}}),
+    async()=>{posts++;return pending;});
+  const open=()=>{
+    const states=[];
+    const session=supportSession(api,s=>states.push(s),memory);
+    session.visible(true);
+    return {session,states};
+  };
+  const first=open();
+  first.session.begin();await first.session.confirm();
+  const sentAt=first.states.at(-1).sentAt;
+  first.session.dispose();
+  assert.equal(memory.current.state.phase,'waiting');
+  const second=open();
+  await second.session.follow();
+  assert.equal(second.states.at(-1).sentAt,sentAt);
+  answered=true;
+  await second.session.follow();
+  assert.equal(second.states.at(-1).phase,'acknowledged');
+  assert.equal(posts,1);
+  assert.equal(memory.current,undefined);
+  assert.equal(rememberedSupport({current:{id:8,state:{phase:'waiting',sentAt:0}}},86_400_000),undefined);
+});
+test('a second alert is deliberate, and cancelling it returns to the first one',async()=>{
+  let posts=0;
+  const {session,states}=setup(async()=>{posts++;return {...pending,data:{...pending.data,alert_id:7+posts}};});
+  session.begin();await session.confirm();
+  session.again();
+  assert.equal(states.at(-1).phase,'countdown');
+  session.cancel();
+  assert.equal(states.at(-1).phase,'waiting');
+  assert.equal(posts,1);
+  session.again();await session.confirm();
+  assert.equal(states.at(-1).phase,'waiting');
+  assert.equal(posts,2);
 });
 test('a generic 503 or ambiguous timeout cannot claim that nobody is available',async()=>{
   for(const data of [null,{error:'unavailable'},{emergency_contacts:[]}]){

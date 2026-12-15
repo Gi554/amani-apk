@@ -22,9 +22,11 @@ export interface AlertStatusScreenProps {
   photoUrl?: string | null;
   /** Nombre de relances déjà faites par le serveur. */
   escalations?: number;
+  /** Heure d'envoi, en millisecondes. Absente : l'attente compte depuis l'affichage. */
+  sentAt?: number;
   contacts: readonly EmergencyContact[];
   onCall: (number: string) => void;
-  /** Envoie une nouvelle alerte, après un échec ou un état inconnu. */
+  /** Envoie une nouvelle alerte, après un échec, un état inconnu ou une longue attente. */
   onRetry: () => void;
   onGrounding: () => void;
   /**
@@ -55,6 +57,7 @@ export function AlertStatusScreen({
   name,
   photoUrl = null,
   escalations = 0,
+  sentAt,
   contacts,
   onCall,
   onRetry,
@@ -65,11 +68,12 @@ export function AlertStatusScreen({
   const [late, setLate] = useState(false);
 
   useEffect(() => {
-    setLate(false);
-    if (state !== 'waiting') return;
-    const timer = setTimeout(() => setLate(true), LONG_WAIT);
+    const left = LONG_WAIT - (sentAt === undefined ? 0 : Date.now() - sentAt);
+    setLate(state === 'waiting' && left <= 0);
+    if (state !== 'waiting' || left <= 0) return;
+    const timer = setTimeout(() => setLate(true), left);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state, sentAt]);
 
   const exhausted = state === 'waiting' && (late || escalations >= MAX_ESCALATIONS);
   const urgentFirst = state === 'unavailable' || state === 'unconfirmed' || exhausted;
@@ -116,6 +120,9 @@ export function AlertStatusScreen({
         ) : null}
         {state === 'unavailable' || state === 'unconfirmed' ? (
           <Button label="Réessayer avec Amani" onPress={onRetry} />
+        ) : null}
+        {exhausted ? (
+          <Button label="Prévenir à nouveau" variant="outline" onPress={onRetry} />
         ) : null}
         {state === 'acknowledged' ? null : (
           <Button label="Rester avec moi" variant="outline" onPress={onGrounding} />
