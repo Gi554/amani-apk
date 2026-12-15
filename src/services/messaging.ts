@@ -89,7 +89,14 @@ export function createMessaging(get:Get,post:Post) {
   }
   async function history(id:string,signal?:AbortSignal) {
     const reply=await get(root+'conversations/'+uuid(id)+'/messages/',signal);
-    return rows(reply).map(item=>message(item,id)).reverse();
+    // Newest first from the server. Identity is the UUID, never the message content.
+    const unique=new Map<string,ReturnType<typeof message>>();
+    for(const item of rows(reply)){
+      const parsed=message(item,id);
+      const key=parsed.id.toLowerCase();
+      if(!unique.has(key))unique.set(key,parsed);
+    }
+    return [...unique.values()].reverse();
   }
   const pending=new Set<string>();
   async function send(id:string,input:string|SelectedFile) {
