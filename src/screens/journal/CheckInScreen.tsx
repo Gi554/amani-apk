@@ -9,6 +9,7 @@ import {
   describeVoice,
   Notice,
   Screen,
+  Sheet,
   SwitchRow,
   TextField,
   TextLink,
@@ -46,6 +47,9 @@ const emptyValues: CheckInValues = {
   shared: false,
 };
 
+const wordsOf = ({ note, emotions: felt, contextTags }: CheckInValues) =>
+  JSON.stringify([note.trim(), felt, contextTags]);
+
 const toggle = (list: readonly string[], value: string) =>
   list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 
@@ -73,7 +77,11 @@ export function CheckInScreen({
   submitting = false,
   error,
 }: CheckInScreenProps) {
-  const [values, setValues] = useState<CheckInValues>({ ...emptyValues, ...initial });
+  const [start] = useState<CheckInValues>({ ...emptyValues, ...initial });
+  const [values, setValues] = useState(start);
+  const [leaving, setLeaving] = useState(false);
+  // Redessiner un geste est rapide, réécrire des mots non : seuls les mots demandent confirmation.
+  const written = wordsOf(values) !== wordsOf(start);
   const [words, setWords] = useState(false);
   const patch = (next: Partial<CheckInValues>) =>
     setValues((current) => ({ ...current, ...next }));
@@ -81,14 +89,18 @@ export function CheckInScreen({
     if (!submitting) onSubmit({ ...values, note: values.note.trim() });
   };
 
+  const leave = () => (written && !submitting ? setLeaving(true) : onExit());
+
   useEffect(() => {
-    if (!words) return;
+    if (!words && !written) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!submitting) setWords(false);
+      if (submitting) return true;
+      if (words) setWords(false);
+      else setLeaving(true);
       return true;
     });
     return () => subscription.remove();
-  }, [submitting, words]);
+  }, [submitting, words, written]);
 
   const failure = error ? <Notice message={error} /> : null;
 
@@ -96,7 +108,7 @@ export function CheckInScreen({
     return (
       <Screen>
         <Band color={moodBands[values.mood]} top grow>
-          <TopBar onBack={onExit} caption={capitalize(longDate(date))} />
+          <TopBar onBack={leave} caption={capitalize(longDate(date))} />
           <AmaniText
             variant="title"
             accessibilityLiveRegion="polite"
@@ -130,6 +142,21 @@ export function CheckInScreen({
             disabled={submitting}
           />
         </Band>
+        <Sheet visible={leaving} title="Quitter sans garder ?" onClose={() => setLeaving(false)}>
+          <AmaniText style={{ marginBottom: spacing.md }}>
+            Les mots que vous venez d’ajouter seront perdus.
+          </AmaniText>
+          <Button
+            label="Garder ma journée"
+            onPress={() => {
+              setLeaving(false);
+              submit();
+            }}
+            style={{ marginBottom: spacing.sm }}
+          />
+          <Button label="Continuer" variant="outline" onPress={() => setLeaving(false)} />
+          <TextLink align="center" label="Quitter sans garder" onPress={onExit} />
+        </Sheet>
       </Screen>
     );
   }
