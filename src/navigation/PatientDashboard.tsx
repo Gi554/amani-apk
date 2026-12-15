@@ -39,7 +39,7 @@ export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<R
     tests:createQuestionnaires(get,post)
   };
 }
-type Props={discreet:boolean;
+type Props={discreet:boolean;deviceLock:boolean;trackTab:()=>((route:string,locked:boolean)=>void);
   requests:boolean;groups:boolean;revision:number;edit:()=>void;
   data:ReturnType<typeof createDashboard>;
   profile:(signal?:AbortSignal)=>Promise<{displayName:string;usesPseudonym:boolean;userId?:string}>;
@@ -61,8 +61,10 @@ function nextAppointment(rows:Awaited<ReturnType<Props['data']['consultations'][
     details:[row.mode==='VIDEO'?'Vidéo':row.mode==='AUDIO'?'Audio':'Chat',row.minutes && row.minutes+' min'].filter(Boolean).join(' · ')};
 }
 
-export function PatientDashboard({requests,discreet,groups,revision,edit,data,profile,onAccount,onHelp,onTalk,start,onAgenda}:Props){
+export function PatientDashboard({trackTab,deviceLock,requests,discreet,groups,revision,edit,data,profile,onAccount,onHelp,onTalk,start,onAgenda}:Props){
   const [route,setRoute]=useState<Route>(start);
+  const [remember]=useState(trackTab);
+  useEffect(()=>{remember(route,deviceLock);},[remember,route,deviceLock]);
   const [days,setDays]=useState<JournalDay[]>([]);
   const [pages,setPages]=useState<JournalPage[]>([]);
   const [appointment,setAppointment]=useState<NextAppointment|null>(null);
