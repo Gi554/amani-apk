@@ -1,3 +1,5 @@
+import type {createVisibility} from '../services/visibility';
+import {confirmSharing} from './confirmSharing';
 import {useState, useEffect, useRef} from 'react';
 import {BackHandler} from 'react-native';
 import type {TabKey} from '../components';
@@ -6,7 +8,7 @@ import {QuestionnairesScreen, QuestionScreen, ResultScreen, type QuestionnaireRe
 
 type Service = ReturnType<typeof createQuestionnaires>;
 type Props = {
-  tests: Service;
+  tests: Service;visibility:ReturnType<typeof createVisibility>;
   back: () => void;
   help: () => void;
   talk: () => void;
@@ -14,7 +16,7 @@ type Props = {
   tab: (key: TabKey) => void;
 };
 
-export function QuestionnaireFlow({tests,back,help,talk,write,tab}:Props) {
+export function QuestionnaireFlow({visibility,tests,back,help,talk,write,tab}:Props) {
   const [items,setItems]=useState<Awaited<ReturnType<Service['list']>>>([]);
   const [results,setResults]=useState<QuestionnaireResult[]>([]);
   const [form,setForm]=useState<Awaited<ReturnType<Service['load']>>>();
@@ -88,7 +90,21 @@ export function QuestionnaireFlow({tests,back,help,talk,write,tab}:Props) {
     }
   }
 
-  if(result)return <ResultScreen result={result} onFindProfessional={talk} onWritePage={write}
+  async function shareResult(shared:boolean){
+    if(!result||pending.current)return;
+    pending.current=true;
+    setSaving(true);
+    setError(null);
+    try{
+      const saved={...result,visibility:await visibility('result',result.id,shared)};
+      setResult(saved);
+      setResults(old=>old.map(r=>r.id===saved.id?saved:r));
+    }catch{
+      setError('Visibilité non confirmée. Revenez à votre historique pour actualiser.');
+    }finally{pending.current=false;setSaving(false);}
+  }
+  if(result)return <ResultScreen busy={saving} error={error}
+    onToggleShare={value=>confirmSharing('result',value,()=>void shareResult(value))} result={result} onFindProfessional={talk} onWritePage={write}
     onHelp={help} onBack={close}/>;
   if(form)return <QuestionScreen questionnaire={form} onSubmit={submit} onExit={close}
     onHelp={help} submitting={saving} error={error}/>;
