@@ -1,3 +1,6 @@
+import {PaymentsScreen} from '../screens/account';
+import {Linking} from 'react-native';
+import {createPaymentHistory} from '../services/paymentHistory';
 import type {Preferences} from '../services/devicePreferences';
 import {AccountScreen,PrivacyScreen} from '../screens/account';
 import {useCallback} from 'react';
@@ -55,7 +58,8 @@ const notices=createNotifications(readPatient,write('post'));
 const preferences=createPreferences(readPatient,write('patch'));
 const identity=createIdentity(readPatient,write('patch'));
 const calls=createCalls(readPatient,write('post'));
-type Route = {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
+const history=createPaymentHistory(readPatient);
+type Route = {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
 export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean}) {
@@ -109,6 +113,7 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
           settings={top.kind==='settings'} notices={notices} preferences={preferences} back={close}
           lock={value=>{locked.current=value;}} configure={()=>push({kind:'settings'})}
           agenda={()=>push({kind:'agenda'})} talk={()=>tab('talk')} groups={()=>{setTarget(t=>({key:t.key+1,tab:'talk',groups:true}));setStack([]);}}/>:
+        top.kind==='payments'?<Payments back={close}/>:
         top.kind==='privacy'?<PrivacyScreen onBack={close} theme={prefs.theme} onThemeChange={theme=>change({theme})}
           discreet={{value:prefs.discreet,onChange:discreet=>change({discreet})}}
           lock={{value:prefs.lock,onChange:lock=>change({lock})}}
@@ -168,7 +173,7 @@ function Account({signedOut,push,back}:{push:Navigate;back:()=>void;signedOut:()
   return <AccountScreen displayName={data.displayName} usesPseudonym={data.usesPseudonym}
     unreadNotifications={notifications.data?.filter(n=>!n.read).length}
     onBack={back} onHelp={()=>push({kind:'help'})} onEditIdentity={()=>push({kind:'identity'})}
-    onOpenNotifications={()=>push({kind:'notifications'})} onOpenPrivacy={()=>push({kind:'privacy'})}
+    onOpenPayments={()=>push({kind:'payments'})} onOpenNotifications={()=>push({kind:'notifications'})} onOpenPrivacy={()=>push({kind:'privacy'})}
     onLogout={logout} busy={busy} error={failed?'Déconnexion impossible. Réessayez.':null}/>;
 }
 
@@ -203,4 +208,26 @@ function Identity({back,done,lock}:{back:()=>void;done:()=>void;lock:(busy:boole
         ]);
       }else void save(values);
     }}/>;
+}
+
+function Payments({back}:{back:()=>void}){
+  const [rows,setRows]=useState<Awaited<ReturnType<typeof history>>>();
+  const [failed,setFailed]=useState(false);
+  const [attempt,retry]=useState(0);
+  useEffect(()=>{
+    const c=new AbortController();
+    setFailed(false);
+    history(c.signal).then(items=>{if(!c.signal.aborted)setRows(items);})
+      .catch(()=>{if(!c.signal.aborted)setFailed(true);});
+    return ()=>c.abort();
+  },[attempt]);
+  function contact(reference:string){
+    Alert.alert('Contacter Amani','Référence '+reference+'\nLe formulaire de contact va s’ouvrir dans votre navigateur. Aucune information de paiement ne sera transmise automatiquement.',[
+      {text:'Annuler',style:'cancel'},
+      {text:'Ouvrir le formulaire',onPress:()=>void Linking.openURL('https://amani-test.amanibj.com/contactus')
+        .catch(()=>Alert.alert('Ouverture impossible'))}
+    ]);
+  }
+  return <PaymentsScreen payments={rows??[]} loading={!rows&&!failed} onContact={contact} onBack={back}
+    error={failed?'Historique indisponible.':null} onRetry={()=>retry(n=>n+1)}/>;
 }
