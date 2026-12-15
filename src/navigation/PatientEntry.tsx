@@ -56,7 +56,8 @@ export function PatientEntry() {
   const [stack, setStack] = useState<Route[]>([]);
   const top = stack.at(-1);
   const locked=useRef(false);
-  const [target,setTarget]=useState<{key:number;tab:TabKey}>({key:0,tab:'today'});
+  const [revision,refreshIdentity]=useState(0);
+  const [target,setTarget]=useState<{key:number;tab:TabKey;groups?:boolean}>({key:0,tab:'today'});
   function tab(value:TabKey){
     if(!canResume && value==='talk'){setStack([{kind:'home'}]);return;}
     if(!canResume && value==='journal'){login();return;}
@@ -82,18 +83,18 @@ export function PatientEntry() {
     setStack(old=>old.at(-2)?.kind==='profile'?old.slice(0,-1):[]);
   }}/>;
   return <>
-    {canResume?<PatientDashboard key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
+    {canResume?<PatientDashboard groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
       onAccount={()=>push({kind:'account'})} onTalk={home} onHelp={()=>push({kind:'help'})}/>:
     <OnboardingFlow skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
     <Modal visible={!!top} onRequestClose={close} animationType="slide">
       {top && <SafeAreaProvider>
         {top.kind==='identity'?<Identity back={close} lock={value=>{locked.current=value;}}
-          done={()=>{setTarget(t=>({...t,key:t.key+1}));setStack(old=>old.slice(0,-1));}}/>:
+          done={()=>{refreshIdentity(n=>n+1);setStack(old=>old.slice(0,-1));}}/>:
         top.kind==='notifications'||top.kind==='settings'?<NotificationCenter key={top.kind}
           settings={top.kind==='settings'} notices={notices} preferences={preferences} back={close}
           lock={value=>{locked.current=value;}} configure={()=>push({kind:'settings'})}
-          agenda={()=>push({kind:'agenda'})} talk={()=>tab('talk')}/>:
+          agenda={()=>push({kind:'agenda'})} talk={()=>tab('talk')} groups={()=>{setTarget(t=>({key:t.key+1,tab:'talk',groups:true}));setStack([]);}}/>:
         top.kind==='account'||top.kind==='help'?<Screen key={top.kind}>
           <Band top color="sky"><TopBar onBack={close} caption="Amani · Test" /></Band>
           <Band grow bottom style={{gap:spacing.md}}>
