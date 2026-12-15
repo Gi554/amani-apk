@@ -39,3 +39,14 @@ test('only active established links enable the journal sharing option',async()=>
     assert.equal(await service.hasActiveLink(),expected);
   }
 });
+
+test('an active emergency link takes precedence over the usual directory after quota exhaustion',async()=>{
+  const check=records=>createConnections(async()=>({status:200,data:records}),assert.fail).continuation('22');
+  const active={...row,status:'ACCEPTED'};
+  const urgent={...row,id:9,status:'EMERGENCY'};
+  assert.equal(await check([urgent]),'help');
+  assert.equal(await check([active,urgent]),'help');
+  assert.equal(await check([active,{...urgent,is_active:false}]),'directory');
+  assert.equal(await check([row]),'unknown');
+  assert.equal(await check([{...active,professional_detail:{user_id:23}}]),'unknown');
+});
