@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createPasswordRecovery } from '../src/services/passwordRecovery.ts';
 test('uses dedicated reset routes, not login OTP',async()=>{
   const sent=[];
-  const service=createPasswordRecovery(async(path,data)=>{sent.push([path,data]);return {status:200}});
+  const service=createPasswordRecovery(async(path,data)=>{sent.push([path,data]);return {status:200,data:{message:'OK'}}});
   const {email}=await service.request(' DEMO@example.org ');
   await service.reset(email,'012345','password1','password1');
   assert.deepEqual(sent,[['/api/forgot-password/',{email:'demo@example.org'}],
