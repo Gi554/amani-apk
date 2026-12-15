@@ -3,6 +3,28 @@ type Vault = { read(): Promise<Tokens | null>; write(pair: Tokens): Promise<void
 type Reply = { status: number; data: unknown };
 type Post = (path: string, body: unknown) => Promise<Reply>;
 
+const base64url = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+/** Read only to renew in time. The server alone decides whether a token is valid. */
+function expired(access: string) {
+  // Decoded here: `atob` is not guaranteed on Android.
+  let json = '';
+  let bits = 0;
+  let size = 0;
+  for (const letter of access.split('.')[1] ?? '') {
+    bits = ((bits << 6) | base64url.indexOf(letter)) & 0xffff;
+    size += 6;
+    if (size >= 8) {
+      size -= 8;
+      json += String.fromCharCode((bits >> size) & 0xff);
+    }
+  }
+  try {
+    const { exp } = JSON.parse(json) as { exp?: unknown };
+    return typeof exp === 'number' && exp * 1000 <= Date.now() + 30_000;
+  } catch { return false; }
+}
+
 export function createPatientSession(vault: Vault, post: Post, onClearFailure?: () => void) {
   let generation = 0;
   let queue = Promise.resolve();
@@ -76,12 +98,34 @@ export function createPatientSession(vault: Vault, post: Post, onClearFailure?: 
     return tokens;
   }
 
+  /** One renewal at a time, skipped when the stored token already changed. */
+  async function renewed(used: string, epoch: number) {
+    const latest = await credentials(epoch);
+    check(epoch);
+    if (latest.access !== used) return latest.access;
+    if (pending?.epoch !== epoch) {
+      const promise = renew(latest, epoch).finally(() => {
+        if (pending?.epoch === epoch) pending = undefined;
+      });
+      pending = { epoch, promise };
+    }
+    return pending.promise;
+  }
+
   // Never replay a mutation, even when the server returns 401.
+  // The session is renewed before sending, or after a 401 for the person's next attempt.
   async function write<T extends Reply>(send: (access: string) => Promise<T>): Promise<T> {
     const epoch = generation;
     const tokens = await credentials(epoch);
+    let token = tokens.access;
+    if (expired(token)) {
+      // The phone clock may be wrong: without a renewal, let the server decide.
+      token = await renewed(token, epoch).catch(() => token);
+    }
     check(epoch);
-    const result = await send(tokens.access);
+    const result = await send(token);
+    check(epoch);
+    if (result.status === 401) await renewed(token, epoch).catch(() => {});
     check(epoch);
     return result;
   }
@@ -94,18 +138,7 @@ export function createPatientSession(vault: Vault, post: Post, onClearFailure?: 
     const result = await get(tokens.access);
     check(epoch);
     if (result.status !== 401) return result;
-    const latest = await credentials(epoch);
-    check(epoch);
-    let token = latest.access;
-    if (token === tokens.access) {
-      if (pending?.epoch !== epoch) {
-        const promise = renew(latest, epoch).finally(() => {
-          if (pending?.epoch === epoch) pending = undefined;
-        });
-        pending = { epoch, promise };
-      }
-      token = await pending.promise;
-    }
+    const token = await renewed(tokens.access, epoch);
     check(epoch);
     const retried = await get(token);
     check(epoch);
