@@ -1,3 +1,5 @@
+import {syncConversation} from '../services/conversationSync';
+import type {createLiveChat} from '../services/liveChat';
 import {Groups,type GroupAccess} from './Groups';
 import {useEffect,useRef,useState} from 'react';
 import {Alert,AppState,BackHandler,View} from 'react-native';
@@ -9,7 +11,7 @@ type Service=ReturnType<typeof createMessaging>;
 type Thread=Awaited<ReturnType<Service['conversations']>>[number];
 type Props={
   startGroups:boolean;access:GroupAccess;edit:()=>void;revision:number;
-  api:Service;
+  api:Service;live:ReturnType<typeof createLiveChat>;
   profile:(signal?:AbortSignal)=>Promise<{displayName:string;usesPseudonym:boolean;userId?:string}>;
   tab:(key:TabKey)=>void;
   help:()=>void;
@@ -21,7 +23,7 @@ function title(thread:Thread,user:string){
   return thread.name||(others.length===1&&others[0]?.name)||'Conversation';
 }
 
-export function Inbox({startGroups,access,edit,revision,api,profile,tab,help,directory,agenda}:Props){
+export function Inbox({live,startGroups,access,edit,revision,api,profile,tab,help,directory,agenda}:Props){
   const [showGroups,setShowGroups]=useState(startGroups);
   const [visibleName,setVisibleName]=useState('');
   const [threads,setThreads]=useState<Thread[]>([]);
@@ -47,7 +49,7 @@ export function Inbox({startGroups,access,edit,revision,api,profile,tab,help,dir
     }).finally(()=>{if(!c.signal.aborted)setLoading(false);});
     return ()=>c.abort();
   },[thread,api,profile,attempt,revision]);
-  if(thread)return <Chat thread={thread} api={api} user={user} back={()=>open(undefined)}
+  if(thread)return <Chat live={live} thread={thread} api={api} user={user} back={()=>open(undefined)}
     help={help} directory={directory}/>;
   if(showGroups)return <Groups access={access} profile={profile} edit={edit} revision={revision}
     tab={key=>{setShowGroups(false);tab(key);}} back={()=>setShowGroups(false)} help={help} directory={directory}
@@ -70,14 +72,16 @@ export function Inbox({startGroups,access,edit,revision,api,profile,tab,help,dir
     error={error} onRetry={()=>retry(n=>n+1)}/>;
 }
 
-type ChatProps=Pick<Props,'api'|'help'|'directory'>&{thread:Thread;user:string;back:()=>void};
-function Chat({thread,user,api,back,help,directory}:ChatProps){
+type ChatProps=Pick<Props,'live'|'api'|'help'|'directory'>&{thread:Thread;user:string;back:()=>void};
+function Chat({live,thread,user,api,back,help,directory}:ChatProps){
   const [messages,setMessages]=useState<ChatMessage[]>([]);
   const [quotaError,setQuotaError]=useState(false);
   const [quota,setQuota]=useState<ChatQuota|null>(null);
   const [error,setError]=useState<string|null>(null);
   const [loading,setLoading]=useState(true);
   const [attempt,retry]=useState(0);
+  const [reconnecting,setReconnecting]=useState(false);
+  const resync=useRef<(()=>Promise<void>)|undefined>(undefined);
   const sending=useRef(false);
   const revision=useRef(0);
   const professional=thread.professional;
@@ -87,34 +91,39 @@ function Chat({thread,user,api,back,help,directory}:ChatProps){
     return ()=>sub.remove();
   },[back]);
   useEffect(()=>{
-    const c=new AbortController();
-    let reading=false;
-    async function refresh(){
-      if(reading||sending.current||AppState.currentState==='background')return;
-      reading=true;
-      const version=revision.current;
-      try{
-        const [rows,limit]=await Promise.all([api.history(thread.id,c.signal),
-          professional?api.quota(professional,c.signal).catch(()=>null):null]);
-        if(c.signal.aborted||version!==revision.current)return;
-        setMessages(rows.map(m=>({...m,mine:m.senderId===user,
-          authorName:thread.participants.find(p=>p.id===m.senderId)?.name||undefined})));
-        setQuotaError(!!professional&&!limit);
-        setQuota(limit);
-        setError(null);
-      }catch{
-        if(!c.signal.aborted&&version===revision.current)setError('Actualisation impossible. Vérifiez votre connexion.');
-      }finally{
-        reading=false;
-        if(!c.signal.aborted)setLoading(false);
+    let stop:(()=>void)|undefined;
+    function resume(){
+      if(stop)return;
+      const c=new AbortController();
+      const sync=syncConversation(live,thread.id,refresh,setReconnecting);
+      resync.current=sync.refresh;
+      stop=()=>{resync.current=undefined;c.abort();sync.stop();};
+      async function refresh(){
+        if(sending.current)return;
+        const version=revision.current;
+        try{
+          const [rows,limit]=await Promise.all([api.history(thread.id,c.signal),
+            professional?api.quota(professional,c.signal).catch(()=>null):null]);
+          if(c.signal.aborted||version!==revision.current)return;
+          setMessages(rows.map(m=>({...m,mine:m.senderId===user,
+            authorName:thread.participants.find(p=>p.id===m.senderId)?.name||undefined})));
+          setQuotaError(!!professional&&!limit);
+          setQuota(limit);
+          setError(null);
+        }catch{
+          if(!c.signal.aborted&&version===revision.current)setError('Actualisation impossible. Vérifiez votre connexion.');
+        }finally{
+          if(!c.signal.aborted)setLoading(false);
+        }
       }
     }
-    void refresh();
-    const interval=setInterval(refresh,15000);
-    const sub=AppState.addEventListener('change',state=>{if(state==='active')void refresh();});
-    return ()=>{c.abort();clearInterval(interval);sub.remove();};
-  },[thread,user,api,attempt]);
-
+    if(AppState.currentState!=='background')resume();
+    const sub=AppState.addEventListener('change',state=>{
+      if(state==='active')resume();
+      else {stop?.();stop=undefined;}
+    });
+    return ()=>{stop?.();sub.remove();};
+  },[thread,user,api,attempt,live]);
   async function send(text:string){
     if(sending.current||loading||error||quotaError)return false;
     sending.current=true;
@@ -130,9 +139,9 @@ function Chat({thread,user,api,back,help,directory}:ChatProps){
         retry(n=>n+1);
       }else setError('Envoi non confirmé. Actualisez la conversation avant de réessayer.');
       return false;
-    }finally{sending.current=false;}
+    }finally{sending.current=false;void resync.current?.();}
   }
-  return <View style={{flex:1}}><ConversationScreen name={title(thread,user)} messages={messages} onBack={close}
+  return <View style={{flex:1}}><ConversationScreen reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
     onHelp={help} onSend={send} quota={quota} onUnlock={directory} loading={loading}
     error={error} onRetry={()=>retry(n=>n+1)}/>
     {quotaError&&<Notice message="Limite de messages indisponible. Envoi suspendu." action={{label:"Actualiser",onPress:()=>retry(n=>n+1)}}/>}
