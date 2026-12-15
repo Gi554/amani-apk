@@ -1,3 +1,6 @@
+import {Alert} from 'react-native';
+import {createIdentity} from '../services/identity';
+import {IdentityScreen,type IdentityValues} from '../screens/account';
 import {NotificationCenter} from './NotificationCenter';
 import {createNotifications} from '../services/notifications';
 import {createPreferences} from '../services/notificationPreferences';
@@ -44,7 +47,8 @@ const visits=createVisits(directory,dashboard.consultations,
 const readPatient=(path:string,signal?:AbortSignal)=>session.read(token=>api.get(path,{signal,token}));
 const notices=createNotifications(readPatient,write('post'));
 const preferences=createPreferences(readPatient,write('patch'));
-type Route = {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
+const identity=createIdentity(readPatient,write('patch'));
+type Route = {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
 export function PatientEntry() {
@@ -84,7 +88,9 @@ export function PatientEntry() {
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
     <Modal visible={!!top} onRequestClose={close} animationType="slide">
       {top && <SafeAreaProvider>
-        {top.kind==='notifications'||top.kind==='settings'?<NotificationCenter key={top.kind}
+        {top.kind==='identity'?<Identity back={close} lock={value=>{locked.current=value;}}
+          done={()=>{setTarget(t=>({...t,key:t.key+1}));setStack(old=>old.slice(0,-1));}}/>:
+        top.kind==='notifications'||top.kind==='settings'?<NotificationCenter key={top.kind}
           settings={top.kind==='settings'} notices={notices} preferences={preferences} back={close}
           lock={value=>{locked.current=value;}} configure={()=>push({kind:'settings'})}
           agenda={()=>push({kind:'agenda'})} talk={()=>tab('talk')}/>:
@@ -92,7 +98,7 @@ export function PatientEntry() {
           <Band top color="sky"><TopBar onBack={close} caption="Amani · Test" /></Band>
           <Band grow bottom style={{gap:spacing.md}}>
             {top.kind === 'help' && <Notice message="Cette version de test ne déclenche aucune alerte. En cas de danger immédiat, contactez les services d’urgence locaux." />}
-            {top.kind === 'account' && <Account notifications={()=>push({kind:'notifications'})} signedOut={() => {
+            {top.kind === 'account' && <Account edit={()=>push({kind:'identity'})} notifications={()=>push({kind:'notifications'})} signedOut={() => {
               setCanResume(false);
               setStack([]);
             }} />}
@@ -126,7 +132,7 @@ function useLoad<T>(fetchData:(signal:AbortSignal)=>Promise<T>) {
   return {data,status};
 }
 
-function Account({signedOut,notifications}:{notifications:()=>void;signedOut:()=>void}) {
+function Account({signedOut,notifications,edit}:{edit:()=>void;notifications:()=>void;signedOut:()=>void}) {
   const {data,status} = useLoad(profile);
   const [failed,setFailed] = useState(false);
   return <>
@@ -134,9 +140,43 @@ function Account({signedOut,notifications}:{notifications:()=>void;signedOut:()=
     {status}
     {data && <AmaniText variant="heading">{data.displayName}</AmaniText>}
     {failed && <Notice message="Impossible de supprimer la session de cet appareil. Réessayez." />}
+    <Button label="Nom et pseudonyme" onPress={edit}/>
     <Button label="Notifications" onPress={notifications}/>
     <Button label="Se déconnecter" variant="outline" onPress={async()=>{
       try { await session.logout(); signedOut(); } catch { setFailed(true); }
     }} />
   </>;
+}
+
+function Identity({back,done,lock}:{back:()=>void;done:()=>void;lock:(busy:boolean)=>void}){
+  const {data,status}=useLoad(identity.load);
+  const [error,setError]=useState<string|null>(null);
+  const [saving,setSaving]=useState(false);
+  const pending=useRef(false);
+  if(!data)return <Screen><Band top bottom grow><TopBar onBack={back}/>{status}</Band></Screen>;
+  async function save(values:IdentityValues){
+    if(!data||pending.current)return;
+    pending.current=true;
+    lock(true);
+    setSaving(true);
+    setError(null);
+    try{
+      await identity.save(data,values);
+      done();
+    }catch{
+      setError('Modification non confirmée. Vérifiez votre profil avant de réessayer.');
+    }finally{
+      pending.current=false;
+      lock(false);
+      setSaving(false);
+    }
+  }
+  return <IdentityScreen initial={data} saving={saving} error={error} onBack={back}
+    onSave={values=>{
+      if(data.usePseudonym&&!values.usePseudonym){
+        Alert.alert('Afficher votre vrai nom ?', 'Votre nom deviendra visible dans vos conversations et vos groupes.',[
+          {text:'Annuler',style:'cancel'},{text:'Afficher mon nom',onPress:()=>void save(values)}
+        ]);
+      }else void save(values);
+    }}/>;
 }
