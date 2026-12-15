@@ -1,3 +1,4 @@
+import {createChatDrafts} from '../services/chatDrafts';
 import {chatSending} from '../services/chatSending';
 import {useAttachment} from './useAttachment';
 import type {createAttachment} from '../services/attachment';
@@ -30,6 +31,7 @@ function title(thread:Thread,user:string){
 }
 
 export function Inbox({connections,startRequests,live,startGroups,access,edit,revision,api,profile,tab,help,directory,agenda}:Props){
+  const [drafts]=useState(createChatDrafts);
   const [showRequests,setShowRequests]=useState(startRequests);
   const [showGroups,setShowGroups]=useState(startGroups);
   const [visibleName,setVisibleName]=useState('');
@@ -48,6 +50,7 @@ export function Inbox({connections,startRequests,live,startGroups,access,edit,re
     Promise.all([profile(c.signal),api.conversations(c.signal)]).then(([p,items])=>{
       if(c.signal.aborted)return;
       if(!p.userId)throw Error('missing-user');
+      drafts.select(p.userId);
       setUser(p.userId);
       setVisibleName(p.displayName);
       setThreads(items);
@@ -56,15 +59,16 @@ export function Inbox({connections,startRequests,live,startGroups,access,edit,re
     }).finally(()=>{if(!c.signal.aborted)setLoading(false);});
     return ()=>c.abort();
   },[thread,api,profile,attempt,revision]);
-  if(thread)return <Chat live={live} thread={thread} api={api} user={user} back={()=>open(undefined)}
+  if(thread)return <Chat key={thread.id} drafts={drafts} live={live} thread={thread} api={api} user={user} back={()=>open(undefined)}
     help={help} directory={directory}/>;
   if(showRequests)return <Requests service={connections} me={user} tab={tab} directory={directory} help={help}
     back={()=>setShowRequests(false)} open={(id,item)=>open({id,name:item.name,group:false,unread:0,
       professional:String(item.user),participants:[]})}/>;
   if(showGroups)return <Groups access={access} profile={profile} edit={edit} revision={revision}
     tab={key=>{setShowGroups(false);tab(key);}} back={()=>setShowGroups(false)} help={help} directory={directory}
-    left={id=>{setThreads(old=>old.filter(t=>t.id!==id));retry(n=>n+1);}}
+    left={id=>{drafts.forget(id);setThreads(old=>old.filter(t=>t.id!==id));retry(n=>n+1);}}
     enter={(id,account,name,participants)=>{
+      drafts.select(account);
       setUser(account);
       open({id,name,group:true,professional:null,unread:0,participants});
     }}/>;
@@ -83,8 +87,8 @@ export function Inbox({connections,startRequests,live,startGroups,access,edit,re
     error={error} onRetry={()=>retry(n=>n+1)}/>;
 }
 
-type ChatProps=Pick<Props,'live'|'api'|'help'|'directory'>&{thread:Thread;user:string;back:()=>void};
-function Chat({live,thread,user,api,back,help,directory}:ChatProps){
+type ChatProps=Pick<Props,'live'|'api'|'help'|'directory'>&{drafts:ReturnType<typeof createChatDrafts>;thread:Thread;user:string;back:()=>void};
+function Chat({drafts,live,thread,user,api,back,help,directory}:ChatProps){
   const preview=useAttachment(api.attachment,thread.id);
   const [messages,setMessages]=useState<ChatMessage[]>([]);
   const [quota,setQuota]=useState<ChatQuota|null>(null);
@@ -154,6 +158,7 @@ function Chat({live,thread,user,api,back,help,directory}:ChatProps){
     }finally{sending.current=false;void resync.current?.();}
   }
   return <ConversationScreen sendingPaused={paused} group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
+    initialDraft={drafts.read(user,thread.id)} onDraftChange={text=>drafts.write(user,thread.id,text)}
     onOpenAttachment={id=>{if(messages.some(m=>m.id===id))preview(id);}}
     onReport={async(id,reason)=>{
       if(!messages.some(message=>message.id===id&&!message.mine))return false;
