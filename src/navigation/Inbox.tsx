@@ -1,3 +1,5 @@
+import {ChatUpload} from './ChatUpload';
+import type {SelectedFile} from '../services/messaging';
 import {createChatDrafts} from '../services/chatDrafts';
 import {chatSending} from '../services/chatSending';
 import {useAttachment} from './useAttachment';
@@ -140,9 +142,11 @@ function Chat({drafts,live,thread,user,api,back,help,directory}:ChatProps){
     });
     return ()=>{stop?.();sub.remove();};
   },[thread,user,api,attempt,live]);
-  async function send(text:string){
+  const [uploading,setUploading]=useState(false);
+  async function send(text:string|SelectedFile){
     if(sending.current||!canSend)return false;
     sending.current=true;
+    if(typeof text!=='string')setUploading(true);
     revision.current++;
     try{
       const saved=await api.send(thread.id,text);
@@ -155,9 +159,11 @@ function Chat({drafts,live,thread,user,api,back,help,directory}:ChatProps){
         retry(n=>n+1);
       }else setError('Envoi non confirmé. Actualisez la conversation avant de réessayer.');
       return false;
-    }finally{sending.current=false;void resync.current?.();}
+    }finally{sending.current=false;setUploading(false);void resync.current?.();}
   }
-  return <ConversationScreen sendingPaused={paused} group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
+  return <ConversationScreen sendingPaused={uploading?'Envoi de la pièce jointe…':paused} group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
+    attachmentControl={textBusy=><ChatUpload disabled={!canSend||uploading||textBusy} send={send}
+      recipient={(thread.group?'tout le groupe « ':'« ')+title(thread,user)+' »'}/>}
     initialDraft={drafts.read(user,thread.id)} onDraftChange={text=>drafts.write(user,thread.id,text)}
     onOpenAttachment={id=>{if(messages.some(m=>m.id===id))preview(id);}}
     onReport={async(id,reason)=>{

@@ -31,6 +31,7 @@ export interface ConversationScreenProps {
   /** Absent : conversation sans limite, par exemple un groupe. */
   quota?: ChatQuota | null;
   onUnlock?: () => void;
+  attachmentControl?: (sending: boolean) => React.ReactNode;
   onOpenAttachment?: (id: string) => void;
   /** Envoie le motif choisi. Vrai si le serveur a confirmé le signalement. */
   onReport?: (id: string, reason: ReportReason) => Promise<boolean>;
@@ -67,6 +68,7 @@ export function ConversationScreen({
   onHelp,
   quota,
   onUnlock,
+  attachmentControl,
   onOpenAttachment,
   onReport,
   loading = false,
@@ -133,6 +135,7 @@ export function ConversationScreen({
               {quotaText(limited)}
             </AmaniText>
           ) : null}
+          {!exhausted ? attachmentControl?.(sending) : null}
           {exhausted ? (
             onUnlock ? (
               <Button label="Voir comment continuer" onPress={onUnlock} />
