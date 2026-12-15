@@ -10,9 +10,11 @@ export type SupportAccess={
   call:(number:string)=>void;
 };
 type Props={access:SupportAccess;close:()=>void;ground:()=>void;visible:boolean;
-  dismiss:{current:()=>void}};
+  dismiss:{current:()=>void};
+  /** True from the countdown to the reply: a call must not interrupt the alert. */
+  alerting:{current:boolean}};
 
-export function SupportFlow({access,close,ground,visible,dismiss}:Props){
+export function SupportFlow({access,close,ground,visible,dismiss,alerting}:Props){
   const [state,show]=useState<SupportState>({phase:'home'});
   const [session]=useState(()=>supportSession(access.api,show));
   useEffect(()=>()=>session.dispose(),[session]);
@@ -37,6 +39,10 @@ export function SupportFlow({access,close,ground,visible,dismiss}:Props){
     };
     return ()=>{dismiss.current=()=>{};};
   },[dismiss,close,state.phase,session]);
+  useEffect(()=>{
+    alerting.current=state.phase==='countdown'||state.phase==='sending';
+    return ()=>{alerting.current=false;};
+  },[alerting,state.phase]);
   const contacts=access.verifiedContacts;
   function onCall(number:string){
     session.cancel();
