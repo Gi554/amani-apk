@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Amani",
+    "slug": "amani-apk",
+    "platforms": [
+      "android"
+    ],
+    "version": "0.1.0",
+    "android": {
+      "package": "com.gi554.amani.preview",
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-font"
+    ]
+  }
+}
