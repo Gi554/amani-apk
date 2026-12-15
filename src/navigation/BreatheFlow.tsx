@@ -33,7 +33,7 @@ export function BreatheFlow({library,tab,help,write}:Props){
   const audio=usePlayback(String(activity),async(id,signal)=>{
     if(!inlineAudio||!link||id!==String(activity))throw Error('not-audio');
     return loadResourceFile(link,signal);
-  },!inlineAudio);
+  },!inlineAudio,300000);
   const done=()=>open(undefined);
   function back(){
     if(reading){read(false);return;}

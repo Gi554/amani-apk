@@ -6,17 +6,18 @@ import {createPlayback,type LoadSound,type PlaybackDevice,type Track} from '../s
 import {VoiceBlocked} from './useChatVoice';
 
 const device=requireOptionalNativeModule<PlaybackDevice>('AmaniPlayback');
-export function usePlayback(scope:string,load:LoadSound,disabled=false){
+export function usePlayback(scope:string,load:LoadSound,disabled=false,loadLimitMs?:number){
   const covered=useContext(VoiceBlocked);
   const blocked=covered||disabled;
   const [track,show]=useState<Track|null>(null);
-  const [player]=useState(()=>device?createPlayback(device,show):null);
+  const [player]=useState(()=>device?createPlayback(device,show,loadLimitMs):null);
   useEffect(()=>{
     if(!player)return;
-    if(blocked)player.stop();
-    const sub=AppState.addEventListener('change',s=>{if(s!=='active')player.stop();});
+    const sub=AppState.addEventListener('change',s=>{if(s!=='active')void player.pause();});
     return ()=>{sub.remove();player.stop();};
-  },[scope,player,blocked]);
+  },[scope,player]);
+  useEffect(()=>{if(disabled)player?.stop();},[player,disabled]);
+  useEffect(()=>{if(covered)void player?.pause();},[player,covered]);
   useEffect(()=>{
     if(!player||track?.status!=='playing')return;
     const timer=setInterval(()=>void player.tick(),250);

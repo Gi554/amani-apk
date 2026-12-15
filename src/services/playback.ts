@@ -7,8 +7,8 @@ export type PlaybackDevice={
 export type Track={id:string;status:'loading'|'paused'|'playing';position:number;duration:number|null;error?:string};
 export type LoadSound=(id:string,signal:AbortSignal)=>Promise<{mime:string;bytes:Uint8Array}>;
 let serial=0;
-export function createPlayback(device:PlaybackDevice,notify:(state:Track|null)=>void){
-  type Session={id:string;token:string;controller:AbortController;playing:boolean;busy:boolean};
+export function createPlayback(device:PlaybackDevice,notify:(state:Track|null)=>void,loadLimitMs=45000){
+  type Session={id:string;token:string;controller:AbortController;playing:boolean;busy:boolean;hold:boolean};
   let current:Session|undefined;
   function release(session:Session){
     session.controller.abort();
@@ -18,6 +18,13 @@ export function createPlayback(device:PlaybackDevice,notify:(state:Track|null)=>
     if(current)release(current);
     current=undefined;
     notify(null);
+  }
+  // Keeps the sound and the position. A track still loading will be ready, but silent.
+  async function pause(){
+    const session=current;
+    if(!session)return;
+    if(session.busy)session.hold=true;
+    else await control(session,'pause');
   }
   function fail(session:Session){
     if(current!==session)return;
@@ -35,14 +42,15 @@ export function createPlayback(device:PlaybackDevice,notify:(state:Track|null)=>
       notify({id:session.id,status:info.playing?'playing':'paused',position:info.position/1000,duration:info.duration/1000});
     }catch{fail(session);}
     finally{session.busy=false;}
+    if(session.hold&&current===session){session.hold=false;await control(session,'pause');}
   }
   async function toggle(id:string,load:LoadSound){
     if(current?.id===id)return control(current,current.playing?'pause':'play');
     if(current)release(current);
-    const session:Session={id,token:String(++serial),controller:new AbortController(),playing:false,busy:true};
+    const session:Session={id,token:String(++serial),controller:new AbortController(),playing:false,busy:true,hold:false};
     current=session;
     notify({id,status:'loading',position:0,duration:null});
-    const timer=setTimeout(()=>fail(session),45000);
+    const timer=setTimeout(()=>fail(session),loadLimitMs);
     try{
       const {bytes,mime}=await load(id,session.controller.signal);
       if(current!==session)return;
@@ -50,11 +58,13 @@ export function createPlayback(device:PlaybackDevice,notify:(state:Track|null)=>
       await device.prepare(session.token,bytes);
       if(current!==session){release(session);return;}
       session.busy=false;
-      await control(session,'play');
+      const silent=session.hold;
+      session.hold=false;
+      await control(session,silent?'sample':'play');
     }catch{fail(session);}
     finally{clearTimeout(timer);}
   }
-  return {stop,toggle,
+  return {stop,pause,toggle,
     tick(){if(current?.playing)return control(current,'sample');},
     seek(id:string,seconds:number){if(current?.id===id)return control(current,'seek',seconds);}
   };
