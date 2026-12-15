@@ -25,3 +25,20 @@ export function createSupportGroups(get:Get){
     });
   };
 }
+
+type Invitation={groupId:number;conversationId:string};
+export function createGroupDetail(get:Get){
+  return async function detail(invitation:Invitation,signal?:AbortSignal){
+    const {groupId,conversationId}=invitation;
+    if(!Number.isSafeInteger(groupId)||groupId<1||!uuid.test(conversationId))throw Error('invalid-invitation');
+    const {status,data}=await get('/api/support-groups/'+groupId+'/',signal);
+    const row=data as Record<string,unknown>|null;
+    const chat=row?.conversation as Record<string,unknown>|null;
+    if(status!==200||row?.id!==groupId||row.is_archived!==false||chat?.id!==conversationId||
+      chat.type!=='GROUP'||chat.deleted_at||typeof row.title!=='string'||typeof row.is_live!=='boolean'||
+      typeof row.members_count!=='number'||typeof row.capacity!=='number')throw Error('group-unavailable');
+    return {id:groupId,title:row.title,live:row.is_live,members:row.members_count,capacity:row.capacity,
+      schedule:typeof row.schedule_label==='string'?row.schedule_label:'',
+      languages:typeof row.languages==='string'?row.languages:''};
+  };
+}

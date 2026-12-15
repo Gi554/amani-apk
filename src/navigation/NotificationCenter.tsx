@@ -11,10 +11,10 @@ type Props={
   back:()=>void;
   configure:()=>void;
   agenda:()=>void;
-  talk:()=>void;
+  talk:()=>void;groups:()=>void;
   lock:(value:boolean)=>void;
 };
-export function NotificationCenter({notices,preferences,settings,back,configure,agenda,talk,lock}:Props){
+export function NotificationCenter({notices,preferences,settings,back,configure,agenda,talk,groups,lock}:Props){
   const [items,setItems]=useState<InboxItem[]>([]);
   const [choices,setChoices]=useState<NotificationPreferences|null>(null);
   const [loading,setLoading]=useState(true);
@@ -51,7 +51,8 @@ export function NotificationCenter({notices,preferences,settings,back,configure,
         setItems(old=>old.map(n=>n.id===id?saved:n));
       }
       if(item.kind.startsWith('APPOINTMENT'))agenda();
-      else if(item.kind==='MESSAGE'||item.kind.startsWith('SUPPORT_GROUP'))talk();
+      else if(item.kind.startsWith('SUPPORT_GROUP'))groups();
+      else if(item.kind==='MESSAGE')talk();
       else Alert.alert(item.title||'Notification',item.message);
     });
   }

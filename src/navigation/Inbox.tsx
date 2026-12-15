@@ -1,5 +1,6 @@
+import {Groups,type GroupAccess} from './Groups';
 import {useEffect,useRef,useState} from 'react';
-import {AppState,BackHandler,View} from 'react-native';
+import {Alert,AppState,BackHandler,View} from 'react-native';
 import {Notice,type TabKey} from '../components';
 import type {createMessaging} from '../services/messaging';
 import {TalkScreen,ConversationScreen,type ChatQuota,type ChatMessage} from '../screens/talk';
@@ -7,8 +8,9 @@ import {TalkScreen,ConversationScreen,type ChatQuota,type ChatMessage} from '../
 type Service=ReturnType<typeof createMessaging>;
 type Thread=Awaited<ReturnType<Service['conversations']>>[number];
 type Props={
+  startGroups:boolean;access:GroupAccess;edit:()=>void;revision:number;
   api:Service;
-  profile:(signal?:AbortSignal)=>Promise<{userId?:string}>;
+  profile:(signal?:AbortSignal)=>Promise<{displayName:string;usesPseudonym:boolean;userId?:string}>;
   tab:(key:TabKey)=>void;
   help:()=>void;
   directory:()=>void;
@@ -19,7 +21,9 @@ function title(thread:Thread,user:string){
   return thread.name||(others.length===1&&others[0]?.name)||'Conversation';
 }
 
-export function Inbox({api,profile,tab,help,directory,agenda}:Props){
+export function Inbox({startGroups,access,edit,revision,api,profile,tab,help,directory,agenda}:Props){
+  const [showGroups,setShowGroups]=useState(startGroups);
+  const [visibleName,setVisibleName]=useState('');
   const [threads,setThreads]=useState<Thread[]>([]);
   const [thread,open]=useState<Thread>();
   const [user,setUser]=useState('');
@@ -31,20 +35,37 @@ export function Inbox({api,profile,tab,help,directory,agenda}:Props){
     const c=new AbortController();
     setLoading(true);
     setError(null);
+    setVisibleName('');
     Promise.all([profile(c.signal),api.conversations(c.signal)]).then(([p,items])=>{
       if(c.signal.aborted)return;
       if(!p.userId)throw Error('missing-user');
       setUser(p.userId);
+      setVisibleName(p.displayName);
       setThreads(items);
     }).catch(()=>{
       if(!c.signal.aborted)setError('Impossible de charger les conversations.');
     }).finally(()=>{if(!c.signal.aborted)setLoading(false);});
     return ()=>c.abort();
-  },[thread,api,profile,attempt]);
+  },[thread,api,profile,attempt,revision]);
   if(thread)return <Chat thread={thread} api={api} user={user} back={()=>open(undefined)}
     help={help} directory={directory}/>;
-  return <TalkScreen conversations={threads.map(t=>({id:t.id,name:title(t,user),unread:t.unread,photoUrl:null}))}
-    onOpenConversation={id=>open(threads.find(t=>t.id===id))} onFindProfessional={directory}
+  if(showGroups)return <Groups access={access} profile={profile} edit={edit} revision={revision}
+    tab={key=>{setShowGroups(false);tab(key);}} back={()=>setShowGroups(false)} help={help} directory={directory}
+    enter={(id,account,name)=>{
+      setUser(account);
+      open(threads.find(t=>t.id===id)??{id,name,group:true,professional:null,unread:0,participants:[]});
+    }}/>;
+  return <TalkScreen onOpenGroups={()=>setShowGroups(true)} conversations={threads.map(t=>({id:t.id,name:title(t,user),unread:t.unread,photoUrl:null}))}
+    onOpenConversation={id=>{
+      const item=threads.find(t=>t.id===id);
+      if(!item?.group){open(item);return;}
+      if(!visibleName)return;
+      Alert.alert('Nom visible dans ce groupe',visibleName,[
+        {text:'Annuler',style:'cancel'},
+        {text:'Modifier',onPress:edit},
+        {text:'Entrer',onPress:()=>open(item)}
+      ]);
+    }} onFindProfessional={directory}
     onOpenAgenda={agenda} onSelectTab={tab} onHelp={help} loading={loading}
     error={error} onRetry={()=>retry(n=>n+1)}/>;
 }

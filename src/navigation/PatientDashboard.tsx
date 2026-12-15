@@ -1,3 +1,5 @@
+import {createNotifications} from '../services/notifications';
+import {createSupportGroups,createGroupDetail} from '../services/supportGroups';
 import { Inbox } from './Inbox';
 import { createMessaging } from '../services/messaging';
 import { QuestionnaireFlow } from './QuestionnaireFlow';
@@ -21,14 +23,16 @@ export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<R
     journal:createEmotionalJournal(get,post,patch),
     pages:createPages(get,post,patch),
     consultations:createConsultations(get),
+    groups:{invited:createSupportGroups(get),detail:createGroupDetail(get),notices:createNotifications(get,post)},
     messages:createMessaging(get,post),
     library:createResources(get,post),
     tests:createQuestionnaires(get,post)
   };
 }
 type Props={
+  groups:boolean;revision:number;edit:()=>void;
   data:ReturnType<typeof createDashboard>;
-  profile:(signal?:AbortSignal)=>Promise<{displayName:string;userId?:string}>;
+  profile:(signal?:AbortSignal)=>Promise<{displayName:string;usesPseudonym:boolean;userId?:string}>;
   start:TabKey;onAgenda:()=>void;onTalk:()=>void;onHelp:()=>void;onAccount:()=>void;
 };
 type Route='talk'|'today'|'journal'|'breathe'|'check'|'saved'|'day'|'pages'|'write'|'tests';
@@ -47,7 +51,7 @@ function nextAppointment(rows:Awaited<ReturnType<Props['data']['consultations'][
     details:[row.mode==='VIDEO'?'Vidéo':row.mode==='AUDIO'?'Audio':'Chat',row.minutes && row.minutes+' min'].filter(Boolean).join(' · ')};
 }
 
-export function PatientDashboard({data,profile,onAccount,onHelp,onTalk,start,onAgenda}:Props){
+export function PatientDashboard({groups,revision,edit,data,profile,onAccount,onHelp,onTalk,start,onAgenda}:Props){
   const [route,setRoute]=useState<Route>(start);
   const [days,setDays]=useState<JournalDay[]>([]);
   const [pages,setPages]=useState<JournalPage[]>([]);
@@ -77,7 +81,7 @@ export function PatientDashboard({data,profile,onAccount,onHelp,onTalk,start,onA
       setLoading(false);setFailed(results.some(r=>r.status==='rejected'));
     });
     return ()=>controller.abort();
-  },[data,profile,refresh]);
+  },[data,profile,refresh,revision]);
   function go(next:Route){
     if(writing.current)return;
     setError(null);setRoute(next);
@@ -132,7 +136,7 @@ export function PatientDashboard({data,profile,onAccount,onHelp,onTalk,start,onA
   if(route==='pages')return <PagesScreen pages={pages} onBack={back} onCreate={()=>write()}
     onOpen={id=>write(pages.find(p=>p.id===id))} loading={loading} error={warning} onRetry={retry}/>;
   if(route==='write')return <PageEditorScreen page={page} onBack={back} onSave={savePage} saving={saving} error={error}/>;
-  if(route==='talk')return <Inbox api={data.messages} profile={profile} tab={tab} help={onHelp} directory={onTalk} agenda={onAgenda}/>
+  if(route==='talk')return <Inbox startGroups={groups&&start==='talk'} access={data.groups} edit={edit} revision={revision} api={data.messages} profile={profile} tab={tab} help={onHelp} directory={onTalk} agenda={onAgenda}/>
   if(route==='breathe')return <BreatheFlow library={data.library} tab={tab} help={onHelp} write={()=>write()}/>;
   if(route==='tests')return <QuestionnaireFlow tests={data.tests} back={back} tab={tab} help={onHelp} talk={onTalk} write={()=>write()}/>;
   return <HomeScreen displayName={name} appointment={appointment} voice={current??null} discreet

@@ -28,7 +28,7 @@ export function createMessaging(get:Get,post:Post) {
       const participants=Array.isArray(row?.participants)?row.participants:[];
       const pro=row?.type==='PRIVATE'?participants.find(p=>['PROFESSIONAL','VOLUNTEER'].includes(p?.role)):null;
       const professional=pro?.id?String(pro.id):null;
-      return {id:uuid(row?.id),professional,name:typeof row?.name==='string'&&!row.name.includes('@')?row.name:'',
+      return {id:uuid(row?.id),group:row?.type==='GROUP',professional,name:typeof row?.name==='string'&&!row.name.includes('@')?row.name:'',
         unread:typeof row?.unread_count==='number'?row.unread_count:0,
         participants:participants.map(p=>({
           id:String(p?.id??''),name:typeof p?.profile?.display_name==='string'&&!p.profile.display_name.includes('@')?p.profile.display_name:'',
