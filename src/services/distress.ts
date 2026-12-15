@@ -7,7 +7,12 @@ function route(id:number){
   return root+id+'/';
 }
 function parse(reply:Reply,expected?:number){
-  if(reply.status===503) return {state:'unavailable'} as const;
+  if(reply.status===503){
+    const body=reply.data as {error?:unknown;emergency_contacts?:unknown}|null;
+    if(expected===undefined&&typeof body?.error==='string'&&body.error.startsWith("Aucun accompagnant n'est disponible")&&Array.isArray(body.emergency_contacts))
+      return {state:'unavailable'} as const;
+    throw Error('alert-unconfirmed');
+  }
   if(reply.status!==200 && reply.status!==201) throw new Error('alert-unconfirmed');
   const data=reply.data as Record<string,unknown>|null;
   if(typeof data?.alert_id!=='number'||!Number.isSafeInteger(data.alert_id)||data.alert_id<=0||

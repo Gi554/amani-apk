@@ -1,3 +1,4 @@
+import {SupportFlow,type SupportAccess} from './SupportFlow';
 import {languages,languageOf,translation} from '../services/languages';
 import {LanguageSettingsScreen} from '../screens/account';
 import {VoiceBlocked} from './useChatVoice';
@@ -76,7 +77,7 @@ const personalData=createAccountData(readPatient,write('post'));
 type Route = {kind:'language'} | {kind:'after'} | {kind:'reflection'} | {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
-export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean}) {
+export function PatientEntry({prefs,change,hidden,support}:{support?:SupportAccess;prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean}) {
   const { loaded, error } = useAmaniFonts();
   const selectLanguage=(value:string)=>change({language:languageOf(value)});
   const [stack, setStack] = useState<Route[]>([]);
@@ -114,6 +115,8 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
     vault.read().then(tokens => { if (live) setCanResume(!!tokens); }).catch(() => {});
     return () => { live = false; };
   }, []);
+  const supportBack=useRef<()=>void>(()=>{});
+  const access=canResume&&support?.verifiedContacts.length?support:undefined;
   const paymentBack=useRef<()=>void>(()=>{});
   const callBack=useRef<()=>void>(()=>{});
   const receive=useCallback((incoming:Ring)=>{
@@ -122,6 +125,7 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
   useIncoming(calls,!hidden&&canResume&&!top,receive);
   function dismiss(){
     if(locked.current)return;
+    if(top?.kind==='help'&&access){supportBack.current();return;}
     if(top?.kind==='payments'){paymentBack.current();return;}
     if(top?.kind==='room'){callBack.current();return;}
     if(top?.kind==='reflection'){
@@ -147,6 +151,10 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
     <Modal key={String(prefs.blockScreenshots)} visible={!!top} onRequestClose={dismiss} animationType="slide">
       {top && <SafeAreaProvider>
+        {access&&stack.some(route=>route.kind==='help')&&<View style={{flex:1,display:top.kind==='help'?'flex':'none'}}>
+          <SupportFlow access={access} visible={!hidden&&top.kind==='help'} dismiss={supportBack}
+            close={close} ground={()=>push({kind:'grounding'})}/>
+        </View>}
         {stack.some(route=>route.kind==='payments')&&<View style={{flex:1,display:top.kind==='payments'?'flex':'none'}}>
           <Payments back={close} dismiss={paymentBack} help={()=>push({kind:'help'})}/>
         </View>}
@@ -183,7 +191,7 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
           setCanResume(false);
           setStack([]);
         }}/>:
-        top.kind==='help'?<HelpScreen contacts={[]} onCall={()=>{}} onBack={close}
+        top.kind==='help'?access?null:<HelpScreen contacts={[]} onCall={()=>{}} onBack={close}
           onGrounding={()=>push({kind:'grounding'})}/>:
         top.kind==='grounding'?<GroundingScreen onBack={close} onHelp={close}
           onBreathe={()=>push({kind:'calm'})}/>:
