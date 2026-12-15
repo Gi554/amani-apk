@@ -1,3 +1,4 @@
+import {ResourceReader} from './ResourceReader';
 import {usePlayback} from './usePlayback';
 import {hostedResource,loadResourceFile} from '../services/resourceFile';
 import {StringActivity} from './StringActivity';
@@ -16,6 +17,7 @@ type Activity='breath'|'strings'|'untangle'|'library'|number;
 const display=(item:Item)=>({...item,openable:!!resourceLink(item)});
 
 export function BreatheFlow({library,tab,help,write}:Props){
+  const [reading,read]=useState(false);
   const [activity,open]=useState<Activity>();
   const [list,setList]=useState<Item[]>([]);
   const [item,setItem]=useState<Item>();
@@ -25,6 +27,8 @@ export function BreatheFlow({library,tab,help,write}:Props){
   const [busy,setBusy]=useState(false);
   const [attempt,retry]=useState(0);
   const link=item&&item.id===activity?resourceLink(item):null;
+  const inlineDocument=!!item&&item.id===activity&&['DOCUMENT','ARTICLE'].includes(item.kind)&&
+    (link?hostedResource(link):!!item.description.trim());
   const inlineAudio=!!link&&hostedResource(link)&&(item?.kind==='AUDIO'||item?.kind==='PODCAST');
   const audio=usePlayback(String(activity),async(id,signal)=>{
     if(!inlineAudio||!link||id!==String(activity))throw Error('not-audio');
@@ -32,13 +36,14 @@ export function BreatheFlow({library,tab,help,write}:Props){
   },!inlineAudio);
   const done=()=>open(undefined);
   function back(){
+    if(reading){read(false);return;}
     if(!busy)open(typeof activity==='number'?'library':undefined);
   }
   useEffect(()=>{
     if(activity===undefined)return;
     const sub=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});
     return ()=>sub.remove();
-  },[activity,busy]);
+  },[activity,busy,reading]);
   useEffect(()=>{
     if(activity!=='library'&&typeof activity!=='number')return;
     const c=new AbortController();
@@ -85,10 +90,12 @@ export function BreatheFlow({library,tab,help,write}:Props){
   if(activity==='untangle')return <UntangleScreen onDone={done}/>;
   if(activity==='library')return <ResourcesScreen {...common} resources={list.map(display)}
     favoriteIds={ids??[]} onOpen={id=>{setItem(undefined);setLoading(true);open(id);}} onSelectTab={tab} onHelp={help}/>;
-  if(typeof activity==='number')return <ResourceScreen {...common} resource={item?display(item):null}
+  if(reading&&inlineDocument&&item)return <ResourceReader link={link} title={item.title} text={item.description}
+    back={back} outside={launch} write={write}/>;
+  if(typeof activity==='number')return <ResourceScreen {...common} resource={item?{...item,openable:inlineDocument||!!link}:null}
     favorite={ids?.includes(activity)??false} onToggleFavorite={toggle} busy={busy||!ids}
     playback={inlineAudio?audio.playbackOf(String(activity)):undefined}
-    onOpen={launch} opensOutside onWritePage={write}/>;
+    onOpen={inlineDocument?()=>read(true):launch} opensOutside={!inlineDocument} onWritePage={write}/>;
   return <BreatheScreen onBreathe={()=>open('breath')} onStrings={()=>open('strings')}
     onUntangle={()=>open('untangle')} onOpenResources={()=>open('library')} onSelectTab={tab} onHelp={help}/>;
 }
