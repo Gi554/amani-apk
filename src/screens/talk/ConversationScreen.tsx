@@ -117,6 +117,7 @@ export function ConversationScreen({
   const retry = onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined;
   const empty = messages.length === 0;
   const voiceActive = voice !== undefined && voice.status !== 'idle';
+  const voiceSending = voice?.sending === true;
   const [leaving, setLeaving] = useState(false);
   const leave = () => (voiceActive ? setLeaving(true) : onBack());
 
@@ -131,6 +132,9 @@ export function ConversationScreen({
     });
     return () => subscription.remove();
   }, [voiceActive]);
+
+  // L'envoi vient de finir : la question posée ne vaut plus, le résultat s'affiche dessous.
+  useEffect(() => setLeaving(false), [voiceSending]);
 
   useEffect(() => {
     keepDraft.current?.(draft);
@@ -338,21 +342,25 @@ export function ConversationScreen({
       ) : null}
       <Sheet
         visible={leaving}
-        title="Quitter sans envoyer ?"
+        title={voiceSending ? 'Envoi en cours' : 'Quitter sans envoyer ?'}
         onClose={() => setLeaving(false)}
       >
         <AmaniText style={{ marginBottom: spacing.md }}>
-          Votre message vocal sera effacé de ce téléphone.
+          {voiceSending
+            ? 'Votre message vocal est peut-être déjà arrivé. Vous pourrez quitter dès que l’envoi sera terminé.'
+            : 'Votre message vocal sera effacé de ce téléphone.'}
         </AmaniText>
         <Button label="Rester ici" onPress={() => setLeaving(false)} />
-        <TextLink
-          align="center"
-          label="Effacer et quitter"
-          onPress={() => {
-            voice?.onDiscard();
-            onBack();
-          }}
-        />
+        {voiceSending ? null : (
+          <TextLink
+            align="center"
+            label="Effacer et quitter"
+            onPress={() => {
+              voice?.onDiscard();
+              onBack();
+            }}
+          />
+        )}
       </Sheet>
     </Screen>
   );

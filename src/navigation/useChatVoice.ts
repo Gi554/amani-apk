@@ -47,6 +47,7 @@ export function useChatVoice(send:(file:SelectedFile)=>Promise<boolean>,enabled:
     'Autorisez le micro pour enregistrer un message vocal.':'Enregistrement interrompu. Réessayez.'):null;
   return {
     status:clip?'ready':phase==='recording'||phase==='finishing'?'recording':'idle',
+    sending:phase==='sending',
     seconds:clip?clip.durationMs/1000:meter.seconds,
     maxSeconds:recorder.limitMs/1000,levels:meter.levels,error,
     onStart:()=>{if(enabled&&!blocked)void recorder.start();},

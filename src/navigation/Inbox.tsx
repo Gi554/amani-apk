@@ -172,7 +172,7 @@ function Chat({drafts,live,thread,user,api,back,help,directory}:ChatProps){
   useEffect(()=>{
     if(audio.playingId&&!messages.some(m=>m.id===audio.playingId))audio.stop?.();
   },[messages,audio.playingId,audio.stop]);
-  return <ConversationScreen playbackOf={audio.playbackOf} voice={voice?{...voice,onStart:()=>{audio.stop?.();voice.onStart();}}:undefined} sendingPaused={uploading?'Envoi de la pièce jointe…':paused} group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
+  return <ConversationScreen playbackOf={audio.playbackOf} voice={voice?{...voice,onStart:()=>{audio.stop?.();voice.onStart();}}:undefined} sendingPaused={uploading?(voice?.sending?'Envoi du message vocal…':'Envoi de la pièce jointe…'):paused} group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
     attachments={attachments}
     initialDraft={drafts.read(user,thread.id)} onDraftChange={text=>drafts.write(user,thread.id,text)}
     onOpenAttachment={id=>{if(messages.some(m=>m.id===id))preview(id);}}
