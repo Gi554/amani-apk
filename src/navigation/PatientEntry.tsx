@@ -5,7 +5,8 @@ import {createAccountData} from '../services/accountData';
 import {PersonalData} from './PersonalData';
 import {HelpScreen,GroundingScreen} from '../screens/help';
 import {BreathingScreen} from '../screens/breathe';
-import {PaymentsScreen} from '../screens/account';
+import {saveReceipt} from './saveReceipt';
+import {PaymentsScreen,ReceiptScreen,hasReceipt} from '../screens/account';
 import {Linking} from 'react-native';
 import {createPaymentHistory} from '../services/paymentHistory';
 import type {Preferences} from '../services/devicePreferences';
@@ -260,6 +261,9 @@ function Identity({back,done,lock}:{back:()=>void;done:()=>void;lock:(busy:boole
 }
 
 function Payments({back}:{back:()=>void}){
+  const [selected,open]=useState<number>();
+  const active=useRef(false);
+  useEffect(()=>{active.current=true;return ()=>{active.current=false;};},[]);
   const [rows,setRows]=useState<Awaited<ReturnType<typeof history>>>();
   const [failed,setFailed]=useState(false);
   const [attempt,retry]=useState(0);
@@ -277,7 +281,10 @@ function Payments({back}:{back:()=>void}){
         .catch(()=>Alert.alert('Ouverture impossible'))}
     ]);
   }
-  return <PaymentsScreen payments={rows??[]} loading={!rows&&!failed} onContact={contact} onBack={back}
+  const payment=rows?.find(row=>row.id===selected&&hasReceipt(row));
+  if(payment)return <ReceiptScreen payment={payment} onReportProblem={contact}
+    onBack={()=>open(undefined)} onExport={receipt=>saveReceipt(receipt,()=>active.current)}/>;
+  return <PaymentsScreen onOpenReceipt={open} payments={rows??[]} loading={!rows&&!failed} onContact={contact} onBack={back}
     error={failed?'Historique indisponible.':null} onRetry={()=>retry(n=>n+1)}/>;
 }
 
