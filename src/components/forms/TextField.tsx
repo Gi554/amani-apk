@@ -1,5 +1,6 @@
-import { useState, type ComponentRef, type Ref } from 'react';
-import { TextInput, View, type TextInputProps } from 'react-native';
+import { hideOnInterruption } from '../../services/passwordVisibility';
+import { useLayoutEffect, useState, type ComponentRef, type Ref } from 'react';
+import { AppState, TextInput, View, type TextInputProps } from 'react-native';
 import { borders, radii, sizes, spacing, useTheme } from '../../theme';
 import { IconButton } from '../actions/IconButton';
 import { Icon } from '../icons/Icon';
@@ -35,6 +36,9 @@ export function TextField({
   const { colors, typography } = useTheme();
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
+  useLayoutEffect(() => {
+    if (password && visible) return hideOnInterruption(AppState, () => setVisible(false));
+  }, [password, visible]);
   const code = look === 'code';
   return (
     <View style={{ marginBottom: spacing.md }}>
