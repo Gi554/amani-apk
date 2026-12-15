@@ -97,6 +97,8 @@ export function RequestsScreen({
   const [closingId, setClosingId] = useState<number | null>(null);
   const closing = requests.find(({ id }) => id === closingId);
   const empty = !loading && !error && requests.length === 0;
+  // Une action non confirmée ne doit pas cacher les demandes déjà chargées.
+  const hidden = requests.length === 0;
 
   return (
     <Screen footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}>
@@ -108,7 +110,7 @@ export function RequestsScreen({
         </AmaniText>
       </Band>
       <Band grow>
-        {loading ? <LoadingMark label="Chargement de vos demandes" /> : null}
+        {loading && hidden ? <LoadingMark label="Chargement de vos demandes" /> : null}
         {error ? (
           <Notice
             message={error}
@@ -123,7 +125,7 @@ export function RequestsScreen({
             <Button label="Trouver quelqu’un" onPress={onFindProfessional} />
           </>
         ) : null}
-        {loading || error
+        {hidden
           ? null
           : sections.map(({ group, title }) => {
               const rows = requests.filter(({ status }) => groupOf(status) === group);
