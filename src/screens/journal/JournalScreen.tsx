@@ -49,20 +49,23 @@ export function JournalScreen({
   onRetry,
 }: JournalScreenProps) {
   const observation = observeSleep(entries);
+  // Une erreur ailleurs ne doit pas cacher les jours déjà chargés.
+  const hidden = entries.length === 0 && (loading || Boolean(error));
   return (
     <Screen footer={<TabBar active="journal" onSelect={onSelectTab} onHelp={onHelp} />}>
-      <Band top style={{ paddingBottom: loading || error ? spacing.lg : 0 }}>
+      <Band top style={{ paddingBottom: hidden ? spacing.lg : 0 }}>
         <AmaniText variant="title" style={{ marginBottom: spacing.md }}>
           Votre bande
         </AmaniText>
-        {loading ? (
+        {hidden && loading ? (
           <LoadingMark label="Chargement de votre carnet" />
         ) : error ? (
           <Notice
             message={error}
             action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
           />
-        ) : (
+        ) : null}
+        {hidden ? null : (
           <Weave
             entries={entries}
             today={today}
@@ -71,7 +74,7 @@ export function JournalScreen({
           />
         )}
       </Band>
-      {loading || error ? null : (
+      {hidden ? null : (
         <Band color="night">
           <AmaniText variant="heading" style={{ marginBottom: spacing.xs }}>
             {observation

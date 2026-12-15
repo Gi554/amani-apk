@@ -117,7 +117,9 @@ export function HomeScreen({
             action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
           />
         </Band>
-      ) : (
+      ) : null}
+      {/* « Rien de prévu » serait faux si l'agenda n'a pas pu être lu. */}
+      {error && !appointment ? null : (
         <AppointmentBand
           appointment={appointment}
           discreet={discreet}

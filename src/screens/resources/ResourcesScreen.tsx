@@ -75,6 +75,13 @@ export function ResourcesScreen({
       return !words || simplify(`${title} ${description}`).includes(words);
     });
   }, [favoriteIds, filter, query, resources]);
+  const empty = resources.length === 0;
+  const notice = error ? (
+    <Notice
+      message={error}
+      action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
+    />
+  ) : null;
 
   return (
     <Screen
@@ -82,43 +89,45 @@ export function ResourcesScreen({
       footer={<TabBar active="breathe" onSelect={onSelectTab} onHelp={onHelp} />}
     >
       <FlatList
-        data={loading || error ? [] : shown}
+        data={shown}
         keyExtractor={({ id }) => String(id)}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.lg }}
         ListHeaderComponent={
-          <Band color="palm" top style={{ marginBottom: spacing.sm }}>
-            <TopBar onBack={onBack} />
-            <AmaniText variant="title" style={{ marginBottom: spacing.sm }}>
-              Lire et écouter
-            </AmaniText>
-            <TextField
-              label="Chercher"
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Sommeil, colère, deuil"
-              returnKeyType="search"
-              autoCorrect={false}
-            />
-            <ChipGroup
-              accessibilityLabel="Type de ressource"
-              options={filters}
-              selected={[filter]}
-              onToggle={setFilter}
-            />
-          </Band>
+          <>
+            <Band color="palm" top style={{ marginBottom: spacing.sm }}>
+              <TopBar onBack={onBack} />
+              <AmaniText variant="title" style={{ marginBottom: spacing.sm }}>
+                Lire et écouter
+              </AmaniText>
+              <TextField
+                label="Chercher"
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Sommeil, colère, deuil"
+                returnKeyType="search"
+                autoCorrect={false}
+              />
+              <ChipGroup
+                accessibilityLabel="Type de ressource"
+                options={filters}
+                selected={[filter]}
+                onToggle={setFilter}
+              />
+            </Band>
+            {notice && !empty ? (
+              <View style={{ paddingHorizontal: spacing.gutter }}>{notice}</View>
+            ) : null}
+          </>
         }
         ListEmptyComponent={
           <View style={{ paddingHorizontal: spacing.gutter, paddingTop: spacing.sm }}>
-            {loading ? (
+            {loading && empty ? (
               <LoadingMark label="Chargement des ressources" />
-            ) : error ? (
-              <Notice
-                message={error}
-                action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
-              />
-            ) : (
+            ) : notice && empty ? (
+              notice
+            ) : filter === 'favorites' && (loading || error) ? null : (
               <AmaniText>
                 {filter === 'favorites' && !query
                   ? 'Rien de gardé pour l’instant. Touchez le cœur d’une ressource pour la retrouver ici.'

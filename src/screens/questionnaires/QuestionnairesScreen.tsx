@@ -46,7 +46,6 @@ export function QuestionnairesScreen({
   error,
   onRetry,
 }: QuestionnairesScreenProps) {
-  const idle = loading || Boolean(error);
   return (
     <Screen footer={<TabBar active="journal" onSelect={onSelectTab} onHelp={onHelp} />}>
       <Band color="lilac" top>
@@ -67,7 +66,7 @@ export function QuestionnairesScreen({
             action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
           />
         ) : null}
-        {idle ? null : questionnaires.length > 0 ? (
+        {loading ? null : questionnaires.length > 0 ? (
           <Divided>
             {questionnaires.map(({ slug, title, description }) => (
               <ListRow
@@ -78,10 +77,10 @@ export function QuestionnairesScreen({
               />
             ))}
           </Divided>
-        ) : (
+        ) : error ? null : (
           <AmaniText>Aucun questionnaire n’est ouvert pour le moment.</AmaniText>
         )}
-        {!idle && results.length > 0 ? (
+        {!loading && results.length > 0 ? (
           <>
             <AmaniText variant="heading" style={{ marginTop: spacing.xl }}>
               Déjà faits

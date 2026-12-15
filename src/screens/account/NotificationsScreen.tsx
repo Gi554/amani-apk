@@ -65,41 +65,51 @@ export function NotificationsScreen({
 }: NotificationsScreenProps) {
   const { colors } = useTheme();
   const unread = items.filter(({ read }) => !read).length;
+  // Tant que la liste n'est pas lue, on ne peut pas dire qu'il n'y a rien.
+  const unknown = items.length === 0 && (loading || Boolean(error));
+  const notice = error ? (
+    <Notice
+      message={error}
+      action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
+    />
+  ) : null;
   return (
     <Screen scroll={false}>
       <FlatList
-        data={loading || error ? [] : items}
+        data={items}
         keyExtractor={({ id }) => String(id)}
         contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.xl }}
         ListHeaderComponent={
-          <Band color="mango" top style={{ marginBottom: spacing.xs }}>
-            <TopBar
-              onBack={onBack}
-              right={
-                <IconButton
-                  icon="filter"
-                  label="Choisir mes notifications"
-                  onPress={onOpenSettings}
-                />
-              }
-            />
-            <AmaniText variant="title" style={{ marginTop: spacing.lg }}>
-              {unread > 0 ? 'Du nouveau' : 'Rien de nouveau'}
-            </AmaniText>
-            {unread > 0 ? (
-              <TextLink label="Tout marquer comme lu" onPress={onMarkAllRead} />
+          <>
+            <Band color="mango" top style={{ marginBottom: spacing.xs }}>
+              <TopBar
+                onBack={onBack}
+                right={
+                  <IconButton
+                    icon="filter"
+                    label="Choisir mes notifications"
+                    onPress={onOpenSettings}
+                  />
+                }
+              />
+              <AmaniText variant="title" style={{ marginTop: spacing.lg }}>
+                {unknown ? 'Notifications' : unread > 0 ? 'Du nouveau' : 'Rien de nouveau'}
+              </AmaniText>
+              {unread > 0 ? (
+                <TextLink label="Tout marquer comme lu" onPress={onMarkAllRead} disabled={loading} />
+              ) : null}
+            </Band>
+            {items.length > 0 && notice ? (
+              <View style={{ paddingHorizontal: spacing.gutter }}>{notice}</View>
             ) : null}
-          </Band>
+          </>
         }
         ListEmptyComponent={
           <View style={{ paddingHorizontal: spacing.gutter, paddingTop: spacing.md }}>
             {loading ? (
               <LoadingMark label="Chargement des notifications" />
-            ) : error ? (
-              <Notice
-                message={error}
-                action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
-              />
+            ) : notice ? (
+              notice
             ) : (
               <AmaniText>
                 Vos rendez-vous et vos messages apparaîtront ici.
