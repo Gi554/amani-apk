@@ -65,3 +65,39 @@ test('reports only the reason, requires a receipt and ignores rapid repeated tap
     assert.equal(await createMessaging(null,async()=>reply).report(mid,'Demo'),false);
   }
 });
+
+test('loads inbox pages locally and preserves order when conversations overlap',async()=>{
+  const paths=[];
+  const api=createMessaging(async path=>{
+    paths.push(path);
+    return {status:200,data:paths.length===1
+      ?{results:[{id,unread_count:3}],next:'https://example.org/untrusted'}
+      :{results:[{id,unread_count:1},{id:mid}],next:null}};
+  });
+  const list=await api.conversations();
+  assert.deepEqual(paths,['/api/messaging/conversations/','/api/messaging/conversations/?page=2']);
+  assert.deepEqual(list.map(t=>t.id),[id,mid]);
+  assert.equal(list[0].unread,3);
+});
+
+test('does not publish an incomplete list on a page error or a pagination loop',async()=>{
+  for(const status of [200,503]){
+    let count=0;
+    const api=createMessaging(async()=>({status:++count===1?200:status,data:{results:[{id}],next:'more'}}));
+    await assert.rejects(api.conversations(),status===200?/invalid-inbox-pages/:/chat-unavailable/);
+    assert.equal(count,2);
+  }
+});
+
+test('leaving the inbox stops further page requests',async()=>{
+  const c=new AbortController();
+  let count=0;
+  const api=createMessaging(async(path,signal)=>{
+    assert.equal(signal,c.signal);
+    count++;
+    c.abort();
+    return {status:200,data:{results:[{id}],next:'more'}};
+  });
+  await assert.rejects(api.conversations(c.signal),/inbox-cancelled/);
+  assert.equal(count,1);
+});
