@@ -1,3 +1,4 @@
+import {needsOverview,pageLoad,loadPages} from '../services/dashboardLoad';
 import {createAttachment} from '../services/attachment';
 import {JournalExport} from './JournalExport';
 import {createJournalExport} from '../services/journalSelection';
@@ -66,11 +67,27 @@ export function PatientDashboard({trackTab,deviceLock,requests,discreet,groups,r
   const [remember]=useState(trackTab);
   useEffect(()=>{remember(route,deviceLock);},[remember,route,deviceLock]);
   const [days,setDays]=useState<JournalDay[]>([]);
-  const [pages,setPages]=useState<JournalPage[]>([]);
+  const [pages,setPages]=useState<JournalPage[]>();
+  const [page,setPage]=useState<JournalPage>();
+  const savedPage=useRef<JournalPage|undefined>(undefined);
+  const [pageFailed,setPageFailed]=useState(false);
+  const [pageAttempt,retryPages]=useState(0);
+  const pageAction=pageLoad(route,pages!==undefined);
+  useEffect(()=>{
+    if(pageAction==='release'){
+      savedPage.current=undefined;setPages(undefined);setPage(undefined);setPageFailed(false);
+    }
+    if(pageAction!=='fetch')return;
+    setPageFailed(false);
+    return loadPages(data.pages.list,items=>{
+      const saved=savedPage.current;
+      setPages(saved?[saved,...items.filter(item=>item.id!==saved.id)]:items);
+      savedPage.current=undefined;
+    },()=>setPageFailed(true));
+  },[pageAction,data,pageAttempt]);
   const [appointment,setAppointment]=useState<NextAppointment|null>(null);
   const [name,setName]=useState('Bonjour');
   const [date,setDate]=useState(today);
-  const [page,setPage]=useState<JournalPage>();
   const [refresh,setRefresh]=useState(0);
   const [loading,setLoading]=useState(true);
   const [failed,setFailed]=useState(false);
@@ -80,7 +97,10 @@ export function PatientDashboard({trackTab,deviceLock,requests,discreet,groups,r
   const writing=useRef(false);
   const day=days.find(d=>d.date===date);
   const current=days.find(d=>d.date===today());
+  const overview=needsOverview(route);
+  const loaded=useRef<{revision:number;refresh:number}|null>(null);
   useEffect(()=>{
+    if(!overview||loaded.current?.revision===revision&&loaded.current.refresh===refresh)return;
     const controller=new AbortController();
     const {signal}=controller;
     setLoading(true);setFailed(false);
@@ -88,13 +108,13 @@ export function PatientDashboard({trackTab,deviceLock,requests,discreet,groups,r
       profile(signal).then(p=>{if(!signal.aborted)setName(p.displayName);}),
       data.journal.history(signal).then(d=>{if(!signal.aborted)setDays(d);}),
       data.consultations.list(signal).then(a=>{if(!signal.aborted)setAppointment(nextAppointment(a));}),
-      data.pages.list(signal).then(p=>{if(!signal.aborted)setPages(p);}),
     ]).then(results=>{
       if(signal.aborted)return;
+      loaded.current={revision,refresh};
       setLoading(false);setFailed(results.some(r=>r.status==='rejected'));
     });
     return ()=>controller.abort();
-  },[data,profile,refresh,revision]);
+  },[data,profile,refresh,revision,overview]);
   useEffect(()=>{
     setCanShare(false);
     if(route!=='check')return;
@@ -139,7 +159,9 @@ export function PatientDashboard({trackTab,deviceLock,requests,discreet,groups,r
   async function savePage(values:PageValues){
     await persist(async()=>{
       const saved=await data.pages.save(values,page?.id);
-      setPages(old=>[saved,...old.filter(p=>p.id!==saved.id)]);
+      if(!pages)savedPage.current=saved;
+      setPages(old=>old?[saved,...old.filter(p=>p.id!==saved.id)]:undefined);
+      setPage(undefined);
       setRoute('pages');
     });
   }
@@ -172,8 +194,9 @@ export function PatientDashboard({trackTab,deviceLock,requests,discreet,groups,r
     submitting={saving} error={error}/>;
   if(route==='saved'&&day)return <CheckInSavedScreen shared={day.shared} voice={day} onOpenJournal={()=>go('journal')}
     onHome={()=>go('today')} onFindProfessional={onTalk} onBreathe={()=>go('breathe')} onHelp={onHelp}/>;
-  if(route==='pages')return <PagesScreen pages={pages} onBack={back} onCreate={()=>write()}
-    onOpen={id=>write(pages.find(p=>p.id===id))} loading={loading} error={warning} onRetry={retry}/>;
+  if(route==='pages')return <PagesScreen pages={pages??(savedPage.current?[savedPage.current]:[])} onBack={back} onCreate={()=>write()}
+    onOpen={id=>write(pages?.find(p=>p.id===id)??savedPage.current)} loading={!pages&&!pageFailed}
+    error={pageFailed?'Chargement des pages impossible.':null} onRetry={()=>retryPages(n=>n+1)}/>;
   if(route==='write')return <PageEditorScreen page={page} onBack={back} onSave={savePage} saving={saving} error={error}/>;
   if(route==='talk')return <Inbox connections={data.connections} startRequests={requests} live={data.live} startGroups={groups&&start==='talk'} access={data.groups} edit={edit} revision={revision} api={data.messages} profile={profile} tab={tab} help={onHelp} directory={onTalk} agenda={onAgenda}/>
   if(route==='breathe')return <BreatheFlow library={data.library} tab={tab} help={onHelp} write={()=>write()}/>;
