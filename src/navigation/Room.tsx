@@ -1,3 +1,5 @@
+import {watchIncoming} from '../services/incomingWatch';
+import type {createCallEvents} from '../services/liveChat';
 import {whileActive} from '../services/whileActive';
 import {callExit} from '../services/callExit';
 import {useEffect,useRef,useState,type MutableRefObject} from 'react';
@@ -9,27 +11,13 @@ import type {createConsultations} from '../services/consultations';
 
 export type Appointment=Awaited<ReturnType<ReturnType<typeof createConsultations>['detail']>>;
 export type Session={incoming:Ring}|{appointment:Appointment};
-export function useIncoming(api:Calls,enabled:boolean,accept:(call:Ring)=>void){
+export function useIncoming(api:Calls,listen:ReturnType<typeof createCallEvents>,enabled:boolean,accept:(call:Ring)=>void){
   useEffect(()=>{
     if(!enabled)return;
-    return whileActive(AppState,()=>{
-      const c=new AbortController();
-      let reading=false;
-      async function check(){
-        if(reading||AppState.currentState!=='active')return;
-        reading=true;
-        try{
-          const list=await api.incoming(c.signal);
-          const ring=list.find(r=>r.status==='pending'&&r.caller&&r.receiver);
-          if(ring&&!c.signal.aborted&&AppState.currentState==='active')accept(ring);
-        }catch{/* A later foreground check retries the read. */}
-        finally{reading=false;}
-      }
-      void check();
-      const timer=setInterval(check,10000);
-      return ()=>{c.abort();clearInterval(timer);};
-    });
-  },[api,enabled,accept]);
+    return whileActive(AppState,()=>watchIncoming(api.incoming,listen,ring=>{
+      if(AppState.currentState==='active')accept(ring);
+    }));
+  },[api,listen,enabled,accept]);
 }
 
 type Props={session:Session;api:Calls;exit:(connected:boolean)=>void;onBack:MutableRefObject<()=>void>;

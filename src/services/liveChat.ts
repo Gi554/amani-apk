@@ -5,12 +5,12 @@ type Socket = Pick<WebSocket,'onopen'|'onmessage'|'onclose'|'onerror'|'close'>;
 type Connect = (url:string)=>Socket;
 
 /** REST remains the source of truth. Refresh history on connection or a message event. */
-export function createLiveChat(get:Get,origin:string,connect:Connect=url=>new WebSocket(url)){
+function createFeed(get:Get,origin:string,connect:Connect=url=>new WebSocket(url)){
   const base=new URL(origin);
   if(base.protocol!=='https:' || base.username || base.password || base.pathname!=='/' ||
      base.search || base.hash) throw new Error('invalid-origin');
-  return function subscribe(id:string,notify:(event:Events)=>void){
-    if(!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)) throw new Error('invalid-conversation');
+  return function subscribe(id:string|null,notify:(event:Events)=>void,wake?:()=>void){
+    if(id!==null&&!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)) throw new Error('invalid-conversation');
     let stopped=false;
     let failures=0;
     let socket:Socket|undefined;
@@ -31,7 +31,8 @@ export function createLiveChat(get:Get,origin:string,connect:Connect=url=>new We
         const ticket=(data as {ticket?:unknown}|null)?.ticket;
         if(status===401||status===403||status===404){notify('unavailable');return;}
         if(status!==200 || typeof ticket!=='string' || !ticket){retry();return;}
-        const ws=connect('wss://'+base.host+'/ws/chat/'+id+'/?ticket='+encodeURIComponent(ticket));
+        const path=id===null?'/ws/notifications/':'/ws/chat/'+id+'/';
+        const ws=connect('wss://'+base.host+path+'?ticket='+encodeURIComponent(ticket));
         socket=ws;
         // Some network transitions never deliver a close event.
         function expire(){
@@ -51,6 +52,10 @@ export function createLiveChat(get:Get,origin:string,connect:Connect=url=>new We
           if(stopped || socket!==ws || typeof event.data!=='string') return;
           let frame;
           try{frame=JSON.parse(event.data);}catch{return;}
+          if(id===null){
+            if(frame?.type==='call.incoming'||frame?.type==='call.ended')wake?.();
+            return;
+          }
           if(frame?.type==='message.created' && frame.message?.conversation===id) notify('message.created');
           if(frame?.type==='message.read' && (!frame.conversation || frame.conversation===id)) notify('message.read');
           if(frame?.type==='chat.limit_reached') notify('chat.limit_reached');
@@ -81,4 +86,14 @@ export function createLiveChat(get:Get,origin:string,connect:Connect=url=>new We
       socket=undefined;
     };
   };
+}
+
+export function createLiveChat(get:Get,origin:string,connect?:Connect){
+  const subscribe=createFeed(get,origin,connect);
+  return (id:string,notify:(event:Events)=>void)=>subscribe(id,notify);
+}
+
+export function createCallEvents(get:Get,origin:string,connect?:Connect){
+  const subscribe=createFeed(get,origin,connect);
+  return (wake:()=>void)=>subscribe(null,event=>{if(event==='connected')wake();},wake);
 }
