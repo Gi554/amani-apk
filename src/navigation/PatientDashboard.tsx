@@ -1,3 +1,5 @@
+import {JournalExport} from './JournalExport';
+import {createJournalExport} from '../services/journalSelection';
 import {createVisibility} from '../services/visibility';
 import {confirmSharing} from './confirmSharing';
 import {createConnections} from '../services/connections';
@@ -25,6 +27,7 @@ type Write=(path:string,body:unknown)=>Promise<Reply>;
 export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<Reply>,post:Write,patch:Write,origin:string){
   return {
     visibility:createVisibility(patch),
+    collect:createJournalExport(get),
     journal:createEmotionalJournal(get,post,patch),
     pages:createPages(get,post,patch),
     consultations:createConsultations(get),
@@ -41,7 +44,7 @@ type Props={discreet:boolean;
   profile:(signal?:AbortSignal)=>Promise<{displayName:string;usesPseudonym:boolean;userId?:string}>;
   start:TabKey;onAgenda:()=>void;onTalk:()=>void;onHelp:()=>void;onAccount:()=>void;
 };
-type Route='talk'|'today'|'journal'|'breathe'|'check'|'saved'|'day'|'pages'|'write'|'tests';
+type Route='export'|'talk'|'today'|'journal'|'breathe'|'check'|'saved'|'day'|'pages'|'write'|'tests';
 function today(){
   const d=new Date();
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -93,7 +96,7 @@ export function PatientDashboard({requests,discreet,groups,revision,edit,data,pr
     setError(null);setRoute(next);
   }
   function back(){
-    go(route==='write'?'pages':['day','check','pages','tests','saved'].includes(route)?'journal':'today');
+    go(route==='write'?'pages':['export','day','check','pages','tests','saved'].includes(route)?'journal':'today');
   }
   useEffect(()=>{
     if(route==='today')return;
@@ -141,7 +144,8 @@ export function PatientDashboard({requests,discreet,groups,revision,edit,data,pr
   const warning=failed?'Certaines informations n’ont pas pu être chargées.':null;
   const retry=()=>setRefresh(n=>n+1);
   if(route==='today'&&loading)return <Screen><Band top bottom grow><AmaniText>Ouverture de votre espace…</AmaniText></Band></Screen>;
-  if(route==='journal')return <JournalScreen entries={days} today={today()} onOpenDay={openDay}
+  if(route==='export')return <JournalExport collect={data.collect} back={back}/>
+  if(route==='journal')return <JournalScreen onExport={()=>go('export')} entries={days} today={today()} onOpenDay={openDay}
     onCheckIn={check} onWritePage={()=>write()} onOpenPages={()=>go('pages')}
     onOpenQuestionnaires={()=>go('tests')} onSelectTab={tab} onHelp={onHelp}
     loading={loading} error={warning} onRetry={retry}/>;

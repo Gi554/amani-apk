@@ -26,6 +26,7 @@ export interface JournalScreenProps {
   onCheckIn: () => void;
   onWritePage: () => void;
   onOpenPages: () => void;
+  onExport: () => void;
   onOpenQuestionnaires: () => void;
   onSelectTab: (tab: TabKey) => void;
   onHelp: () => void;
@@ -40,7 +41,7 @@ export function JournalScreen({
   onOpenDay,
   onCheckIn,
   onWritePage,
-  onOpenPages,
+  onOpenPages,onExport,
   onOpenQuestionnaires,
   onSelectTab,
   onHelp,
@@ -113,6 +114,8 @@ export function JournalScreen({
             }
             onPress={onOpenQuestionnaires}
           />
+          <ListRow title="Emporter mon carnet" subtitle="PDF protégé par mot de passe"
+            leading={<Thumb color="sky"><Icon name="lock" /></Thumb>} onPress={onExport}/>
         </Divided>
       </Band>
     </Screen>
