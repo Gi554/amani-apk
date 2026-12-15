@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, TextInput, View } from 'react-native';
 import {
   AmaniText,
@@ -42,6 +42,10 @@ export interface ConversationScreenProps {
   onRetry?: () => void;
   /** Raison pour laquelle l'envoi est suspendu. On peut continuer à écrire, pas à envoyer. */
   sendingPaused?: string | null;
+  /** Texte non envoyé, retrouvé à l'ouverture. Lu une seule fois. */
+  initialDraft?: string;
+  /** À garder en mémoire seulement, par conversation. Vide après un envoi confirmé. */
+  onDraftChange?: (text: string) => void;
 }
 
 const dayOf = (iso: string) =>
@@ -70,9 +74,13 @@ export function ConversationScreen({
   error,
   onRetry,
   sendingPaused,
+  initialDraft = '',
+  onDraftChange,
 }: ConversationScreenProps) {
   const { colors, typography } = useTheme();
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(initialDraft);
+  const keepDraft = useRef(onDraftChange);
+  keepDraft.current = onDraftChange;
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [reported, setReported] = useState<string | null>(null);
@@ -82,6 +90,10 @@ export function ConversationScreen({
   const exhausted = limited !== null && limited.remaining <= 0;
   const retry = onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined;
   const empty = messages.length === 0;
+
+  useEffect(() => {
+    keepDraft.current?.(draft);
+  }, [draft]);
 
   const send = async () => {
     const text = draft.trim();
