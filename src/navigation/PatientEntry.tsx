@@ -1,4 +1,4 @@
-import {SupportFlow,type SupportAccess} from './SupportFlow';
+import {SupportFlow,forgetSupport,type SupportAccess} from './SupportFlow';
 import {languages,languageOf,translation} from '../services/languages';
 import {LanguageSettingsScreen} from '../screens/account';
 import {VoiceBlocked} from './useChatVoice';
@@ -120,6 +120,7 @@ function PatientRoutes({prefs,change,hidden,support}:EntryProps) {
     session.available().then(available => { if (live) setCanResume(available); }).catch(() => {});
     return () => { live = false; };
   }, []);
+  useEffect(()=>{if(!canResume)forgetSupport();},[canResume]);
   const supportBack=useRef<()=>void>(()=>{});
   const access=canResume&&support?.verifiedContacts.length?support:undefined;
   const paymentBack=useRef<()=>void>(()=>{});
