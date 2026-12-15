@@ -38,6 +38,7 @@ export function createVisits(directory:ReturnType<typeof createDirectory>,agenda
   };
 }
 type Props={
+  request:(slug:string)=>void;
   join:(appointment:Appointment)=>void;route:Visit; visits:ReturnType<typeof createVisits>;signedIn:boolean;
   push:(route:Visit)=>void;back:()=>void;help:()=>void;login:()=>void;tab:(key:TabKey)=>void;
   finish:(confirmed:boolean)=>void;busy:(value:boolean)=>void;
@@ -76,6 +77,13 @@ export function VisitFlow(props:Props){
   if(route.kind==='home')return <DirectoryScreen {...common} professionals={data?.people??[]}
     onOpen={slug=>push({kind:'profile',slug})}/>;
   if(route.kind==='profile')return <ProfessionalScreen {...common} profile={data?.person??null}
+    onMessage={slug=>{
+      if(!props.signedIn)return props.login();
+      if(!data?.person||data.person.slug!==slug)return;
+      Alert.alert('Écrire à '+data.person.name+' ?', 'Si vous n’êtes pas déjà en lien, une demande sera envoyée sur le serveur de test. Vous pourrez écrire après acceptation.',[
+        {text:'Annuler',style:'cancel'},{text:'Continuer',onPress:()=>props.request(slug)}
+      ]);
+    }}
     onBook={()=>{
       if(!props.signedIn)return props.login();
       if(data?.person)push({kind:'slots',person:data.person});

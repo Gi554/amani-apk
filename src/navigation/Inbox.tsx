@@ -1,3 +1,5 @@
+import {Requests} from './Requests';
+import type {createConnections} from '../services/connections';
 import {syncConversation} from '../services/conversationSync';
 import type {createLiveChat} from '../services/liveChat';
 import {Groups,type GroupAccess} from './Groups';
@@ -10,6 +12,7 @@ import {TalkScreen,ConversationScreen,type ChatQuota,type ChatMessage} from '../
 type Service=ReturnType<typeof createMessaging>;
 type Thread=Awaited<ReturnType<Service['conversations']>>[number];
 type Props={
+  connections:ReturnType<typeof createConnections>;startRequests:boolean;
   startGroups:boolean;access:GroupAccess;edit:()=>void;revision:number;
   api:Service;live:ReturnType<typeof createLiveChat>;
   profile:(signal?:AbortSignal)=>Promise<{displayName:string;usesPseudonym:boolean;userId?:string}>;
@@ -23,7 +26,8 @@ function title(thread:Thread,user:string){
   return thread.name||(others.length===1&&others[0]?.name)||'Conversation';
 }
 
-export function Inbox({live,startGroups,access,edit,revision,api,profile,tab,help,directory,agenda}:Props){
+export function Inbox({connections,startRequests,live,startGroups,access,edit,revision,api,profile,tab,help,directory,agenda}:Props){
+  const [showRequests,setShowRequests]=useState(startRequests);
   const [showGroups,setShowGroups]=useState(startGroups);
   const [visibleName,setVisibleName]=useState('');
   const [threads,setThreads]=useState<Thread[]>([]);
@@ -51,13 +55,16 @@ export function Inbox({live,startGroups,access,edit,revision,api,profile,tab,hel
   },[thread,api,profile,attempt,revision]);
   if(thread)return <Chat live={live} thread={thread} api={api} user={user} back={()=>open(undefined)}
     help={help} directory={directory}/>;
+  if(showRequests)return <Requests service={connections} me={user} tab={tab} directory={directory} help={help}
+    back={()=>setShowRequests(false)} open={(id,item)=>open({id,name:item.name,group:false,unread:0,
+      professional:String(item.user),participants:[]})}/>;
   if(showGroups)return <Groups access={access} profile={profile} edit={edit} revision={revision}
     tab={key=>{setShowGroups(false);tab(key);}} back={()=>setShowGroups(false)} help={help} directory={directory}
     enter={(id,account,name)=>{
       setUser(account);
       open(threads.find(t=>t.id===id)??{id,name,group:true,professional:null,unread:0,participants:[]});
     }}/>;
-  return <TalkScreen onOpenGroups={()=>setShowGroups(true)} conversations={threads.map(t=>({id:t.id,name:title(t,user),unread:t.unread,photoUrl:null}))}
+  return <TalkScreen onOpenRequests={()=>setShowRequests(true)} onOpenGroups={()=>setShowGroups(true)} conversations={threads.map(t=>({id:t.id,name:title(t,user),unread:t.unread,photoUrl:null}))}
     onOpenConversation={id=>{
       const item=threads.find(t=>t.id===id);
       if(!item?.group){open(item);return;}

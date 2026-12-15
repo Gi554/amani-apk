@@ -68,13 +68,26 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
   const top = stack.at(-1);
   const locked=useRef(false);
   const [revision,refreshIdentity]=useState(0);
-  const [target,setTarget]=useState<{key:number;tab:TabKey;groups?:boolean}>({key:0,tab:'today'});
+  const [target,setTarget]=useState<{key:number;tab:TabKey;groups?:boolean;requests?:boolean}>({key:0,tab:'today'});
   function tab(value:TabKey){
     if(!canResume && value==='talk'){setStack([{kind:'home'}]);return;}
     if(!canResume && value==='journal'){login();return;}
     if(!canResume && value==='breathe'){login();return;}
     setTarget(t=>({key:t.key+1,tab:value}));
     setStack([]);
+  }
+  const requesting=useRef(false);
+  async function request(slug:string){
+    if(requesting.current)return;
+    requesting.current=true;
+    locked.current=true;
+    try{
+      await dashboard.connections.request(slug);
+      setTarget(t=>({key:t.key+1,tab:'talk',requests:true}));
+      setStack([]);
+    }catch{
+      Alert.alert('Demande non confirmée','Vérifiez Mes demandes avant de réessayer.');
+    }finally{requesting.current=false;locked.current=false;}
   }
   const push: Navigate = route => setStack(entries => [...entries, route]);
   const close = () => {if(!locked.current)setStack(entries => entries.slice(0,-1));};
@@ -99,7 +112,7 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
     setStack(old=>old.at(-2)?.kind==='profile'?old.slice(0,-1):[]);
   }}/>;
   return <>
-    {canResume?<PatientDashboard discreet={prefs.discreet} groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
+    {canResume?<PatientDashboard requests={!!target.requests} discreet={prefs.discreet} groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
       onAccount={()=>push({kind:'account'})} onTalk={home} onHelp={()=>push({kind:'help'})}/>:
     <OnboardingFlow skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
@@ -125,7 +138,7 @@ export function PatientEntry({prefs,change,hidden}:{prefs:Preferences;change:(pa
         top.kind==='help'?<Screen>
           <Band top color="sky"><TopBar onBack={close} caption="Amani · Test" /></Band>
           <Band grow bottom><Notice message="Cette version de test ne déclenche aucune alerte. En cas de danger immédiat, contactez les services d’urgence locaux." /></Band>
-        </Screen>:<VisitFlow join={appointment=>push({kind:'room',session:{appointment}})} key={top.kind+'-'+stack.length} route={top} visits={visits} signedIn={canResume}
+        </Screen>:<VisitFlow request={request} join={appointment=>push({kind:'room',session:{appointment}})} key={top.kind+'-'+stack.length} route={top} visits={visits} signedIn={canResume}
           push={push} back={close} tab={tab} login={login} help={()=>push({kind:'help'})}
           busy={value=>{locked.current=value;}}
           finish={confirmed=>{setTarget(t=>({key:t.key+1,tab:'today'}));setStack([{kind:'requested',confirmed}]);}}/>}
