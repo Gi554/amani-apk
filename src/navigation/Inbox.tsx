@@ -1,3 +1,4 @@
+import {usePlayback} from './usePlayback';
 import {useChatVoice} from './useChatVoice';
 import {ChatUpload} from './ChatUpload';
 import type {SelectedFile} from '../services/messaging';
@@ -163,7 +164,14 @@ function Chat({drafts,live,thread,user,api,back,help,directory}:ChatProps){
     }finally{sending.current=false;setUploading(false);void resync.current?.();}
   }
   const voice=useChatVoice(send,canSend&&!uploading);
-  return <ConversationScreen voice={voice} sendingPaused={uploading?'Envoi de la pièce jointe…':paused} group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
+  const audio=usePlayback(thread.id,async(id,signal)=>{
+    if(!messages.some(m=>m.id===id&&m.type==='AUDIO'))throw Error('unknown-audio');
+    return api.attachment(thread.id,id,signal);
+  },!!voice&&voice.status!=='idle');
+  useEffect(()=>{
+    if(audio.playingId&&!messages.some(m=>m.id===audio.playingId))audio.stop?.();
+  },[messages,audio.playingId,audio.stop]);
+  return <ConversationScreen playbackOf={audio.playbackOf} voice={voice?{...voice,onStart:()=>{audio.stop?.();voice.onStart();}}:undefined} sendingPaused={uploading?'Envoi de la pièce jointe…':paused} group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
     attachmentControl={textBusy=><ChatUpload disabled={!canSend||uploading||textBusy} send={send}
       recipient={(thread.group?'tout le groupe « ':'« ')+title(thread,user)+' »'}/>}
     initialDraft={drafts.read(user,thread.id)} onDraftChange={text=>drafts.write(user,thread.id,text)}
