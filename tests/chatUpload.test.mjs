@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createApi} from '../src/api/http.ts';
-import {createMessaging,describeAttachment} from '../src/services/messaging.ts';
+import {createMessaging,describeAttachment,attachmentSummary} from '../src/services/messaging.ts';
 
 const id='00000000-0000-0000-0000-000000000001';
 const file={uri:'content://provider/private.pdf',type:'application/pdf',size:100};
@@ -56,4 +56,14 @@ test('React Native receives only the selected URI, allowed MIME and neutral file
   assert.deepEqual(append.mock.calls.map(call=>call.arguments),[
     ['conversation',id],['type','FILE'],['file',{uri:file.uri,type:file.type,name:'piece.pdf'}]
   ]);
+});
+
+test('only selected local images expose a preview URI and the displayed name stays local',()=>{
+  const image={...file,type:'image/png'};
+  const shown=attachmentSummary(image,'photo.png','1');
+  assert.equal(shown.previewUri,image.uri);
+  assert.equal(shown.name,'photo.png');
+  assert.equal(describeAttachment(image).part.name,'piece.png');
+  assert.equal(attachmentSummary(file,'doc.pdf','2').previewUri,null);
+  assert.throws(()=>attachmentSummary({...image,uri:'https://example.org/a.png'},'image','3'));
 });

@@ -21,7 +21,7 @@ function message(value:unknown,conversation:string) {
     senderId:typeof m.sender_id==='number'||typeof m.sender_id==='string'?String(m.sender_id):null,
     date:m.created_at,read:m.is_read===true};
 }
-const formats = new Map<string, [string,string,number]>([
+const formats = new Map<string, ['IMAGE'|'VIDEO'|'AUDIO'|'FILE',string,number]>([
   ['image/jpeg',['IMAGE','jpg',5]], ['image/png',['IMAGE','png',5]],
   ['image/gif',['IMAGE','gif',5]], ['image/webp',['IMAGE','webp',5]],
   ['application/pdf',['FILE','pdf',10]], ['text/plain',['FILE','txt',10]],
@@ -41,6 +41,12 @@ export function describeAttachment({uri,type,size}:SelectedFile){
   if(!Number.isSafeInteger(size)||size<=0)throw Error('invalid-size');
   if(size>limit*1024*1024)throw Error('too-large-'+limit);
   return {kind,extension,part:{uri,type,name:'piece.'+extension}};
+}
+
+export function attachmentSummary(file:SelectedFile,name:string,id:string){
+  const {kind,extension}=describeAttachment(file);
+  return {id,kind,name:name.trim()||'piece.'+extension,size:file.size,
+    previewUri:kind==='IMAGE'?file.uri:null};
 }
 
 function formFor(conversation:string,file:SelectedFile){
