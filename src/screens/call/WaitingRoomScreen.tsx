@@ -7,6 +7,7 @@ import { MediaButtons, type MediaState } from './MediaButtons';
 export interface WaitingRoomScreenProps extends MediaState {
   professionalName: string;
   /** Par exemple « 14 h 30 ». */
+  /** Heure mise en forme par `frenchTime`. */
   time: string;
   /** Nom sous lequel la personne apparaît : le pseudonyme s'il est actif. */
   displayName: string;

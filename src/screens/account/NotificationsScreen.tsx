@@ -3,6 +3,7 @@ import {
   AmaniText,
   Band,
   frenchDate,
+  frenchTime,
   Icon,
   IconButton,
   ListRow,
@@ -50,7 +51,7 @@ const when = (iso: string | null): string => {
   if (!iso) return '';
   const date = new Date(iso);
   const day = frenchDate(date, { day: 'numeric', month: 'long' });
-  return `${day}, ${date.getHours()} h ${String(date.getMinutes()).padStart(2, '0')}`;
+  return `${day}, ${frenchTime(date)}`;
 };
 
 export function NotificationsScreen({

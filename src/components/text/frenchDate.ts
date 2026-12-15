@@ -5,3 +5,7 @@ export const frenchDate = (date: Date, options: Intl.DateTimeFormatOptions): str
     ? text.replace(/(^|\s)1(?=\s)/, '$11er')
     : text;
 };
+
+/** Heure en français : « 14 h 30 », et « 9 h 05 » plutôt que « 09:05 ». */
+export const frenchTime = (date: Date): string =>
+  `${date.getHours()} h ${String(date.getMinutes()).padStart(2, '0')}`;

@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import { AmaniText, Icon, type IconName } from '../../components';
+import { AmaniText, frenchTime, Icon, type IconName } from '../../components';
 import { radii, sizes, spacing, useTheme } from '../../theme';
 import type { ChatMessage } from './types';
 
@@ -11,10 +11,7 @@ const attachments: Partial<Record<string, { icon: IconName; label: string; actio
   CALL: { icon: 'phone', label: 'Appel', action: '' },
 };
 
-export const timeOf = (iso: string): string => {
-  const date = new Date(iso);
-  return `${date.getHours()} h ${String(date.getMinutes()).padStart(2, '0')}`;
-};
+export const timeOf = (iso: string): string => frenchTime(new Date(iso));
 
 export interface MessageBubbleProps {
   message: ChatMessage;
