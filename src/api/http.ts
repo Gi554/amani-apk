@@ -29,14 +29,15 @@ export function createApi(origin: string, send: Send = fetch, timeoutMs = 15000)
       throw new Error('Expected a relative API path');
     }
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const multipart = body instanceof FormData;
+    if (!multipart && body !== undefined) headers['Content-Type'] = 'application/json';
     if (options.token) headers.Authorization = 'Bearer ' + options.token;
-    const serialized = body === undefined ? undefined : JSON.stringify(body);
+    const serialized = multipart ? body : body === undefined ? undefined : JSON.stringify(body);
     if (options.signal?.aborted) throw new TransportError('cancelled');
     const controller = new AbortController();
     const cancel = () => controller.abort();
     options.signal?.addEventListener('abort', cancel);
-    const timer = setTimeout(cancel, timeoutMs);
+    const timer = setTimeout(cancel, multipart ? Math.max(timeoutMs, 90000) : timeoutMs);
     try {
       const response = await send(url.href, {
         method, headers, body: serialized, signal: controller.signal,

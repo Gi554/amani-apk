@@ -21,6 +21,38 @@ function message(value:unknown,conversation:string) {
     senderId:typeof m.sender_id==='number'||typeof m.sender_id==='string'?String(m.sender_id):null,
     date:m.created_at,read:m.is_read===true};
 }
+const formats = new Map<string, [string,string,number]>([
+  ['image/jpeg',['IMAGE','jpg',5]], ['image/png',['IMAGE','png',5]],
+  ['image/gif',['IMAGE','gif',5]], ['image/webp',['IMAGE','webp',5]],
+  ['application/pdf',['FILE','pdf',10]], ['text/plain',['FILE','txt',10]],
+  ['audio/mpeg',['AUDIO','mp3',10]], ['audio/mp4',['AUDIO','m4a',10]],
+  ['audio/ogg',['AUDIO','ogg',10]], ['audio/webm',['AUDIO','webm',10]],
+  ['audio/wav',['AUDIO','wav',10]], ['audio/x-wav',['AUDIO','wav',10]],
+  ['video/mp4',['VIDEO','mp4',25]], ['video/webm',['VIDEO','webm',25]],
+  ['video/quicktime',['VIDEO','mov',25]],
+]);
+export const attachmentTypes = [...formats.keys()];
+export type SelectedFile = {uri:string;type:string;size:number};
+
+export function describeAttachment({uri,type,size}:SelectedFile){
+  const format=formats.get(type);
+  if(!format || !/^content:\/\/[^/]+\/.+/.test(uri))throw Error('unsupported');
+  const [kind,extension,limit]=format;
+  if(!Number.isSafeInteger(size)||size<=0)throw Error('invalid-size');
+  if(size>limit*1024*1024)throw Error('too-large-'+limit);
+  return {kind,extension,part:{uri,type,name:'piece.'+extension}};
+}
+
+function formFor(conversation:string,file:SelectedFile){
+  const {kind,part}=describeAttachment(file);
+  const form=new FormData();
+  form.append('conversation',conversation);
+  form.append('type',kind);
+  // React Native streams the Android content URI as a file part.
+  form.append('file',part as unknown as Blob);
+  return {kind,form};
+}
+
 export function createMessaging(get:Get,post:Post) {
   async function conversations(signal?:AbortSignal) {
     const unique=new Map<string,unknown>();
@@ -54,18 +86,21 @@ export function createMessaging(get:Get,post:Post) {
     return rows(reply).map(item=>message(item,id)).reverse();
   }
   const pending=new Set<string>();
-  async function send(id:string,input:string) {
-    const content=input.trim();
-    if (!content) throw new Error('empty-message');
+  async function send(id:string,input:string|SelectedFile) {
+    const content=typeof input==='string'?input.trim():null;
+    if (content==='') throw new Error('empty-message');
     const conversation=uuid(id);
     if (pending.has(id)) throw new Error('send-in-progress');
     pending.add(id);
     try {
-      const reply=await post(root+'messages/',{conversation,type:'TEXT',content});
+      const upload=typeof input==='string'?null:formFor(conversation,input);
+      const reply=await post(root+'messages/',upload?.form??{conversation,type:'TEXT',content});
       const data=reply.data as Record<string,unknown>|null;
       if (reply.status===403 && data?.code==='CHAT_LIMIT_REACHED') throw new Error('chat-limit-reached');
       if (reply.status!==201) throw new Error('send-failed');
-      return message(reply.data,id);
+      const saved=message(reply.data,id);
+      if(upload && (saved.type!==upload.kind||typeof data?.file!=='string'||!data.file))throw Error('unconfirmed-file');
+      return saved;
     } finally { pending.delete(id); }
   }
   async function quota(professional:string,signal?:AbortSignal){
