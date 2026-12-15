@@ -16,6 +16,7 @@ class VoiceModule : Module() {
   private var recorder: MediaRecorder? = null
   private var clip: File? = null
   private var started = 0L
+  private var duration = 0L
   private var background = false
 
   @Synchronized private fun clear() {
@@ -28,13 +29,31 @@ class VoiceModule : Module() {
     clip = null
   }
 
+  // Frees the microphone but keeps the clip. A recording that cannot be closed is deleted.
+  @Synchronized private fun stopCapture() {
+    val device = recorder ?: return
+    duration = SystemClock.elapsedRealtime() - started
+    try {
+      device.stop()
+      device.release()
+      recorder = null
+    } catch (error: Exception) {
+      clear()
+    }
+  }
+
+  private fun deleteClips(folder: File) {
+    folder.listFiles()?.filter { it.name.startsWith("clip-") && it.extension == "m4a" }?.forEach { it.delete() }
+  }
+
   @Synchronized private fun discard(id: String) {
     if (owner == id) clear()
   }
 
   @Synchronized private fun suspendCapture() {
     background = true
-    if (recorder != null) clear() else stopPreview()
+    stopCapture()
+    stopPreview()
   }
 
   @Suppress("DEPRECATION")
@@ -44,7 +63,7 @@ class VoiceModule : Module() {
     check(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     val folder = File(context.cacheDir, "amani-voice")
     check(folder.isDirectory || folder.mkdir())
-    folder.listFiles()?.filter { it.name.startsWith("clip-") && it.extension == "m4a" }?.forEach { it.delete() }
+    deleteClips(folder)
     owner = id
     try {
       val output = File.createTempFile("clip-", ".m4a", folder)
@@ -77,15 +96,12 @@ class VoiceModule : Module() {
 
   @Synchronized private fun finish(id: String): Map<String, Any> {
     check(owner == id)
-    val device = requireNotNull(recorder)
+    // Already stopped if the app went to the background meanwhile.
+    stopCapture()
     val output = requireNotNull(clip)
     try {
-      val elapsed = SystemClock.elapsedRealtime() - started
-      device.stop()
-      device.release()
-      recorder = null
       check(output.length() in 1L..10485760L)
-      return mapOf("uri" to Uri.fromFile(output).toString(), "size" to output.length(), "durationMs" to elapsed)
+      return mapOf("uri" to Uri.fromFile(output).toString(), "size" to output.length(), "durationMs" to duration)
     } catch (error: Exception) {
       clear()
       throw error
@@ -101,7 +117,7 @@ class VoiceModule : Module() {
   }
 
   @Synchronized private fun monitor(id: String, command: String, seekMs: Int): Map<String, Any> {
-    check(owner == id && !background)
+    check(owner == id && (!background || command == "sample" || command == "stop"))
     val input = recorder
     if (input != null) {
       check(command == "sample")
@@ -129,6 +145,8 @@ class VoiceModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("AmaniVoice")
+    // A clip left behind by a killed process can no longer be reached.
+    OnCreate { appContext.reactContext?.let { deleteClips(File(it.cacheDir, "amani-voice")) } }
     AsyncFunction("monitor") { id: String, command: String, ms: Int -> monitor(id, command, ms) }
     AsyncFunction("begin") { id: String -> begin(id) }
     AsyncFunction("finish") { id: String -> finish(id) }

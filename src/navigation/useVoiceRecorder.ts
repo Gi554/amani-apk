@@ -23,7 +23,7 @@ export function useVoiceRecorder(){
   useEffect(()=>{
     mounted.current=true;
     const sub=AppState.addEventListener('change',status=>{
-      if(status!=='active')void recorder?.cancel();
+      if(status!=='active')void recorder?.hold();
     });
     return ()=>{
       mounted.current=false;
@@ -31,5 +31,9 @@ export function useVoiceRecorder(){
       void recorder?.cancel();
     };
   },[recorder]);
+  useEffect(()=>{
+    // The app may have left the foreground while the microphone was opening.
+    if(state.phase==='recording'&&AppState.currentState!=='active')void recorder?.hold();
+  },[state.phase,recorder]);
   return recorder?{state,limitMs:voiceLimitMs,...recorder}:null;
 }
