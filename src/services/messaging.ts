@@ -1,0 +1,56 @@
+type Reply = {status:number; data:unknown};
+type Get = (path:string, signal?:AbortSignal) => Promise<Reply>;
+type Post = (path:string, payload:unknown) => Promise<Reply>;
+const root='/api/messaging/';
+function uuid(value:unknown):string {
+  if (typeof value!=='string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) {
+    throw new Error('invalid-chat-id');
+  }
+  return value;
+}
+function rows({status,data}:Reply):unknown[] {
+  const items=Array.isArray(data)?data:(data as {results?:unknown}|null)?.results;
+  if (status!==200 || !Array.isArray(items)) throw new Error('chat-unavailable');
+  return items;
+}
+function message(value:unknown,conversation:string) {
+  const m=value as Record<string,unknown>|null;
+  if (!m || m.conversation!==conversation || typeof m.created_at!=='string' ||
+      typeof m.type!=='string') throw new Error('invalid-message');
+  return {id:uuid(m.id),conversation,type:m.type,content:typeof m.content==='string'?m.content:'',
+    senderId:typeof m.sender_id==='number'||typeof m.sender_id==='string'?String(m.sender_id):null,
+    date:m.created_at,read:m.is_read===true};
+}
+export function createMessaging(get:Get,post:Post) {
+  async function conversations(signal?:AbortSignal) {
+    return rows(await get(root+'conversations/',signal)).map(value=>{
+      const row=value as Record<string,unknown>|null;
+      const participants=Array.isArray(row?.participants)?row.participants:[];
+      return {id:uuid(row?.id),name:typeof row?.name==='string'?row.name:'',
+        unread:typeof row?.unread_count==='number'?row.unread_count:0,
+        participants:participants.map(p=>({
+          id:String(p?.id??''),name:typeof p?.profile?.display_name==='string'?p.profile.display_name:'',
+        }))};
+    });
+  }
+  async function history(id:string,signal?:AbortSignal) {
+    const reply=await get(root+'conversations/'+uuid(id)+'/messages/',signal);
+    return rows(reply).map(item=>message(item,id)).reverse();
+  }
+  const pending=new Set<string>();
+  async function send(id:string,input:string) {
+    const content=input.trim();
+    if (!content) throw new Error('empty-message');
+    const conversation=uuid(id);
+    if (pending.has(id)) throw new Error('send-in-progress');
+    pending.add(id);
+    try {
+      const reply=await post(root+'messages/',{conversation,type:'TEXT',content});
+      const data=reply.data as Record<string,unknown>|null;
+      if (reply.status===403 && data?.code==='CHAT_LIMIT_REACHED') throw new Error('chat-limit-reached');
+      if (reply.status!==201) throw new Error('send-failed');
+      return message(reply.data,id);
+    } finally { pending.delete(id); }
+  }
+  return {conversations,history,send};
+}
