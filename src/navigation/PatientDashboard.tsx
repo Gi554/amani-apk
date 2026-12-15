@@ -72,6 +72,7 @@ export function PatientDashboard({requests,discreet,groups,revision,edit,data,pr
   const [refresh,setRefresh]=useState(0);
   const [loading,setLoading]=useState(true);
   const [failed,setFailed]=useState(false);
+  const [canShare,setCanShare]=useState(false);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState<string|null>(null);
   const writing=useRef(false);
@@ -92,6 +93,15 @@ export function PatientDashboard({requests,discreet,groups,revision,edit,data,pr
     });
     return ()=>controller.abort();
   },[data,profile,refresh,revision]);
+  useEffect(()=>{
+    setCanShare(false);
+    if(route!=='check')return;
+    const c=new AbortController();
+    data.connections.hasActiveLink(c.signal).then(linked=>{
+      if(!c.signal.aborted)setCanShare(linked);
+    }).catch(()=>{ /* The private journal remains available. */ });
+    return ()=>c.abort();
+  },[route,data,revision]);
   function go(next:Route){
     if(writing.current)return;
     setError(null);setRoute(next);
@@ -115,12 +125,15 @@ export function PatientDashboard({requests,discreet,groups,revision,edit,data,pr
     catch{setError('Enregistrement non confirmé. Vérifiez votre carnet avant de réessayer.');}
     finally{writing.current=false;setSaving(false);}
   }
-  async function saveDay(values:CheckInValues){
-    await persist(async()=>{
-      const saved=await data.journal.save(values,day?.id);
+  function saveDay(values:CheckInValues){
+    const shared=values.shared===true && canShare;
+    const save=shared?data.journal.saveAfterShareConfirmation:data.journal.save;
+    const submit=()=>void persist(async()=>{
+      const saved=await save(values,day?.id);
       setDays(old=>[saved,...old.filter(d=>d.id!==saved.id)]);
       setDate(saved.date);setRoute('saved');
     });
+    confirmSharing('day',shared,submit);
   }
   async function savePage(values:PageValues){
     await persist(async()=>{
@@ -153,7 +166,7 @@ export function PatientDashboard({requests,discreet,groups,revision,edit,data,pr
   if(route==='day')return <DayScreen date={date} day={day??null} onBack={back} onWritePage={()=>write()}
     busy={saving||loading} error={error} onToggleShare={day?value=>confirmSharing('day',value,()=>void shareDay(value)):undefined}
     onEdit={day&&!day.shared?()=>go('check'):undefined}/>;
-  if(route==='check')return <CheckInScreen date={date} onExit={back} onSubmit={saveDay}
+  if(route==='check')return <CheckInScreen canShare={canShare} date={date} onExit={back} onSubmit={saveDay}
     initial={day?{...day,emotions:[...day.emotions??[]],contextTags:[...day.contextTags??[]]}:undefined}
     submitting={saving} error={error}/>;
   if(route==='saved'&&day)return <CheckInSavedScreen voice={day} onOpenJournal={()=>go('journal')}

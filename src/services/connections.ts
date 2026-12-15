@@ -84,5 +84,8 @@ export function createConnections(get:Get,post:Post){
       return created;
     });
   }
-  return {list,request,change,discussion};
+  async function hasActiveLink(signal?:AbortSignal){
+    return (await list(signal)).some(item=>item.active && linked.includes(item.status));
+  }
+  return {list,request,change,discussion,hasActiveLink};
 }

@@ -29,3 +29,13 @@ test('selects only the private thread for the two correct accounts',async()=>{
   });
   assert.equal(await api.discussion({active:true,user:22,status:'ACCEPTED',id:8},'10'),thread.id);
 });
+
+test('only active established links enable the journal sharing option',async()=>{
+  for(const [status,is_active,expected] of [
+    ['PENDING',true,false],['ACCEPTED',false,false],['CLOSED',true,false],
+    ['ACCEPTED',true,true],['SYSTEM_LINKED',true,true],['EMERGENCY',true,true]
+  ]){
+    const service=createConnections(async()=>({status:200,data:[{...row,status,is_active}]}),assert.fail);
+    assert.equal(await service.hasActiveLink(),expected);
+  }
+});

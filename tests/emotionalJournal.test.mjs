@@ -36,3 +36,25 @@ test('refuses invalid edit instead of creating a second entry',async()=>{
   const journal=createEmotionalJournal(null,()=>assert.fail(),()=>assert.fail());
   await assert.rejects(journal.save(entry,-1),/invalid-id/);
 });
+
+test('sharing at creation requires a separate confirmation path, never a form flag alone',async()=>{
+  const requests=[];
+  const journal=createEmotionalJournal(null,async(path,body)=>{
+    requests.push(body);
+    return {status:201,data:{...body,id:2,local_date:'2026-12-15'}};
+  });
+  const values={...entry,shared:true,emotions:['calme'],contextTags:['sport']};
+  assert.equal((await journal.save(values)).shared,false);
+  assert.equal((await journal.saveAfterShareConfirmation(values)).shared,true);
+  assert.deepEqual(requests.map(body=>body.visibility),['PRIVATE','SHARED_WITH_PRO']);
+  assert.equal('shared' in requests[1],false);
+});
+
+test('editing and sharing is one confirmed write for the correct day',async()=>{
+  const journal=createEmotionalJournal(null,assert.fail,async(path,body)=>{
+    assert.equal(path,'/api/patients/me/emotional-entries/2/');
+    assert.equal(body.visibility,'SHARED_WITH_PRO');
+    return {status:200,data:{...body,id:2,local_date:'2026-12-15',visibility:'PRIVATE'}};
+  });
+  await assert.rejects(journal.saveAfterShareConfirmation(entry,2),/unexpected-visibility/);
+});
