@@ -62,7 +62,7 @@ export function AlertStatusScreen({
   const calls = <EmergencyCalls contacts={contacts} onCall={onCall} />;
 
   return (
-    <Screen>
+    <Screen animated={false}>
       <Band color={bands[state]} top grow>
         <View
           style={{

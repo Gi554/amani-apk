@@ -19,7 +19,7 @@ export interface GroundingScreenProps {
 /** Exercice d'ancrage. Sans réseau ni image à charger. */
 export function GroundingScreen({ onBreathe, onHelp, onBack }: GroundingScreenProps) {
   return (
-    <Screen darkTop>
+    <Screen darkTop animated={false}>
       <Band color="night" top bottom grow>
         <TopBar onBack={onBack} right={<HelpButton onPress={onHelp} />} />
         <AmaniText variant="title" style={{ marginBottom: spacing.sm }}>
