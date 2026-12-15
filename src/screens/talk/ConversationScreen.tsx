@@ -11,12 +11,11 @@ import {
   LoadingMark,
   Notice,
   Screen,
-  Sheet,
-  TextLink,
   TopBar,
 } from '../../components';
 import { borders, radii, sizes, spacing, useTheme } from '../../theme';
 import { MessageBubble } from './MessageBubble';
+import { ReportSheet, type ReportReason } from './ReportSheet';
 import type { ChatMessage, ChatQuota } from './types';
 
 export interface ConversationScreenProps {
@@ -33,8 +32,8 @@ export interface ConversationScreenProps {
   quota?: ChatQuota | null;
   onUnlock?: () => void;
   onOpenAttachment?: (id: string) => void;
-  /** Signalement déjà confirmé par la personne. */
-  onReport?: (id: string) => void;
+  /** Envoie le motif choisi. Vrai si le serveur a confirmé le signalement. */
+  onReport?: (id: string, reason: ReportReason) => Promise<boolean>;
   loading?: boolean;
   /** Connexion temps réel perdue. */
   reconnecting?: boolean;
@@ -232,23 +231,14 @@ export function ConversationScreen({
           }}
         />
       )}
-      <Sheet
-        visible={reported !== null}
-        title="Signaler ce message ?"
-        onClose={() => setReported(null)}
-      >
-        <AmaniText style={{ marginBottom: spacing.md }}>
-          L’équipe Amani pourra le lire pour vérifier ce qui s’est passé.
-        </AmaniText>
-        <Button
-          label="Signaler"
-          onPress={() => {
-            if (reported) onReport?.(reported);
-            setReported(null);
-          }}
+      {reported !== null && onReport ? (
+        <ReportSheet
+          key={reported}
+          onSend={(reason) => onReport(reported, reason)}
+          onHelp={onHelp}
+          onClose={() => setReported(null)}
         />
-        <TextLink align="center" label="Ne rien faire" onPress={() => setReported(null)} />
-      </Sheet>
+      ) : null}
     </Screen>
   );
 }
