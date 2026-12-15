@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AmaniText, Band, Button, HelpButton, PersonPhoto, VoiceLine } from '../../components';
@@ -21,6 +21,9 @@ export interface CallScreenProps extends MediaState {
   onHelp: () => void;
 }
 
+/** Au-delà, l'attente est expliquée : rester sans nouvelles inquiète. */
+const LONG_WAIT = 40_000;
+
 const statusText: Record<Exclude<CallStatus, 'active'>, string> = {
   connecting: 'Connexion en cours',
   reconnecting: 'La connexion revient, restez là',
@@ -41,6 +44,15 @@ export function CallScreen({
 }: CallScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const [longWait, setLongWait] = useState(false);
+
+  useEffect(() => {
+    setLongWait(false);
+    if (status === 'active') return;
+    const timer = setTimeout(() => setLongWait(true), LONG_WAIT);
+    return () => clearTimeout(timer);
+  }, [status]);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.rose }}>
       <StatusBar barStyle="light-content" />
@@ -107,7 +119,9 @@ export function CallScreen({
         <AmaniText align="center" accessibilityLiveRegion={status === 'active' ? 'none' : 'polite'}>
           {status === 'active'
             ? `${elapsedMinutes} min${plannedMinutes ? ` sur ${plannedMinutes}` : ''}`
-            : statusText[status]}
+            : longWait
+              ? 'La connexion prend du temps. Vous pouvez attendre ici, ou terminer.'
+              : statusText[status]}
         </AmaniText>
         <MediaButtons {...media} />
         <Button label="Terminer" variant="outline" onPress={onEnd} />
