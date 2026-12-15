@@ -5,6 +5,7 @@ import {
   Button,
   Divided,
   formatPrice,
+  frenchDate,
   ListRow,
   LoadingMark,
   Notice,
@@ -51,7 +52,7 @@ const purposes: Partial<Record<string, string>> = {
   CHAT_UNLOCK: 'Messagerie',
 };
 const dayOf = (iso: string) =>
-  new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  frenchDate(new Date(iso), { day: 'numeric', month: 'long', year: 'numeric' });
 
 export function PaymentsScreen({
   payments,

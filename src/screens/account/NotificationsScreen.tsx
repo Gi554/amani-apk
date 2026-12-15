@@ -2,6 +2,7 @@ import { FlatList, View } from 'react-native';
 import {
   AmaniText,
   Band,
+  frenchDate,
   Icon,
   IconButton,
   ListRow,
@@ -48,7 +49,7 @@ const look = (kind: string): { icon: IconName; color: BandColor } => {
 const when = (iso: string | null): string => {
   if (!iso) return '';
   const date = new Date(iso);
-  const day = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const day = frenchDate(date, { day: 'numeric', month: 'long' });
   return `${day}, ${date.getHours()} h ${String(date.getMinutes()).padStart(2, '0')}`;
 };
 

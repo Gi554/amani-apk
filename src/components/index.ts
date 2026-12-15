@@ -29,4 +29,5 @@ export * from './navigation/TabBar';
 export * from './people/PersonPhoto';
 export * from './text/AmaniText';
 export * from './text/formatPrice';
+export * from './text/frenchDate';
 export * from './voice';
