@@ -120,6 +120,7 @@ export function VisitFlow(props:Props){
         props.finish(saved.confirmed);
       }catch(e){
         const code=e instanceof Error?e.message:'';
+        if(code==='slot-conflict')onRetry();
         setReason(code==='slot-conflict'||code==='booking-forbidden'?code:'check-agenda');
       }finally{props.busy(false);setSending(false);}
     }

@@ -26,7 +26,7 @@ export type BookingErrorReason =
   | 'check-agenda';
 
 const messages: Partial<Record<string, string>> = {
-  'slot-conflict': 'Ce créneau vient d’être pris. Choisissez-en un autre.',
+  'slot-conflict': 'Ce créneau n’est plus disponible. Choisissez un autre horaire.',
   'booking-forbidden': 'Votre compte ne permet pas de réserver. Contactez l’équipe Amani.',
   'booking-in-progress': 'Votre demande est déjà en cours d’envoi.',
   'check-agenda':
