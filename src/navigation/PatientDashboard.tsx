@@ -1,3 +1,5 @@
+import {createVisibility} from '../services/visibility';
+import {confirmSharing} from './confirmSharing';
 import {createConnections} from '../services/connections';
 import {createLiveChat} from '../services/liveChat';
 import {createNotifications} from '../services/notifications';
@@ -22,6 +24,7 @@ type Reply={status:number;data:unknown};
 type Write=(path:string,body:unknown)=>Promise<Reply>;
 export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<Reply>,post:Write,patch:Write,origin:string){
   return {
+    visibility:createVisibility(patch),
     journal:createEmotionalJournal(get,post,patch),
     pages:createPages(get,post,patch),
     consultations:createConsultations(get),
@@ -122,6 +125,19 @@ export function PatientDashboard({requests,discreet,groups,revision,edit,data,pr
       setRoute('pages');
     });
   }
+  async function shareDay(shared:boolean){
+    if(!day||writing.current)return;
+    writing.current=true;
+    setSaving(true);
+    setError(null);
+    try{
+      await data.visibility('day',day.id,shared);
+      setDays(old=>old.map(d=>d.id===day.id?{...d,shared}:d));
+    }catch{
+      setError('Visibilité non confirmée. Retournez au carnet et actualisez avant de réessayer.');
+      setRefresh(n=>n+1);
+    }finally{writing.current=false;setSaving(false);}
+  }
   const warning=failed?'Certaines informations n’ont pas pu être chargées.':null;
   const retry=()=>setRefresh(n=>n+1);
   if(route==='today'&&loading)return <Screen><Band top bottom grow><AmaniText>Ouverture de votre espace…</AmaniText></Band></Screen>;
@@ -130,6 +146,7 @@ export function PatientDashboard({requests,discreet,groups,revision,edit,data,pr
     onOpenQuestionnaires={()=>go('tests')} onSelectTab={tab} onHelp={onHelp}
     loading={loading} error={warning} onRetry={retry}/>;
   if(route==='day')return <DayScreen date={date} day={day??null} onBack={back} onWritePage={()=>write()}
+    busy={saving||loading} error={error} onToggleShare={day?value=>confirmSharing('day',value,()=>void shareDay(value)):undefined}
     onEdit={day&&!day.shared?()=>go('check'):undefined}/>;
   if(route==='check')return <CheckInScreen date={date} onExit={back} onSubmit={saveDay}
     initial={day?{...day,emotions:[...day.emotions??[]],contextTags:[...day.contextTags??[]]}:undefined}
@@ -141,7 +158,7 @@ export function PatientDashboard({requests,discreet,groups,revision,edit,data,pr
   if(route==='write')return <PageEditorScreen page={page} onBack={back} onSave={savePage} saving={saving} error={error}/>;
   if(route==='talk')return <Inbox connections={data.connections} startRequests={requests} live={data.live} startGroups={groups&&start==='talk'} access={data.groups} edit={edit} revision={revision} api={data.messages} profile={profile} tab={tab} help={onHelp} directory={onTalk} agenda={onAgenda}/>
   if(route==='breathe')return <BreatheFlow library={data.library} tab={tab} help={onHelp} write={()=>write()}/>;
-  if(route==='tests')return <QuestionnaireFlow tests={data.tests} back={back} tab={tab} help={onHelp} talk={onTalk} write={()=>write()}/>;
+  if(route==='tests')return <QuestionnaireFlow visibility={data.visibility} tests={data.tests} back={back} tab={tab} help={onHelp} talk={onTalk} write={()=>write()}/>;
   return <HomeScreen displayName={name} appointment={appointment} voice={current??null} discreet={discreet}
     onSelectTab={tab} onHelp={onHelp} onOpenAccount={onAccount} onCheckIn={check} onBreathe={()=>go('breathe')}
     onOpenAppointment={onAgenda} suggestions={[{id:'agenda',title:'Mon agenda',subtitle:'Retrouver mes rendez-vous',color:'sky',icon:'calendar'}]} onOpenSuggestion={onAgenda} onFindProfessional={onTalk} error={warning} onRetry={retry}/>;
