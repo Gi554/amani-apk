@@ -33,7 +33,7 @@ export function PaymentPendingScreen({
 }: PaymentPendingScreenProps) {
   return (
     <Screen>
-      <Band top bottom grow>
+      <Band color="lavender" top bottom grow>
         <View
           style={{
             flexGrow: 1,

@@ -1,28 +1,19 @@
 import { useState } from 'react';
 import { Image, View } from 'react-native';
-import { radii, sizes, useTheme } from '../../theme';
-import { useBandColor } from '../layout/bandContext';
-import { AmaniText } from '../text/AmaniText';
+import Svg from 'react-native-svg';
+import { radii, sizes } from '../../theme';
+import { PersonFigure, personLook } from './PersonFigure';
 
 export interface PersonPhotoProps {
   name: string;
-  /** Adresse complète de la photo. `null` ou en erreur : les initiales s'affichent. */
+  /** Adresse complète de la photo. `null` ou en erreur : un dessin la remplace. */
   uri: string | null;
   size?: number;
 }
 
-const initials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0]?.toLocaleUpperCase('fr') ?? '')
-    .join('');
-
 /** Photo ronde d'un spécialiste. Décorative : le nom est toujours écrit à côté. */
 export function PersonPhoto({ name, uri, size = sizes.avatar }: PersonPhotoProps) {
-  const { colors } = useTheme();
-  const band = useBandColor();
+  const look = personLook(name);
   const [failedUri, setFailedUri] = useState<string | null>(null);
   return (
     <View
@@ -32,9 +23,7 @@ export function PersonPhoto({ name, uri, size = sizes.avatar }: PersonPhotoProps
         height: size,
         borderRadius: radii.round,
         overflow: 'hidden',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: band === 'paper' ? colors.lavender : colors.paper,
+        backgroundColor: look.halo,
       }}
     >
       {uri && uri !== failedUri ? (
@@ -44,14 +33,9 @@ export function PersonPhoto({ name, uri, size = sizes.avatar }: PersonPhotoProps
           style={{ width: size, height: size }}
         />
       ) : (
-        <AmaniText
-          variant="heading"
-          accessibilityRole="none"
-          allowFontScaling={false}
-          style={{ fontSize: size * 0.36, lineHeight: size * 0.44 }}
-        >
-          {initials(name)}
-        </AmaniText>
+        <Svg width={size} height={size} viewBox="22 0 156 156" accessible={false}>
+          <PersonFigure look={look} />
+        </Svg>
       )}
     </View>
   );

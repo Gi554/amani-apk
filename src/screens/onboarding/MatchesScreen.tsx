@@ -4,12 +4,12 @@ import {
   Band,
   LoadingMark,
   PageProblem,
-  PersonPhoto,
+  PersonBust,
   Screen,
   TextLink,
   TopBar,
 } from '../../components';
-import { spacing } from '../../theme';
+import { borders, spacing } from '../../theme';
 
 export interface MatchedProfessional {
   id: string;
@@ -75,20 +75,23 @@ export function MatchesScreen({
         >
           {({ pressed }) => (
             <Band
+              color="lavender"
               style={{
                 flexDirection: 'row',
-                alignItems: 'center',
-                gap: spacing.md,
-                minHeight: 150,
+                gap: spacing.xs,
+                marginBottom: borders.line,
+                paddingTop: 0,
+                paddingRight: 0,
+                paddingBottom: 0,
                 opacity: pressed ? 0.8 : 1,
               }}
             >
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, justifyContent: 'center', paddingVertical: spacing.md }}>
                 <AmaniText variant="heading">{person.name}</AmaniText>
                 <AmaniText>{person.specialty}</AmaniText>
                 {person.languages ? <AmaniText>{person.languages}</AmaniText> : null}
               </View>
-              <PersonPhoto name={person.name} uri={person.photoUrl} size={104} />
+              <PersonBust name={person.name} uri={person.photoUrl} size={140} />
             </Band>
           )}
         </Pressable>
