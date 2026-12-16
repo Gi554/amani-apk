@@ -29,6 +29,7 @@ type Props={
   profile:(signal?:AbortSignal)=>Promise<{displayName:string;usesPseudonym:boolean;userId?:string}>;
   tab:(key:TabKey)=>void;
   help:()=>void;
+  specialist:(slug:string)=>void;
   directory:()=>void;
   agenda:()=>void;
 };
@@ -37,7 +38,7 @@ function title(thread:Thread,user:string){
   return thread.name||(others.length===1&&others[0]?.name)||'Conversation';
 }
 
-export function Inbox({onInbox,connections,startRequests,live,startGroups,access,edit,revision,api,profile,tab,help,directory,agenda}:Props){
+export function Inbox({specialist,onInbox,connections,startRequests,live,startGroups,access,edit,revision,api,profile,tab,help,directory,agenda}:Props){
   const [drafts]=useState(draftVault.current);
   const [showRequests,setShowRequests]=useState(startRequests);
   const [showGroups,setShowGroups]=useState(startGroups);
@@ -72,7 +73,7 @@ export function Inbox({onInbox,connections,startRequests,live,startGroups,access
       return watch.stop;
     });
   },[thread,covered,showGroups,showRequests,api,profile,attempt,revision,drafts,onInbox]);
-  if(thread)return <Chat connections={connections} key={thread.id} drafts={drafts} live={live} thread={thread} api={api} user={user} back={()=>open(undefined)}
+  if(thread)return <Chat specialist={specialist} connections={connections} key={thread.id} drafts={drafts} live={live} thread={thread} api={api} user={user} back={()=>open(undefined)}
     help={help} directory={directory}/>;
   if(showRequests)return <Requests service={connections} me={user} tab={tab} directory={directory} help={help}
     back={()=>setShowRequests(false)} open={(id,item)=>open({id,name:item.name,group:false,unread:0,
@@ -100,8 +101,8 @@ export function Inbox({onInbox,connections,startRequests,live,startGroups,access
     error={error} onRetry={()=>retry(n=>n+1)}/>;
 }
 
-type ChatProps=Pick<Props,'connections'|'live'|'api'|'help'|'directory'>&{drafts:ReturnType<typeof draftVault.current>;thread:Thread;user:string;back:()=>void};
-function Chat({connections,drafts,live,thread,user,api,back,help,directory}:ChatProps){
+type ChatProps=Pick<Props,'connections'|'live'|'api'|'help'|'directory'|'specialist'>&{drafts:ReturnType<typeof draftVault.current>;thread:Thread;user:string;back:()=>void};
+function Chat({specialist,connections,drafts,live,thread,user,api,back,help,directory}:ChatProps){
   const covered=useContext(VoiceBlocked);
   const preview=useAttachment(api.attachment,thread.id);
   const [messages,setMessages]=useState<ChatMessage[]>([]);
@@ -173,9 +174,9 @@ function Chat({connections,drafts,live,thread,user,api,back,help,directory}:Chat
     const cancel=()=>{lookup.current?.abort();lookup.current=null;};
     const sub=AppState.addEventListener('change',state=>{if(state!=='active')cancel();});
     return ()=>{sub.remove();cancel();};
-  },[exhausted,professional]);
+  },[exhausted,professional,covered]);
   async function continueChat(){
-    if(!professional||!exhausted||lookup.current)return;
+    if(!professional||!exhausted||lookup.current||thread.group||covered||AppState.currentState!=='active')return;
     const c=new AbortController();
     lookup.current=c;
     const next=await connections.continuation(professional,c.signal).catch(()=>'unknown');
@@ -183,6 +184,15 @@ function Chat({connections,drafts,live,thread,user,api,back,help,directory}:Chat
     lookup.current=null;
     if(AppState.currentState!=='active')return;
     if(next==='help'){help();return;}
+    if(next==='free'){void resync.current?.();return;}
+    if(typeof next==='object'&&next.kind==='consultation'){
+      Alert.alert('Continuer avec ce spécialiste',
+        'Consultez son tarif et ses créneaux. Si vous avez déjà réservé, vérifiez votre rendez-vous dans l’agenda.',[
+          {text:'Retour',style:'cancel'},
+          {text:'Voir sa fiche',onPress:()=>{if(AppState.currentState==='active')specialist(next.slug);}}
+        ]);
+      return;
+    }
     if(next==='directory'){directory();return;}
     Alert.alert('Discussion indisponible','Le lien avec votre accompagnant n’a pas pu être vérifié.',[
       {text:'Retour',style:'cancel'},{text:'Ouvrir l’aide',onPress:help}
