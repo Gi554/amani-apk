@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EnterView } from '../../animations/EnterView';
@@ -11,6 +11,7 @@ import {
   type BandColor,
   type NightTone,
 } from '../../theme';
+import { BackdropContext, OnBackdropProvider } from '../backdrop/backdropContext';
 import { BandColorProvider } from './bandContext';
 
 export interface BandProps {
@@ -21,7 +22,10 @@ export interface BandProps {
   top?: boolean;
   /** Dernière bande d'un écran sans barre d'onglets : ajoute la place de la barre système. */
   bottom?: boolean;
-  /** Occupe la hauteur restante. À mettre sur la bande colorée des écrans courts. */
+  /**
+   * Occupe la hauteur restante. À mettre sur une bande de chaque écran à motifs : sinon un reste
+   * de motif dépasse sous la dernière bande.
+   */
   grow?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
@@ -30,11 +34,13 @@ export interface BandProps {
 /**
  * Bande pleine largeur, sans arrondi. Les écrans sont des bandes empilées.
  * Un filet sépare deux bandes claires qui se suivent.
+ * La première bande laisse voir les motifs de l'écran ; les suivantes restent unies, pour lire.
  * L'aplat est posé tout de suite ; seul le contenu glisse à l'ouverture de l'écran.
  */
 export function Band({ color = 'paper', tone, top, bottom, grow, style, children }: BandProps) {
   const { colors } = useTheme();
   const surface = surfaceOf(color);
+  const onBackdrop = useContext(BackdropContext) === surface && top === true;
   const insets = useSafeAreaInsets();
   // Ce qui place la bande dans l'écran reste sur l'aplat, le reste met en page le contenu.
   const { flex, flexGrow, flexShrink, flexBasis, minHeight, opacity, margin, ...inner } =
@@ -44,7 +50,7 @@ export function Band({ color = 'paper', tone, top, bottom, grow, style, children
     <BandColorProvider value={surface}>
       <View
         style={[
-          { backgroundColor: colors[surface] },
+          { backgroundColor: onBackdrop ? 'transparent' : colors[surface] },
           surface === 'paper' &&
             !top && { borderTopWidth: borders.line, borderTopColor: colors.line },
           grow && { flexGrow: 1 },
@@ -72,7 +78,7 @@ export function Band({ color = 'paper', tone, top, bottom, grow, style, children
             content,
           ]}
         >
-          {children}
+          <OnBackdropProvider value={onBackdrop}>{children}</OnBackdropProvider>
         </EnterView>
       </View>
     </BandColorProvider>

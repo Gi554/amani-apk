@@ -2,6 +2,7 @@ import { ActivityIndicator, type StyleProp, type ViewStyle } from 'react-native'
 import { borders, radii, sizes, spacing, useTheme } from '../../theme';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/iconPaths';
+import { useOnBackdrop } from '../backdrop/backdropContext';
 import { AmaniText } from '../text/AmaniText';
 import { PressableScale } from './PressableScale';
 
@@ -29,9 +30,10 @@ export function Button({
   style,
 }: ButtonProps) {
   const { colors } = useTheme();
+  const onBackdrop = useOnBackdrop();
   const look = {
     primary: { background: colors.action, text: 'onAction' },
-    outline: { background: 'transparent', text: 'ink' },
+    outline: { background: onBackdrop ? colors.paper : 'transparent', text: 'ink' },
     help: { background: colors.help, text: 'onHelp' },
   } as const;
   const { background, text } = look[variant];

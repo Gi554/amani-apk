@@ -64,7 +64,7 @@ export function DayScreen({
 
   const words = [...(day.emotions ?? []), ...(day.contextTags ?? [])];
   return (
-    <Screen>
+    <Screen backdrop="formes">
       <Band top>
         <TopBar onBack={onBack} />
         <View>
@@ -75,7 +75,7 @@ export function DayScreen({
           <VoiceLine voice={day} height={170} animated />
         </View>
       </Band>
-      <Band bottom style={{ gap: spacing.md }}>
+      <Band bottom grow style={{ gap: spacing.md }}>
         <SummaryList
           items={[
             { label: 'Tension', value: `${day.anxiety} sur 5` },

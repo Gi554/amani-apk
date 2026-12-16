@@ -1,5 +1,6 @@
 import { Pressable, View } from 'react-native';
-import { sizes, spacing } from '../../theme';
+import { borders, radii, sizes, spacing, useTheme } from '../../theme';
+import { useOnBackdrop } from '../backdrop/backdropContext';
 import { Icon } from '../icons/Icon';
 import { Divided } from '../lists/Divided';
 import { AmaniText } from '../text/AmaniText';
@@ -24,8 +25,21 @@ export function ChoiceList<T extends string>({
   onSelect,
   accessibilityLabel,
 }: ChoiceListProps<T>) {
+  const { colors } = useTheme();
+  // Sur des motifs, les lignes se posent sur une carte unie.
+  const card = useOnBackdrop() && {
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.sheet,
+    borderWidth: borders.line,
+    borderColor: colors.line,
+    backgroundColor: colors.paper,
+  };
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={accessibilityLabel}
+      style={card || undefined}
+    >
       <Divided>
         {options.map(({ value, label }) => {
           const checked = value === selected;

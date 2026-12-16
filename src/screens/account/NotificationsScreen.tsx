@@ -75,7 +75,7 @@ export function NotificationsScreen({
     />
   ) : null;
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} backdrop={items.length === 0 && !unknown ? 'copains' : undefined}>
       <FlatList
         data={items}
         keyExtractor={({ id }) => String(id)}

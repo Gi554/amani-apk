@@ -54,15 +54,17 @@ export function VerificationScreen({
   const signup = purpose === 'ACCOUNT_VERIFICATION';
 
   return (
-    <Screen>
-      <Band top bottom grow>
+    <Screen backdrop="formes">
+      <Band top>
         <TopBar onBack={onBack} caption={signup ? '4 sur 4' : undefined} />
         <AmaniText variant="title">Votre code à six chiffres</AmaniText>
-        <AmaniText style={{ marginTop: spacing.sm, marginBottom: spacing.lg }}>
+        <AmaniText style={{ marginTop: spacing.sm }}>
           {signup
             ? `Envoyé à ${email} pour activer votre compte.`
             : `Envoyé à ${email}. Il protège votre compte à chaque connexion.`}
         </AmaniText>
+      </Band>
+      <Band bottom grow>
         <TextField
           look="code"
           label="Code"

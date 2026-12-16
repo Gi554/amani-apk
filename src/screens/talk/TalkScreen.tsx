@@ -50,7 +50,10 @@ export function TalkScreen({
   onRetry,
 }: TalkScreenProps) {
   return (
-    <Screen footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}>
+    <Screen
+      backdrop="quotidien"
+      footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}
+    >
       <Band top>
         <TopBar right={<IconButton icon="calendar" label="Agenda" onPress={onOpenAgenda} />} />
         <View style={{ minHeight: spacing.xl }} />

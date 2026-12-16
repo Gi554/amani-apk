@@ -55,7 +55,10 @@ export function JournalScreen({
   // Une erreur ailleurs ne doit pas cacher les jours déjà chargés.
   const hidden = entries.length === 0 && (loading || Boolean(error));
   return (
-    <Screen footer={<TabBar active="journal" onSelect={onSelectTab} onHelp={onHelp} />}>
+    <Screen
+      backdrop="formes"
+      footer={<TabBar active="journal" onSelect={onSelectTab} onHelp={onHelp} />}
+    >
       <Band top style={{ paddingBottom: hidden ? spacing.lg : 0 }}>
         <AmaniText variant="title" style={{ marginBottom: spacing.md }}>
           Votre bande

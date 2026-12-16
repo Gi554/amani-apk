@@ -34,7 +34,11 @@ export function BreatheScreen({
 }: BreatheScreenProps) {
   const { colors } = useTheme();
   return (
-    <Screen footer={<TabBar active="breathe" onSelect={onSelectTab} onHelp={onHelp} />}>
+    <Screen
+      backdrop="copains"
+      backdropColor="mango"
+      footer={<TabBar active="breathe" onSelect={onSelectTab} onHelp={onHelp} />}
+    >
       <Band color="mango" top>
         <AmaniText variant="title" style={{ marginTop: spacing.md }}>
           Rien à réussir ici.

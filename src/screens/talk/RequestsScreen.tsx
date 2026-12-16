@@ -101,7 +101,10 @@ export function RequestsScreen({
   const hidden = requests.length === 0;
 
   return (
-    <Screen footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}>
+    <Screen
+      backdrop="quotidien"
+      footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}
+    >
       <Band top>
         <TopBar onBack={onBack} />
         {empty ? <StoolIllustration /> : <View style={{ minHeight: spacing.lg }} />}
