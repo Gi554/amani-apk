@@ -51,7 +51,7 @@ export function LoginScreen({
   };
 
   return (
-    <Screen>
+    <Screen backdrop="formes">
       <Band top grow>
         <TopBar onBack={onBack} />
         <View

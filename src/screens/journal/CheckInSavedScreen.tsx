@@ -38,7 +38,8 @@ export function CheckInSavedScreen({
     <Notice icon="eye" message="Vos accompagnants peuvent voir cette journée, sans la note." />
   ) : null;
   return (
-    <Screen>
+    // Une journée lourde propose l'aide : le fond reste uni.
+    <Screen backdrop={isHeavy(voice) ? undefined : 'formes'}>
       <Band top grow>
         <View
           style={{

@@ -65,8 +65,8 @@ export function PageEditorScreen({
   } as const;
 
   return (
-    <Screen>
-      <Band top bottom grow>
+    <Screen backdrop="formes">
+      <Band top>
         <TopBar
           onBack={leave}
           right={<TextLink label="Garder" onPress={save} disabled={empty || saving} />}
@@ -90,10 +90,11 @@ export function PageEditorScreen({
               fontFamily: typography.heading.fontFamily,
               fontSize: 31,
               lineHeight: 36,
-              marginBottom: spacing.xs,
             },
           ]}
         />
+      </Band>
+      <Band bottom grow>
         <TextInput
           accessibilityLabel="Votre page"
           placeholder="Écrire"

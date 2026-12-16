@@ -26,7 +26,7 @@ export function IdentityStep({ draft, onChange, onNext, onBack }: StepProps) {
   const { firstName, lastName, gender, usePseudonym } = draft;
 
   return (
-    <Screen>
+    <Screen backdrop="formes">
       <Band top>
         <TopBar onBack={onBack} caption={`2 sur ${STEP_COUNT}`} />
         <AmaniText variant="title">Votre identité, pour l’équipe Amani</AmaniText>
@@ -36,7 +36,7 @@ export function IdentityStep({ draft, onChange, onNext, onBack }: StepProps) {
             : 'Les spécialistes verront ce nom. Vous pourrez prendre un pseudonyme plus tard.'}
         </AmaniText>
       </Band>
-      <Band bottom>
+      <Band bottom grow>
         <TextField
           label="Prénom"
           value={firstName}

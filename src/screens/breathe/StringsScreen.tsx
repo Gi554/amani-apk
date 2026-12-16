@@ -99,7 +99,7 @@ export function StringsScreen({ onDone, onPluck, sound }: StringsScreenProps) {
     colors.accent,
   ];
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} backdrop="copains" backdropColor="mango">
       <Band color="mango" top bottom style={{ flex: 1 }}>
         <TopBar
           onBack={onDone}

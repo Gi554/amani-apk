@@ -15,7 +15,7 @@ export interface NeedsScreenProps {
 
 export function NeedsScreen({ selected, onToggle, onContinue, onSkip, onBack }: NeedsScreenProps) {
   return (
-    <Screen>
+    <Screen backdrop="formes">
       <Band top bottom grow>
         <TopBar onBack={onBack} right={<TextLink label="Plus tard" onPress={onSkip} />} />
         <AmaniText variant="title">Qu’est-ce qui pèse en ce moment ?</AmaniText>

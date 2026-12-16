@@ -60,6 +60,7 @@ export function DirectoryScreen({
     <Screen
       scroll={false}
       footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}
+      backdrop="quotidien"
     >
       <FlatList
         data={loading || error ? [] : shown}
@@ -81,7 +82,7 @@ export function DirectoryScreen({
           </Band>
         }
         ListEmptyComponent={
-          <Band>
+          <Band grow>
             {loading ? (
               <LoadingMark label="Chargement de l’annuaire" />
             ) : error ? (

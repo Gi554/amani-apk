@@ -47,7 +47,10 @@ export function QuestionnairesScreen({
   onRetry,
 }: QuestionnairesScreenProps) {
   return (
-    <Screen footer={<TabBar active="journal" onSelect={onSelectTab} onHelp={onHelp} />}>
+    <Screen
+      backdrop="formes"
+      footer={<TabBar active="journal" onSelect={onSelectTab} onHelp={onHelp} />}
+    >
       <Band top>
         <TopBar onBack={onBack} />
         <View style={{ marginHorizontal: -spacing.gutter }}>

@@ -64,6 +64,13 @@ export function MessageBubble({
     backgroundColor: mine ? colors.action : colors.lavender,
   };
 
+  // Auteur et heure sont hors de la bulle, sur les motifs : un aplat les garde lisibles.
+  const plainLabel = {
+    paddingHorizontal: spacing.xs,
+    borderRadius: radii.field,
+    backgroundColor: colors.paper,
+  };
+
   // Sur la bulle violette, textes, icônes et lecteur passent en clair.
   const Surface = mine ? ActionSurface : Fragment;
 
@@ -82,7 +89,7 @@ export function MessageBubble({
         }}
       >
         {showAuthor && !mine ? (
-          <AmaniText variant="captionStrong" style={{ marginBottom: 2, marginLeft: spacing.xs }}>
+          <AmaniText variant="captionStrong" style={[plainLabel, { marginBottom: 2, alignSelf: 'flex-start' }]}>
             {author}
           </AmaniText>
         ) : null}
@@ -122,7 +129,7 @@ export function MessageBubble({
           color="inkMuted"
           align={mine ? 'right' : 'left'}
           importantForAccessibility="no"
-          style={{ marginTop: 2, marginHorizontal: spacing.xs }}
+          style={[plainLabel, { marginTop: 2, alignSelf: mine ? 'flex-end' : 'flex-start' }]}
         >
           {`${timeOf(date)}${status}`}
         </AmaniText>
@@ -148,7 +155,7 @@ export function MessageBubble({
       }}
     >
       {showAuthor && !mine ? (
-        <AmaniText variant="captionStrong" style={{ marginBottom: 2, marginLeft: spacing.xs }}>
+        <AmaniText variant="captionStrong" style={[plainLabel, { marginBottom: 2, alignSelf: 'flex-start' }]}>
           {author}
         </AmaniText>
       ) : null}
@@ -173,7 +180,7 @@ export function MessageBubble({
         variant="caption"
         color="inkMuted"
         align={mine ? 'right' : 'left'}
-        style={{ marginTop: 2, marginHorizontal: spacing.xs }}
+        style={[plainLabel, { marginTop: 2, alignSelf: mine ? 'flex-end' : 'flex-start' }]}
       >
         {`${timeOf(date)}${status}`}
       </AmaniText>

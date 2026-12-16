@@ -111,7 +111,7 @@ export function CheckInScreen({
 
   if (!words) {
     return (
-      <Screen>
+      <Screen backdrop="formes">
         <Band top>
           <TopBar onBack={leave} caption={capitalize(longDate(date))} />
           <AmaniText
@@ -123,7 +123,7 @@ export function CheckInScreen({
           </AmaniText>
           <VoicePad voice={values} onChange={patch} />
         </Band>
-        <Band bottom>
+        <Band bottom grow>
           <ScaleInput
             label="Tension"
             low="Relâché"
@@ -167,7 +167,7 @@ export function CheckInScreen({
   }
 
   return (
-    <Screen>
+    <Screen backdrop="formes">
       <Band top>
         <TopBar onBack={() => !submitting && setWords(false)} />
         <AmaniText variant="title" style={{ marginBottom: spacing.md }}>
@@ -181,7 +181,7 @@ export function CheckInScreen({
           onToggle={(value) => patch({ emotions: toggle(values.emotions, value) })}
         />
       </Band>
-      <Band bottom>
+      <Band bottom grow>
         <AmaniText variant="label" style={{ marginBottom: spacing.xs }}>
           Ça vient plutôt de
         </AmaniText>

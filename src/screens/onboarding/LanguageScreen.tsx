@@ -26,7 +26,7 @@ export function LanguageScreen({
   onBack,
 }: LanguageScreenProps) {
   return (
-    <Screen>
+    <Screen backdrop="formes">
       <Band top bottom grow>
         <TopBar onBack={onBack} />
         <View>

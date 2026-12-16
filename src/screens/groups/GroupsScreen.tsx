@@ -42,7 +42,10 @@ export function GroupsScreen({
 }: GroupsScreenProps) {
   const empty = !loading && !error && groups.length === 0;
   return (
-    <Screen footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}>
+    <Screen
+      backdrop="quotidien"
+      footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}
+    >
       <Band top>
         <TopBar onBack={onBack} />
         <View style={{ alignItems: 'center', marginTop: -spacing.xl }}>

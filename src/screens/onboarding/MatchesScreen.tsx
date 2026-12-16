@@ -55,7 +55,7 @@ export function MatchesScreen({
   const shown = professionals.slice(0, 3);
   const empty = !loading && shown.length === 0;
   return (
-    <Screen>
+    <Screen backdrop="formes">
       <Band top>
         <TopBar onBack={onBack} />
         {loading ? <LoadingMark label="Recherche en cours" /> : null}
@@ -93,7 +93,7 @@ export function MatchesScreen({
           )}
         </Pressable>
       ))}
-      <Band bottom>
+      <Band bottom grow>
         {error ? (
           <Notice
             message={error}
