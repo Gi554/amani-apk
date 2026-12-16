@@ -1,6 +1,6 @@
 import { View } from 'react-native';
-import { Button } from '../../components';
-import { spacing } from '../../theme';
+import { AmaniText, Icon, PressableScale, type IconName } from '../../components';
+import { radii, spacing, useTheme } from '../../theme';
 
 export interface MediaState {
   microphoneOn: boolean;
@@ -15,6 +15,9 @@ export interface MediaState {
   onToggleSpeaker?: () => void;
 }
 
+const SIZE = 64;
+
+/** Boutons ronds d'un appel. Plein : ouvert. Barré : coupé. Les mots le disent aussi. */
 export function MediaButtons({
   microphoneOn,
   cameraOn,
@@ -25,54 +28,79 @@ export function MediaButtons({
   onToggleSpeaker,
 }: MediaState) {
   const flip = cameraOn ? onFlipCamera : undefined;
-  const main = (
-    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-      <Button
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.xs }}>
+      <RoundButton
         label={microphoneOn ? 'Micro ouvert' : 'Micro coupé'}
-        icon="mic"
-        variant={microphoneOn ? 'primary' : 'outline'}
-        accessibilityHint={microphoneOn ? 'Coupe le micro' : 'Ouvre le micro'}
+        icon={microphoneOn ? 'mic' : 'micOff'}
+        on={microphoneOn}
+        hint={microphoneOn ? 'Coupe le micro' : 'Ouvre le micro'}
         onPress={onToggleMicrophone}
-        style={{ flex: 1 }}
       />
       {onToggleCamera ? (
-        <Button
+        <RoundButton
           label={cameraOn ? 'Visible' : 'Masqué'}
-          icon="video"
-          variant={cameraOn ? 'primary' : 'outline'}
-          accessibilityHint={cameraOn ? 'Coupe la caméra' : 'Ouvre la caméra'}
+          icon={cameraOn ? 'video' : 'videoOff'}
+          on={cameraOn}
+          hint={cameraOn ? 'Coupe la caméra' : 'Ouvre la caméra'}
           onPress={onToggleCamera}
-          style={{ flex: 1 }}
+        />
+      ) : null}
+      {onToggleSpeaker ? (
+        <RoundButton
+          label={speakerOn ? 'Son fort' : 'À l’oreille'}
+          icon="speaker"
+          on={speakerOn}
+          hint={speakerOn ? 'Passe le son à l’oreille' : 'Ouvre le haut-parleur'}
+          onPress={onToggleSpeaker}
+        />
+      ) : null}
+      {flip ? (
+        <RoundButton
+          label="Tourner"
+          icon="flip"
+          on={false}
+          hint="Change de caméra"
+          onPress={flip}
         />
       ) : null}
     </View>
   );
-  if (!flip && !onToggleSpeaker) return main;
+}
+
+interface RoundButtonProps {
+  label: string;
+  icon: IconName;
+  on: boolean;
+  hint: string;
+  onPress: () => void;
+}
+
+function RoundButton({ label, icon, on, hint, onPress }: RoundButtonProps) {
+  const { colors } = useTheme();
   return (
-    <View style={{ gap: spacing.sm }}>
-      {main}
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        {onToggleSpeaker ? (
-          <Button
-            label={speakerOn ? 'Son fort' : 'À l’oreille'}
-            icon="speaker"
-            variant={speakerOn ? 'primary' : 'outline'}
-            accessibilityHint={speakerOn ? 'Passe le son à l’oreille' : 'Ouvre le haut-parleur'}
-            onPress={onToggleSpeaker}
-            style={{ flex: 1 }}
-          />
-        ) : null}
-        {flip ? (
-          <Button
-            label="Tourner"
-            icon="flip"
-            variant="outline"
-            accessibilityHint="Change de caméra"
-            onPress={flip}
-            style={{ flex: 1 }}
-          />
-        ) : null}
+    <PressableScale
+      onPress={onPress}
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      containerStyle={{ flex: 1, maxWidth: 110 }}
+      style={{ alignItems: 'center', gap: spacing.xs }}
+    >
+      <View
+        style={{
+          width: SIZE,
+          height: SIZE,
+          borderRadius: radii.round,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: on ? colors.accent : colors.line,
+        }}
+      >
+        <Icon name={icon} size={28} color={on ? colors.onAccent : colors.ink} />
       </View>
-    </View>
+      <AmaniText variant="caption" align="center">
+        {label}
+      </AmaniText>
+    </PressableScale>
   );
 }

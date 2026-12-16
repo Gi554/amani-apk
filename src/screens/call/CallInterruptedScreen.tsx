@@ -1,5 +1,14 @@
-import { View } from 'react-native';
-import { AmaniText, Band, Button, HelpButton, Screen, TextLink, TopBar } from '../../components';
+import { useWindowDimensions, View } from 'react-native';
+import {
+  AmaniText,
+  Band,
+  Button,
+  CansIllustration,
+  HelpButton,
+  Screen,
+  TextLink,
+  TopBar,
+} from '../../components';
 import { spacing } from '../../theme';
 
 export interface CallInterruptedScreenProps {
@@ -25,11 +34,15 @@ export function CallInterruptedScreen({
   busy = false,
   unanswered = false,
 }: CallInterruptedScreenProps) {
+  const short = useWindowDimensions().height < 800;
   return (
     <Screen darkTop animated={false}>
       <Band color="night" tone="call" top bottom grow>
         <TopBar right={<HelpButton onPress={onHelp} />} />
         <View style={{ flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.xl }}>
+          <View style={{ marginBottom: short ? spacing.md : spacing.xl }}>
+            <CansIllustration width={short ? 180 : 290} />
+          </View>
           <AmaniText variant="title" accessibilityLiveRegion="assertive">
             {unanswered ? 'L’attente s’est interrompue.' : 'L’appel s’est coupé.'}
           </AmaniText>
