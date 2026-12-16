@@ -87,7 +87,7 @@ export function VerificationScreen({
         <Button label="Vérifier" onPress={submit} disabled={!complete} loading={submitting} />
         {onResend ? (
           <View style={{ marginTop: spacing.sm }}>
-            <ResendCode onResend={onResend} cooldown={resendCooldown} />
+            <ResendCode disabled={submitting} onResend={onResend} cooldown={resendCooldown} />
           </View>
         ) : null}
       </Band>
