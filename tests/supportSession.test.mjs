@@ -90,3 +90,37 @@ test('dismissal ignores late status changes and never exposes an email',async()=
   await request;
   assert.equal(states.at(-1).phase,'waiting');
 });
+test('a failed second alert keeps following the first one',async()=>{
+  for(const [second,phase] of [
+    [async()=>{throw Error('offline');},'unconfirmed'],
+    [async()=>({status:503,data:{error:"Aucun accompagnant n'est disponible",emergency_contacts:[]}}),'unavailable']
+  ]){
+    const memory={},states=[],paths=[];
+    let posts=0,answered=false;
+    const api=createDistress(async path=>{
+      paths.push(path);
+      return {status:200,data:{alert_id:8,status:answered?'ACKNOWLEDGED':'PENDING'}};
+    },async()=>++posts===1?pending:second());
+    const session=supportSession(api,s=>states.push(s),memory);
+    session.visible(true);
+    session.begin();await session.confirm();
+    session.again();await session.confirm();
+    assert.deepEqual(states.at(-1),{phase,earlier:true});
+    await session.follow();
+    // Still pending: the failure of the second request stays on screen.
+    assert.deepEqual(states.at(-1),{phase,earlier:true});
+    session.begin();session.cancel();
+    assert.deepEqual(states.at(-1),{phase,earlier:true});
+    answered=true;
+    await session.follow();
+    assert.equal(states.at(-1).phase,'acknowledged');
+    assert.equal(memory.current,undefined);
+    assert.equal(posts,2);
+    assert.deepEqual(new Set(paths),new Set(['/api/patients/distress/8/']));
+  }
+});
+test('a failed first alert has nothing to follow',async()=>{
+  const {session,states}=setup(async()=>{throw Error('offline');});
+  session.begin();await session.confirm();await session.follow();
+  assert.deepEqual(states.at(-1),{phase:'unconfirmed'});
+});

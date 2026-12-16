@@ -24,6 +24,8 @@ export interface AlertStatusScreenProps {
   escalations?: number;
   /** Heure d'envoi, en millisecondes. Absente : l'attente compte depuis l'affichage. */
   sentAt?: number;
+  /** Après l'échec d'une seconde alerte : la première attend toujours une réponse. */
+  earlier?: boolean;
   contacts: readonly EmergencyContact[];
   onCall: (number: string) => void;
   /** Envoie une nouvelle alerte, après un échec, un état inconnu ou une longue attente. */
@@ -58,6 +60,7 @@ export function AlertStatusScreen({
   photoUrl = null,
   escalations = 0,
   sentAt,
+  earlier = false,
   contacts,
   onCall,
   onRetry,
@@ -113,6 +116,9 @@ export function AlertStatusScreen({
       <Band bottom style={{ gap: spacing.sm }}>
         {exhausted ? (
           <Notice message="Pas encore de réponse. Si c’est grave, n’attendez pas." />
+        ) : null}
+        {earlier && (state === 'unavailable' || state === 'unconfirmed') ? (
+          <Notice message="Votre première alerte est bien partie. Elle attend toujours une réponse." />
         ) : null}
         {urgentFirst ? calls : null}
         {state === 'acknowledged' && onMessage ? (

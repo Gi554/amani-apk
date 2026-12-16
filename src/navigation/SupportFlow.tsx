@@ -33,12 +33,12 @@ export function SupportFlow({access,close,ground,visible,dismiss,alerting}:Props
     return ()=>{sub.remove();session.visible(false);};
   },[session,visible]);
   useEffect(()=>{
-    if(!visible||state.phase!=='waiting')return;
+    if(!visible||(state.phase!=='waiting'&&!state.earlier))return;
     return whileActive(AppState,()=>{
       const interval=setInterval(()=>void session.follow(),10000);
       return ()=>clearInterval(interval);
     });
-  },[session,visible,state.phase]);
+  },[session,visible,state.phase,state.earlier]);
   useEffect(()=>{
     dismiss.current=()=>{
       if(state.phase==='countdown')session.cancel();
@@ -63,6 +63,6 @@ export function SupportFlow({access,close,ground,visible,dismiss,alerting}:Props
       else session.cancel();
     }}/>;
   return <AlertStatusScreen contacts={contacts} onCall={onCall} state={state.phase}
-    name={state.name??null} escalations={state.escalations} sentAt={state.sentAt} onGrounding={ground}
+    name={state.name??null} escalations={state.escalations} sentAt={state.sentAt} earlier={state.earlier} onGrounding={ground}
     onRetry={state.phase==='waiting'?session.again:session.begin} onClose={close}/>;
 }
