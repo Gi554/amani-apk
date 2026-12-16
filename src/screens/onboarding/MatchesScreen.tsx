@@ -3,7 +3,7 @@ import {
   AmaniText,
   Band,
   LoadingMark,
-  Notice,
+  PageProblem,
   PersonPhoto,
   Screen,
   TextLink,
@@ -95,10 +95,7 @@ export function MatchesScreen({
       ))}
       <Band bottom grow>
         {error ? (
-          <Notice
-            message={error}
-            action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
-          />
+          <PageProblem message={error} onRetry={onRetry} />
         ) : empty ? (
           <AmaniText style={{ marginBottom: spacing.xs }}>
             L’annuaire reste ouvert à tout moment.

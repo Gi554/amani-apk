@@ -7,6 +7,7 @@ import {
   ChipGroup,
   LoadingMark,
   Notice,
+  PageProblem,
   Screen,
   TextLink,
   TopBar,
@@ -84,7 +85,10 @@ export function ReaderScreen({
           <AmaniText variant="title">{title}</AmaniText>
           <View style={{ flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.lg }}>
             {stopped ? (
-              <Notice message={error ?? 'Ce document n’a rien à lire ici.'} action={retry} />
+              <PageProblem
+                message={error ?? 'Ce document n’a rien à lire ici.'}
+                onRetry={onRetry}
+              />
             ) : (
               <LoadingMark label="Ouverture du document" />
             )}

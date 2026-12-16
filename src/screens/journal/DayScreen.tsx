@@ -10,6 +10,7 @@ import {
   Screen,
   Sheet,
   SummaryList,
+  SunIllustration,
   TextLink,
   TopBar,
   VoiceLine,
@@ -51,6 +52,9 @@ export function DayScreen({
       <Screen>
         <Band color="lavender" top bottom grow>
           <TopBar onBack={onBack} />
+          <View style={{ marginVertical: spacing.md }}>
+            <SunIllustration />
+          </View>
           <AmaniText>{capitalize(longDate(date))}</AmaniText>
           <AmaniText variant="title">Un jour laissé libre</AmaniText>
           <AmaniText style={{ marginTop: spacing.sm, marginBottom: spacing.lg }}>
