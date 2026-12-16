@@ -9,7 +9,7 @@ function createFeed(get:Get,origin:string,connect:Connect=url=>new WebSocket(url
   const base=new URL(origin);
   if(base.protocol!=='https:' || base.username || base.password || base.pathname!=='/' ||
      base.search || base.hash) throw new Error('invalid-origin');
-  return function subscribe(id:string|null,notify:(event:Events)=>void,wake?:()=>void){
+  return function subscribe(id:string|null,notify:(event:Events)=>void,wake?:()=>void,notice?:()=>void){
     if(id!==null&&!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)) throw new Error('invalid-conversation');
     let stopped=false;
     let failures=0;
@@ -53,6 +53,7 @@ function createFeed(get:Get,origin:string,connect:Connect=url=>new WebSocket(url
           let frame;
           try{frame=JSON.parse(event.data);}catch{return;}
           if(id===null){
+            if(frame?.type==='notification.created')notice?.();
             if(frame?.type==='call.incoming'||frame?.type==='call.ended')wake?.();
             return;
           }
@@ -95,5 +96,17 @@ export function createLiveChat(get:Get,origin:string,connect?:Connect){
 
 export function createCallEvents(get:Get,origin:string,connect?:Connect){
   const subscribe=createFeed(get,origin,connect);
-  return (wake:()=>void)=>subscribe(null,event=>{if(event==='connected')wake();},wake);
+  // Share the authenticated call socket. No server-supplied text reaches the UI here.
+  const listeners=new Set<()=>void>();
+  function refresh(){listeners.forEach(fn=>fn());}
+  function onNotice(fn:()=>void){
+    listeners.add(fn);
+    return ()=>{listeners.delete(fn);};
+  }
+  function listen(wake:()=>void){
+    return subscribe(null,event=>{
+      if(event==='connected'){wake();refresh();}
+    },wake,refresh);
+  }
+  return Object.assign(listen,{onNotice});
 }

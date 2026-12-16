@@ -1,3 +1,5 @@
+import {whileActive} from '../services/whileActive';
+import {syncNotices} from '../services/noticeSync';
 import {notificationAccess,notificationTarget} from '../services/notificationAccess';
 import {AmaniText,Button,Sheet} from '../components';
 import type {PushControl} from './usePush';
@@ -8,7 +10,7 @@ import {NotificationsScreen,NotificationSettingsScreen,type NotificationPreferen
 import type {createNotifications} from '../services/notifications';
 import type {createPreferences} from '../services/notificationPreferences';
 
-type Props={pushControl?:PushControl;discreet:boolean;
+type Props={visible:boolean;onNotice:(notify:()=>void)=>()=>void;pushControl?:PushControl;discreet:boolean;
   notices:ReturnType<typeof createNotifications>;
   preferences:ReturnType<typeof createPreferences>;
   settings:boolean;
@@ -18,7 +20,7 @@ type Props={pushControl?:PushControl;discreet:boolean;
   talk:()=>void;groups:()=>void;
   lock:(value:boolean)=>void;
 };
-export function NotificationCenter({pushControl,discreet,notices,preferences,settings,back,configure,agenda,talk,groups,lock}:Props){
+export function NotificationCenter({visible,onNotice,pushControl,discreet,notices,preferences,settings,back,configure,agenda,talk,groups,lock}:Props){
   const [items,setItems]=useState<InboxItem[]>([]);
   const [choices,setChoices]=useState<NotificationPreferences|null>(null);
   const [loading,setLoading]=useState(true);
@@ -35,26 +37,38 @@ export function NotificationCenter({pushControl,discreet,notices,preferences,set
     return ()=>{access.invalidate();sub.remove();};
   },[access]);
   const pending=useRef(false);
+  const sync=useRef<ReturnType<typeof syncNotices>|null>(null);
   useEffect(()=>{
+    if(!visible)return;
+    if(!settings)return whileActive(AppState,()=>{
+      setError(null);
+      setLoading(true);
+      const watch=syncNotices(onNotice,notices.list,rows=>{
+        setItems(rows);setLoading(false);
+        setError(old=>old==='Chargement impossible.'?null:old);
+      },()=>{setError('Chargement impossible.');setLoading(false);},()=>pending.current);
+      sync.current=watch;
+      return ()=>{watch.stop();sync.current=null;};
+    });
     const c=new AbortController();
     setError(null);
     setLoading(true);
-    const load=settings?preferences.load(c.signal).then(v=>{if(!c.signal.aborted)setChoices(v);})
-      :notices.list(c.signal).then(v=>{if(!c.signal.aborted)setItems(v);});
+    const load=preferences.load(c.signal).then(v=>{if(!c.signal.aborted)setChoices(v);});
     load.catch(()=>{if(!c.signal.aborted)setError('Chargement impossible.');})
       .finally(()=>{if(!c.signal.aborted)setLoading(false);});
     return ()=>c.abort();
-  },[settings,attempt,preferences,notices]);
+  },[settings,attempt,preferences,notices,visible,onNotice]);
 
   async function run(action:()=>Promise<void>){
     if(loading||pending.current)return;
     pending.current=true;
+    sync.current?.beforeWrite();
     lock(true);
     setLoading(true);
     setError(null);
     try{await action();}
     catch{setError('Modification non confirmée. Actualisez pour vérifier.');}
-    finally{pending.current=false;lock(false);setLoading(false);}
+    finally{pending.current=false;sync.current?.afterWrite();lock(false);setLoading(false);}
   }
   function open(id:number){
     const item=items.find(n=>n.id===id);
