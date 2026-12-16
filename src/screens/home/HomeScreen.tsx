@@ -1,13 +1,14 @@
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import {
   AmaniMark,
   AmaniText,
+  AnonymousPortrait,
   Band,
   Button,
+  CupIllustration,
   describeVoice,
   Divided,
   Icon,
-  KnotIllustration,
   ListRow,
   Notice,
   Screen,
@@ -21,6 +22,8 @@ import {
 } from '../../components';
 import { radii, sizes, spacing, type BandColor } from '../../theme';
 import { AppointmentBand, type NextAppointment } from './AppointmentBand';
+import { greeting, isEvening } from './greeting';
+import { Horizon } from './Horizon';
 
 export interface HomeSuggestion {
   id: string;
@@ -52,10 +55,13 @@ export interface HomeScreenProps {
   onOpenAccount: () => void;
   onSelectTab: (tab: TabKey) => void;
   onHelp: () => void;
+  /** Heure du téléphone, pour saluer. À ne fournir que dans un aperçu. */
+  now?: Date;
 }
 
 /** Trait d'invitation, quand la journée n'est pas encore dessinée. */
 const invitation: Voice = { mood: 3, energy: 4, anxiety: 2, sleep: 4 };
+const VOICE_HEIGHT = 112;
 
 export function HomeScreen({
   displayName,
@@ -73,13 +79,15 @@ export function HomeScreen({
   onOpenAccount,
   onSelectTab,
   onHelp,
+  now = new Date(),
 }: HomeScreenProps) {
+  const { height, width, fontScale } = useWindowDimensions();
+  /** Petit écran ou texte agrandi : l'astre se réduit pour laisser le bouton visible. */
+  const sun = height < 800 || width / fontScale < 340 ? 210 : 290;
+  const heavy = voice !== null && voice.mood <= 2;
   return (
-    <Screen
-      backdrop="formes"
-      footer={<TabBar active="today" onSelect={onSelectTab} onHelp={onHelp} />}
-    >
-      <Band top>
+    <Screen footer={<TabBar active="today" onSelect={onSelectTab} onHelp={onHelp} />}>
+      <Band color="lavender" top style={{ paddingBottom: 0 }}>
         <TopBar
           left={<AmaniMark />}
           right={
@@ -94,20 +102,32 @@ export function HomeScreen({
                 opacity: pressed ? 0.6 : 1,
               })}
             >
-              <Thumb size={sizes.touch}>
-                <Icon name="person" />
-              </Thumb>
+              <AnonymousPortrait size={sizes.touch} />
             </Pressable>
           }
         />
-        <AmaniText variant="title">
-          {voice
-            ? `Aujourd’hui : ${describeVoice(voice)}.`
-            : `${displayName}, comment ça va, vraiment ?`}
+        <AmaniText variant="title">{greeting(now, displayName)}</AmaniText>
+        <AmaniText variant="heading" style={{ marginBottom: spacing.md }}>
+          {voice ? `Aujourd’hui : ${describeVoice(voice)}.` : 'Comment ça va, vraiment ?'}
         </AmaniText>
-        <View style={{ marginHorizontal: -spacing.gutter, marginVertical: spacing.xs }}>
-          <VoiceLine voice={voice ?? invitation} height={112} animated />
+        <Horizon evening={isEvening(now)} size={sun} />
+      </Band>
+      <Band>
+        {/* Le trait est posé à cheval sur les deux bandes : il fait l'horizon. */}
+        <View
+          style={{
+            marginHorizontal: -spacing.gutter,
+            marginTop: -spacing.lg - VOICE_HEIGHT / 2,
+            marginBottom: -spacing.sm,
+          }}
+        >
+          <VoiceLine voice={voice ?? invitation} height={VOICE_HEIGHT} animated />
         </View>
+        {heavy ? (
+          <AmaniText align="center" style={{ marginBottom: spacing.md }}>
+            Merci de l’avoir posé ici. Vous pouvez aussi en parler.
+          </AmaniText>
+        ) : null}
         <Button
           label={voice ? 'Revoir ma voix du jour' : 'Dessiner ma voix du jour'}
           variant={voice ? 'outline' : 'primary'}
@@ -147,9 +167,11 @@ export function HomeScreen({
           >
             <View style={{ flex: 1 }}>
               <AmaniText variant="heading">Deux minutes pour souffler</AmaniText>
-              <AmaniText>Respirer, démêler, pincer une corde</AmaniText>
+              <AmaniText style={{ marginTop: spacing.xxs }}>
+                Respirer, démêler, pincer une corde
+              </AmaniText>
             </View>
-            <KnotIllustration width={112} />
+            <CupIllustration width={124} />
           </Band>
         )}
       </Pressable>

@@ -39,6 +39,7 @@ export * from './lists/SummaryList';
 export * from './lists/Thumb';
 export * from './navigation/TabBar';
 export * from './people/AnonymousPortrait';
+export * from './people/PeopleIllustration';
 export * from './people/PersonBust';
 export * from './people/PersonPhoto';
 export * from './people/PersonScene';
