@@ -1,4 +1,4 @@
-import { frenchDate, type SummaryItem } from '../../components';
+import { frenchDate, type IconName, type SummaryItem } from '../../components';
 
 /** Ligne de `me/payments/`. */
 export interface PaymentRecord {
@@ -28,6 +28,14 @@ const purposes: Partial<Record<string, string>> = {
 };
 
 export const statusLabel = (status: string): string => statuses[status] ?? 'À vérifier';
+const icons: Partial<Record<string, IconName>> = {
+  PENDING: 'bell',
+  SUCCESS: 'check',
+  FAILED: 'close',
+  REFUNDED: 'back',
+  CREDITED: 'heart',
+};
+export const statusIcon = (status: string): IconName => icons[status] ?? 'alert';
 export const paymentDay = (iso: string): string =>
   frenchDate(new Date(iso), { day: 'numeric', month: 'long', year: 'numeric' });
 

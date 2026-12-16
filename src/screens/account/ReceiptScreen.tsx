@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import {
   AmaniText,
   Band,
   Button,
+  CoinIllustration,
   formatPrice,
   Notice,
   Screen,
@@ -15,6 +16,7 @@ import {
 } from '../../components';
 import { borders, spacing, useTheme } from '../../theme';
 import { paymentLines, type PaymentRecord } from './paymentLabels';
+import { TicketEdge } from './TicketEdge';
 
 /** Ce que le fichier exporté doit contenir, mot pour mot. */
 export interface ReceiptContent {
@@ -37,6 +39,7 @@ export interface ReceiptScreenProps {
 /** Discret à l'ouverture : un reçu circule souvent hors de l'app. */
 export function ReceiptScreen({ payment, onExport, onReportProblem, onBack }: ReceiptScreenProps) {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
   const [discreet, setDiscreet] = useState(true);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const saving = state === 'saving';
@@ -56,21 +59,26 @@ export function ReceiptScreen({ payment, onExport, onReportProblem, onBack }: Re
 
   return (
     <Screen>
-      <Band color="lavender" top grow>
+      <Band color="mango" top grow>
         <TopBar onBack={onBack} />
-        <View style={{ flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.lg }}>
+        <View style={{ flexGrow: 1, justifyContent: 'center', paddingBottom: spacing.sm }}>
+          <View style={{ zIndex: 1, marginBottom: -48 }}>
+            <CoinIllustration />
+          </View>
           <View
             style={{
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.lg,
+              paddingHorizontal: spacing.lg,
+              paddingTop: 60,
+              paddingBottom: spacing.md,
               backgroundColor: colors.paper,
-              borderTopWidth: spacing.xs,
-              borderTopColor: colors.ink,
             }}
           >
-            <AmaniText variant="heading">{receipt.title}</AmaniText>
+            <AmaniText variant="heading" align="center">
+              {receipt.title}
+            </AmaniText>
             <AmaniText
               variant="figure"
+              align="center"
               numberOfLines={1}
               adjustsFontSizeToFit
               maxFontSizeMultiplier={1}
@@ -83,6 +91,7 @@ export function ReceiptScreen({ payment, onExport, onReportProblem, onBack }: Re
             />
             <SummaryList items={receipt.lines} />
           </View>
+          <TicketEdge width={width - spacing.gutter * 2} color={colors.paper} />
         </View>
       </Band>
       <Band bottom>

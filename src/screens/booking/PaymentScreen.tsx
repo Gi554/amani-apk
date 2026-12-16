@@ -1,18 +1,22 @@
 import { useState } from 'react';
+import { useWindowDimensions, View } from 'react-native';
 import {
   AmaniText,
   Band,
   Button,
-  ChipGroup,
   formatPrice,
+  Icon,
   Notice,
+  PurseIllustration,
   Screen,
   TextField,
   TextLink,
+  Thumb,
   TopBar,
 } from '../../components';
-import { spacing } from '../../theme';
+import { sizes, spacing } from '../../theme';
 import { moment } from './format';
+import { NetworkTiles } from './NetworkTiles';
 import type { PaymentNetwork } from './types';
 
 /** Motifs d'échec du service de paiement. Toute autre valeur donne un message général. */
@@ -33,12 +37,6 @@ const messages: Partial<Record<string, string>> = {
 /** L'état du paiement est inconnu : il ne faut surtout pas inciter à payer une deuxième fois. */
 const UNKNOWN =
   'Nous ne savons pas si la demande est partie. Regardez vos messages Mobile Money et votre agenda avant de recommencer.';
-
-const networks: readonly { value: PaymentNetwork; label: string }[] = [
-  { value: 'mtn', label: 'MTN MoMo' },
-  { value: 'moov', label: 'Moov Money' },
-  { value: 'celtiis_bj', label: 'Celtiis' },
-];
 
 export interface PaymentScreenProps {
   professionalName: string;
@@ -65,6 +63,9 @@ export function PaymentScreen({
   submitting = false,
   error,
 }: PaymentScreenProps) {
+  const { width, fontScale } = useWindowDimensions();
+  /** Petit écran ou texte agrandi : le dessin laisse la place au montant. */
+  const narrow = width / fontScale < 340;
   const [network, setNetwork] = useState<PaymentNetwork>('mtn');
   const [phone, setPhone] = useState('');
   const [checked, setChecked] = useState(false);
@@ -81,29 +82,32 @@ export function PaymentScreen({
 
   return (
     <Screen>
-      <Band color="lavender" top>
+      <Band color="mango" top>
         <TopBar onBack={onBack} />
-        <AmaniText>
-          {[professionalName, date ? moment(date) : null].filter(Boolean).join('. ')}
-        </AmaniText>
-        <AmaniText variant="figure" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <AmaniText variant="label">Votre séance</AmaniText>
+            <AmaniText>avec {professionalName}</AmaniText>
+            {date ? <AmaniText>{moment(date)}</AmaniText> : null}
+          </View>
+          <PurseIllustration width={narrow ? 104 : 148} />
+        </View>
+        <AmaniText
+          variant="figure"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1}
+          style={{ marginTop: spacing.sm }}
+        >
           {amount}
         </AmaniText>
       </Band>
       <Band bottom>
-        <AmaniText variant="label" style={{ marginBottom: spacing.xs }}>
+        <AmaniText variant="heading" style={{ marginBottom: spacing.sm }}>
           Payer avec
         </AmaniText>
-        <ChipGroup
-          accessibilityLabel="Moyen de paiement"
-          options={networks}
-          selected={[network]}
-          onToggle={setNetwork}
-        />
-        <AmaniText style={{ marginTop: spacing.md, marginBottom: spacing.md }}>
-          Vous validerez sur votre téléphone, avec votre code secret. Amani ne vous le demande
-          jamais.
-        </AmaniText>
+        <NetworkTiles selected={network} onSelect={setNetwork} />
+        <View style={{ height: spacing.lg }} />
         <TextField
           label="Numéro Mobile Money"
           value={phone}
@@ -119,6 +123,22 @@ export function PaymentScreen({
           returnKeyType="done"
           onSubmitEditing={submit}
         />
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: spacing.md,
+            marginBottom: spacing.lg,
+          }}
+        >
+          <Thumb size={sizes.touch}>
+            <Icon name="lock" />
+          </Thumb>
+          <AmaniText style={{ flex: 1 }}>
+            Vous validerez sur votre téléphone, avec votre code secret. Amani ne vous le demande
+            jamais.
+          </AmaniText>
+        </View>
         {error && error !== 'invalid-phone' ? (
           <Notice message={messages[error] ?? UNKNOWN} />
         ) : null}
