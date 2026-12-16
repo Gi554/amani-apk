@@ -74,7 +74,7 @@ test('lost response survives restart, waits for history, and only refreshes the 
   const agenda={detail:async()=>paid?{...appointment,paymentStatus:'PAID',paymentRequired:false}:appointment};
   const restart=()=>attempt(appointment,gateway,agenda,state);
   assert.equal(await restart().run(input),'unknown');
-  assert.deepEqual([...state.data.values()],['0']);
+  assert.match([...state.data.values()].join(),/^0:\d+$/);
   assert.equal(await restart().run(),'unknown');
   assert.equal(await restart().run(input),'unknown');
   state.rows.push(transaction);
