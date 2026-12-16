@@ -10,6 +10,7 @@ import {useChatVoice,VoiceBlocked} from './useChatVoice';
 import {useChatUpload} from './ChatUpload';
 import type {SelectedFile} from '../services/messaging';
 import {draftVault} from './draftVault';
+import {createMediaDelivery} from '../services/mediaDelivery';
 import {chatSending} from '../services/chatSending';
 import {useAttachment} from './useAttachment';
 import type {createAttachment} from '../services/attachment';
@@ -132,11 +133,16 @@ function Chat({specialist,connections,drafts,live,thread,user,api,back,help,dire
   const [offer,setOffer]=useState<{connection:number;name:string}>();
   const professional=thread.professional;
   const {paused,canSend,canRetry}=chatSending({loading,error,professional,quota});
+  const [media]=useState(createMediaDelivery);
+  useEffect(()=>{
+    const sub=AppState.addEventListener('change',state=>{if(state!=='active')media.interrupt();});
+    return ()=>{media.interrupt();sub.remove();};
+  },[media]);
   const ready=useRef(false);
   useEffect(()=>{
     ready.current=canSend&&!covered&&!offer;
-    return ()=>{ready.current=false;};
-  },[canSend,covered,offer]);
+    return ()=>{ready.current=false;media.interrupt();};
+  },[canSend,covered,offer,media]);
   const close=()=>{if(!sending.current)back();};
   useEffect(()=>{
     if(offer)return;
@@ -175,17 +181,20 @@ function Chat({specialist,connections,drafts,live,thread,user,api,back,help,dire
     });
   },[thread,user,api,attempt,live,covered,offer]);
   const [uploading,setUploading]=useState(false);
-  async function send(text:string|SelectedFile){
+  async function send(text:string|SelectedFile,available=()=>true){
     if(sending.current||!canSend)return false;
     sending.current=true;
     if(typeof text!=='string')setUploading(true);
     revision.current++;
     try{
+      const active=()=>ready.current&&AppState.currentState==='active'&&draftVault.current()===drafts;
       if(typeof text==='string'){
-        const active=()=>ready.current&&AppState.currentState==='active'&&draftVault.current()===drafts;
         if(!await drafts.prepare(user,thread.id,text,confirmResend,draftVault.flush,active)||!active())return false;
       }
-      const saved=await api.send(thread.id,text,user);
+      const post=()=>api.send(thread.id,text,user);
+      const saved=typeof text==='string'?await post():
+        await media.deliver(text,()=>active()&&available(),confirmResend,post);
+      if(!saved)return false;
       if(typeof text==='string')drafts.sent(user,thread.id,text);
       setMessages(old=>[...old.filter(m=>m.id!==saved.id),{...saved,mine:true}]);
       setQuota(q=>q&&!q.unlocked?{...q,remaining:Math.max(0,q.remaining-1)}:q);
@@ -235,7 +244,7 @@ function Chat({specialist,connections,drafts,live,thread,user,api,back,help,dire
     ]);
   }
   const attachments=useChatUpload(!canSend||uploading,send);
-  const voice=useChatVoice(send,canSend&&!uploading);
+  const voice=useChatVoice(send,canSend&&!uploading,media.ticket);
   const audio=usePlayback(thread.id,async(id,signal)=>{
     if(!messages.some(m=>m.id===id&&m.type==='AUDIO'))throw Error('unknown-audio');
     return api.attachment(thread.id,id,signal);

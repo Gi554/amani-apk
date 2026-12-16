@@ -114,7 +114,8 @@ export function createMessaging(get:Get,post:Post) {
       const saved=message(reply.data,id);
       if(content!==null&&(saved.type!=='TEXT'||saved.content.trim()!==content||
         (expectedSender!==undefined&&saved.senderId!==expectedSender)))throw Error('unconfirmed-text');
-      if(upload && (saved.type!==upload.kind||typeof data?.file!=='string'||!data.file))throw Error('unconfirmed-file');
+      if(upload && (saved.type!==upload.kind||typeof data?.file!=='string'||!data.file.trim()||
+        (expectedSender!==undefined&&saved.senderId!==expectedSender)))throw Error('unconfirmed-file');
       return saved;
     } finally { pending.delete(id); }
   }
