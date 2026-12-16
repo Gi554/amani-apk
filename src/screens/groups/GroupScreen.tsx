@@ -8,19 +8,22 @@ import {
   Icon,
   LoadingMark,
   Notice,
+  PageProblem,
   Screen,
   Sheet,
+  Thumb,
   TextLink,
   TopBar,
+  type IconName,
 } from '../../components';
-import { spacing } from '../../theme';
+import { radii, spacing, useTheme } from '../../theme';
 import { CircleIllustration } from './CircleIllustration';
 import type { SupportGroup } from './types';
 
-const rules = [
-  'Ce qui est dit ici reste ici.',
-  'Vous pouvez venir et ne rien dire.',
-  'Vous partez quand vous voulez.',
+const rules: readonly { icon: IconName; text: string }[] = [
+  { icon: 'lock', text: 'Ce qui est dit ici reste ici.' },
+  { icon: 'heart', text: 'Vous pouvez venir et ne rien dire.' },
+  { icon: 'breathe', text: 'Vous partez quand vous voulez.' },
 ];
 
 export interface GroupScreenProps {
@@ -57,6 +60,7 @@ export function GroupScreen({
   error,
   onRetry,
 }: GroupScreenProps) {
+  const { colors } = useTheme();
   const [leaving, setLeaving] = useState(false);
   const topBar = (
     <TopBar onBack={onBack} right={onHelp ? <HelpButton onPress={onHelp} /> : undefined} />
@@ -65,15 +69,15 @@ export function GroupScreen({
   if (!group) {
     return (
       <Screen>
-        <Band top bottom grow>
+        <Band color="lavender" top bottom grow>
           {topBar}
           <View style={{ flexGrow: 1, justifyContent: 'center' }}>
             {loading ? (
               <LoadingMark label="Chargement du groupe" />
             ) : (
-              <Notice
+              <PageProblem
                 message={error ?? 'Ce groupe n’est plus ouvert, ou vous n’en faites plus partie.'}
-                action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
+                onRetry={onRetry}
               />
             )}
           </View>
@@ -85,12 +89,12 @@ export function GroupScreen({
   const { title, schedule, languages, members, capacity, live } = group;
   return (
     <Screen>
-      <Band top grow>
+      <Band color="lavender" top grow>
         {topBar}
         <View
-          style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', marginTop: -20 }}
+          style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: spacing.md }}
         >
-          <CircleIllustration width={230} />
+          <CircleIllustration width={280} />
         </View>
         <AmaniText variant="title">{title}</AmaniText>
         <AmaniText variant="reading">
@@ -99,9 +103,21 @@ export function GroupScreen({
             .join('. ')}
         </AmaniText>
         {live ? (
-          <View style={{ flexDirection: 'row', gap: spacing.xs, marginTop: spacing.xs }}>
-            <Icon name="talk" />
-            <AmaniText variant="bodyStrong">La séance est ouverte</AmaniText>
+          <View
+            style={{
+              alignSelf: 'flex-start',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.xs,
+              marginTop: spacing.sm,
+              paddingVertical: spacing.xs,
+              paddingHorizontal: spacing.md,
+              borderRadius: radii.round,
+              backgroundColor: colors.accent,
+            }}
+          >
+            <Icon name="talk" color={colors.onAccent} />
+            <AmaniText variant="bodyStrong" color="onAccent" style={{ flexShrink: 1 }}>La séance est ouverte</AmaniText>
           </View>
         ) : null}
       </Band>
@@ -109,14 +125,21 @@ export function GroupScreen({
         <AmaniText variant="heading" style={{ marginBottom: spacing.xs }}>
           Les règles du cercle
         </AmaniText>
-        {rules.map((rule) => (
+        {rules.map(({ icon, text }) => (
           <View
-            key={rule}
-            style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.xs }}
+            key={text}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.sm,
+              marginBottom: spacing.xs,
+            }}
           >
-            <Icon name="check" />
+            <Thumb size={44}>
+              <Icon name={icon} color={colors.accent} />
+            </Thumb>
             <AmaniText variant="reading" style={{ flex: 1 }}>
-              {rule}
+              {text}
             </AmaniText>
           </View>
         ))}
