@@ -20,6 +20,22 @@ export function pushRegistration(registry:PushRegistry,device:PushDevice,show:(s
   let stop:(()=>void)|undefined;
   let last:string|undefined;
   let busy=false;
+  let checkAgain=false;
+  let generation=0;
+  let removalUnconfirmed=false;
+  function detach(){
+    generation++;
+    const unsubscribe=stop;
+    stop=undefined;last=undefined;pending=undefined;
+    unsubscribe?.();
+  }
+  async function disable(){
+    detach();
+    removalUnconfirmed=true;
+    try{await registry.unlink(signal);}
+    finally{if(!signal.aborted)await device.clear();}
+    removalUnconfirmed=false;
+  }
   let pending:string|undefined;
   function check(){
     if(signal.aborted)throw Error('session-ended');
@@ -44,12 +60,19 @@ export function pushRegistration(registry:PushRegistry,device:PushDevice,show:(s
     try{
       const next=await action();
       if(!signal.aborted)show(next);
-    }catch{if(!signal.aborted)show('unknown');}
+    }catch{
+      detach();
+      if(!signal.aborted)show('unknown');
+    }
     finally{
       busy=false;
       const value=pending;
       pending=undefined;
-      if(value)rotate(value);
+      if(checkAgain){
+        checkAgain=false;
+        // Read the current token only after rechecking permission.
+        if(stop)void recheck();
+      }else if(value)rotate(value);
     }
   }
   async function enable(prompt:boolean):Promise<PushState>{
@@ -58,20 +81,42 @@ export function pushRegistration(registry:PushRegistry,device:PushDevice,show:(s
     check();
     const granted=await device.permission(prompt);
     check();
-    if(!granted)return 'denied';
-    stop??=device.listen(rotate);
+    if(!granted){
+      if(!prompt||stop)await disable();
+      return 'denied';
+    }
+    if(!stop){
+      const active=++generation;
+      stop=device.listen(value=>{if(active===generation)rotate(value);});
+    }
     await link(await device.token());
     return 'on';
   }
+  async function recheck(){
+    if(signal.aborted)return;
+    if(busy){checkAgain=true;return;}
+    if(!stop||removalUnconfirmed)return;
+    await run(async()=>{
+      const granted=await device.permission(false);
+      check();
+      if(!granted){await disable();return 'denied';}
+      await link(await device.token());
+      return 'on';
+    });
+  }
   return {
-    restore:()=>run(async()=>await registry.enabled(signal)?enable(false):'off'),
-    change:(enabled:boolean)=>run(async()=>{
-      if(enabled)return enable(true);
-      stop?.();stop=undefined;last=undefined;
-      try{await registry.unlink(signal);}
-      finally{if(!signal.aborted)await device.clear();}
+    recheck,
+    restore:()=>run(async()=>{
+      if(removalUnconfirmed)return 'unknown';
+      if(await registry.enabled(signal))return enable(false);
+      detach();
       return 'off';
     }),
-    dispose(){controller.abort();stop?.();stop=undefined;}
+    change:(enabled:boolean)=>run(async()=>{
+      if(enabled)return removalUnconfirmed?'unknown':enable(true);
+      await disable();
+      return 'off';
+    }),
+    dispose(){controller.abort();detach();}
   };
 }
