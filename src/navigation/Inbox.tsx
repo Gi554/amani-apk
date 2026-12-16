@@ -1,3 +1,4 @@
+import {syncNotices} from '../services/noticeSync';
 import {whileActive} from '../services/whileActive';
 import {usePlayback} from './usePlayback';
 import {useChatVoice,VoiceBlocked} from './useChatVoice';
@@ -21,6 +22,7 @@ import {TalkScreen,ConversationScreen,type ChatQuota,type ChatMessage} from '../
 type Service=ReturnType<typeof createMessaging>&{attachment:ReturnType<typeof createAttachment>};
 type Thread=Awaited<ReturnType<Service['conversations']>>[number];
 type Props={
+  onInbox:(notify:()=>void)=>()=>void;
   connections:ReturnType<typeof createConnections>;startRequests:boolean;
   startGroups:boolean;access:GroupAccess;edit:()=>void;revision:number;
   api:Service;live:ReturnType<typeof createLiveChat>;
@@ -35,7 +37,7 @@ function title(thread:Thread,user:string){
   return thread.name||(others.length===1&&others[0]?.name)||'Conversation';
 }
 
-export function Inbox({connections,startRequests,live,startGroups,access,edit,revision,api,profile,tab,help,directory,agenda}:Props){
+export function Inbox({onInbox,connections,startRequests,live,startGroups,access,edit,revision,api,profile,tab,help,directory,agenda}:Props){
   const [drafts]=useState(draftVault.current);
   const [showRequests,setShowRequests]=useState(startRequests);
   const [showGroups,setShowGroups]=useState(startGroups);
@@ -46,24 +48,30 @@ export function Inbox({connections,startRequests,live,startGroups,access,edit,re
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState<string|null>(null);
   const [attempt,retry]=useState(0);
+  const covered=useContext(VoiceBlocked);
   useEffect(()=>{
-    if(thread)return;
-    const c=new AbortController();
-    setLoading(true);
-    setError(null);
-    setVisibleName('');
-    Promise.all([profile(c.signal),api.conversations(c.signal)]).then(([p,items])=>{
-      if(c.signal.aborted)return;
-      if(!p.userId)throw Error('missing-user');
-      drafts.select(p.userId);
-      setUser(p.userId);
-      setVisibleName(p.displayName);
-      setThreads(items);
-    }).catch(()=>{
-      if(!c.signal.aborted)setError('Impossible de charger les conversations.');
-    }).finally(()=>{if(!c.signal.aborted)setLoading(false);});
-    return ()=>c.abort();
-  },[thread,api,profile,attempt,revision]);
+    if(thread||covered||showGroups)return;
+    return whileActive(AppState,()=>{
+      setLoading(true);setError(null);setVisibleName('');
+      let identity:Awaited<ReturnType<typeof profile>>|undefined;
+      // Requests need the account id, but only the visible list needs live updates.
+      const watch=syncNotices(showRequests?()=>()=>{}:onInbox,async signal=>{
+        const [p,items]=await Promise.all([identity??profile(signal),
+          showRequests?Promise.resolve([]):api.conversations(signal)]);
+        if(!p.userId)throw Error('missing-user');
+        identity=p;
+        return {userId:p.userId,name:p.displayName,items};
+      },result=>{
+        drafts.select(result.userId);
+        setUser(result.userId);setVisibleName(result.name);
+        if(!showRequests)setThreads(result.items);
+        setLoading(false);setError(null);
+      },()=>{
+        setError('Impossible de charger les conversations.');setLoading(false);
+      },()=>false);
+      return watch.stop;
+    });
+  },[thread,covered,showGroups,showRequests,api,profile,attempt,revision,drafts,onInbox]);
   if(thread)return <Chat connections={connections} key={thread.id} drafts={drafts} live={live} thread={thread} api={api} user={user} back={()=>open(undefined)}
     help={help} directory={directory}/>;
   if(showRequests)return <Requests service={connections} me={user} tab={tab} directory={directory} help={help}

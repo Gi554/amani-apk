@@ -3,13 +3,14 @@ type Get = (path:string, signal?:AbortSignal) => Promise<Reply>;
 type Events = 'connected'|'disconnected'|'message.created'|'message.read'|'chat.limit_reached'|'unavailable';
 type Socket = Pick<WebSocket,'onopen'|'onmessage'|'onclose'|'onerror'|'close'>;
 type Connect = (url:string)=>Socket;
+type PatientEvents={wake:()=>void;notice:()=>void;acknowledged:(id:number)=>void;inbox:()=>void};
 
 /** REST remains the source of truth. Refresh history on connection or a message event. */
 function createFeed(get:Get,origin:string,connect:Connect=url=>new WebSocket(url)){
   const base=new URL(origin);
   if(base.protocol!=='https:' || base.username || base.password || base.pathname!=='/' ||
      base.search || base.hash) throw new Error('invalid-origin');
-  return function subscribe(id:string|null,notify:(event:Events)=>void,wake?:()=>void,notice?:()=>void,acknowledged?:(id:number)=>void){
+  return function subscribe(id:string|null,notify:(event:Events)=>void,patient?:PatientEvents){
     if(id!==null&&!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)) throw new Error('invalid-conversation');
     let stopped=false;
     let failures=0;
@@ -53,11 +54,15 @@ function createFeed(get:Get,origin:string,connect:Connect=url=>new WebSocket(url
           let frame;
           try{frame=JSON.parse(event.data);}catch{return;}
           if(id===null){
-            if(frame?.type==='notification.created')notice?.();
-            if(frame?.type==='distress.acknowledged'&&Number.isSafeInteger(frame.alert_id)&&frame.alert_id>0){
-              acknowledged?.(frame.alert_id);
+            if(frame?.type==='notification.created')patient?.notice();
+            if((frame?.type==='message.received'||frame?.type==='message.read')&&
+              typeof frame.conversation_id==='string'&&/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(frame.conversation_id)){
+              patient?.inbox();
             }
-            if(frame?.type==='call.incoming'||frame?.type==='call.ended')wake?.();
+            if(frame?.type==='distress.acknowledged'&&Number.isSafeInteger(frame.alert_id)&&frame.alert_id>0){
+              patient?.acknowledged(frame.alert_id);
+            }
+            if(frame?.type==='call.incoming'||frame?.type==='call.ended')patient?.wake();
             return;
           }
           if(frame?.type==='message.created' && frame.message?.conversation===id) notify('message.created');
@@ -111,10 +116,16 @@ export function createCallEvents(get:Get,origin:string,connect?:Connect){
     alerts.add(fn);
     return ()=>{alerts.delete(fn);};
   }
+  const threads=new Set<()=>void>();
+  function inbox(){threads.forEach(fn=>fn());}
+  function onInbox(fn:()=>void){
+    threads.add(fn);
+    return ()=>{threads.delete(fn);};
+  }
   function listen(wake:()=>void){
     return subscribe(null,event=>{
-      if(event==='connected'){wake();refresh();}
-    },wake,refresh,id=>alerts.forEach(fn=>fn(id)));
+      if(event==='connected'){wake();refresh();inbox();}
+    },{wake,notice:refresh,inbox,acknowledged:id=>alerts.forEach(fn=>fn(id))});
   }
-  return Object.assign(listen,{onNotice,onAcknowledged});
+  return Object.assign(listen,{onNotice,onAcknowledged,onInbox});
 }
