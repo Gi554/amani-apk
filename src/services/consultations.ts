@@ -5,9 +5,12 @@ function parse(value:unknown) {
   const row=value as Record<string,unknown> | null;
   if (!row || typeof row.id!=='number' || !Number.isSafeInteger(row.id) ||
       typeof row.status!=='string' || typeof row.mode!=='string') throw new Error('invalid-consultation');
-  const connection=row.connection_detail as {professional_detail?:{user_id?:number;display_name?:string;current_price?:unknown;price_currency?:unknown}}|null;
+  const connection=row.connection_detail as {professional_id?:unknown;professional_detail?:{user_id?:number;display_name?:string;current_price?:unknown;price_currency?:unknown}}|null;
   const pro=connection?.professional_detail;
   return {
+    professionalId:typeof connection?.professional_id==='number'&&Number.isSafeInteger(connection.professional_id)&&
+      connection.professional_id>0?connection.professional_id:undefined,
+    slotId:typeof row.availability_slot==='number'?row.availability_slot:null,
     receiver:row.payment_required===false&&typeof pro?.user_id==='number'?pro.user_id:undefined,
     professionalName:typeof pro?.display_name==='string'&&!pro.display_name.includes('@')?pro.display_name:undefined,
     id:row.id, status:row.status, mode:row.mode,
@@ -46,9 +49,19 @@ export function canChangeVisit(item:Visit){
     ['REQUESTED','SCHEDULED','CONFIRMED'].includes(item.status);
 }
 
+type MoveSlot={id:number;professional:number;start:string;end:string};
+export function canMoveVisit(item:Visit):item is Visit & {professionalId:number;mode:'AUDIO'|'VIDEO'|'CHAT'}{
+  return canChangeVisit(item)&&item.professionalId!==undefined&&['AUDIO','VIDEO','CHAT'].includes(item.mode);
+}
+export function isAlternative(item:Visit,slot:MoveSlot){
+  return canMoveVisit(item)&&item.professionalId===slot.professional&&slot.id!==item.slotId&&
+    Number.isSafeInteger(slot.id)&&slot.id>0&&Date.parse(slot.start)>Date.now()&&
+    Date.parse(slot.end)>Date.parse(slot.start)&&(!item.date||Date.parse(item.date)!==Date.parse(slot.start));
+}
+
 export function createVisitChanges(agenda:Pick<ReturnType<typeof createConsultations>,'detail'>,post:Post){
   const pending=new Set<number>();
-  async function cancel(item:Visit){
+  async function change(item:Visit,submit:()=>Promise<Visit>){
     if(!canChangeVisit(item))throw Error('invalid-visit');
     if(pending.has(item.id))throw Error('visit-in-progress');
     pending.add(item.id);
@@ -57,15 +70,36 @@ export function createVisitChanges(agenda:Pick<ReturnType<typeof createConsultat
       const live=await agenda.detail(item.id);
       if(live.id!==item.id||live.status!==item.status||live.date!==item.date||
         live.mode!==item.mode||live.minutes!==item.minutes||live.paymentStatus!==item.paymentStatus||
-        live.paymentRequired!==item.paymentRequired)throw Error('visit-changed');
+        live.paymentRequired!==item.paymentRequired||live.slotId!==item.slotId||
+        live.professionalId!==item.professionalId)throw Error('visit-changed');
+      return await submit();
+    }finally{pending.delete(item.id);}
+  }
+  function cancel(item:Visit){
+    return change(item,async()=>{
       const {status,data}=await post(root+item.id+'/cancel/',{});
       if(status!==200)throw Error('visit-unconfirmed');
       const saved=parse(data);
       if(saved.id!==item.id||saved.status!=='CANCELLED')throw Error('visit-unconfirmed');
       return saved;
-    }finally{pending.delete(item.id);}
+    });
   }
-  return {cancel};
+  function reschedule(item:Visit,slot:MoveSlot){
+    return change(item,async()=>{
+      if(!isAlternative(item,slot))throw Error('invalid-slot');
+      const {status,data}=await post(root+item.id+'/reschedule/',{availability_slot:slot.id});
+      const error=(data as {error?:unknown}|null)?.error;
+      if(status===409||(status===400&&
+         (error==='This slot is not available.'||error==='This slot is in the past.')))throw Error('slot-conflict');
+      if(status!==200)throw Error('visit-unconfirmed');
+      const saved=parse(data);
+      if(saved.id!==item.id||saved.slotId!==slot.id||saved.professionalId!==item.professionalId||
+        saved.mode!==item.mode||!saved.date||Date.parse(saved.date)!==Date.parse(slot.start)||
+        !['REQUESTED','CONFIRMED'].includes(saved.status))throw Error('visit-unconfirmed');
+      return saved;
+    });
+  }
+  return {cancel,reschedule};
 }
 
 export function canJoin(item:ReturnType<typeof parse>,now=Date.now()){

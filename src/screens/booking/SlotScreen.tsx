@@ -41,6 +41,7 @@ const modes: readonly { value: ConsultationMode; label: string; hint: string }[]
 
 export interface SlotScreenProps {
   professionalName: string;
+  rescheduleMode?: ConsultationMode;
   price: string | null;
   currency: string | null;
   /** Créneaux libres et à venir, du plus proche au plus lointain. */
@@ -57,6 +58,7 @@ export interface SlotScreenProps {
 
 export function SlotScreen({
   professionalName,
+  rescheduleMode,
   price,
   currency,
   slots,
@@ -70,7 +72,8 @@ export function SlotScreen({
 }: SlotScreenProps) {
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [pickedSlot, setPickedSlot] = useState<string | null>(null);
-  const [mode, setMode] = useState<ConsultationMode>('VIDEO');
+  const [chosenMode, setMode] = useState<ConsultationMode>('VIDEO');
+  const mode = rescheduleMode ?? chosenMode;
 
   const days = useMemo(() => {
     const groups = new Map<string, BookingSlot[]>();
@@ -94,7 +97,7 @@ export function SlotScreen({
       <Band color="rose" top grow={!ready}>
         <TopBar onBack={onBack} />
         <AmaniText variant="title" style={{ marginBottom: spacing.xs }}>
-          Quand, et comment ?
+          {rescheduleMode ? 'Choisir un autre horaire' : 'Quand, et comment ?'}
         </AmaniText>
         <AmaniText style={{ marginBottom: spacing.md }}>avec {professionalName}</AmaniText>
         {loading ? (
@@ -116,8 +119,9 @@ export function SlotScreen({
           />
         ) : (
           <AmaniText variant="reading">
-            Aucun créneau n’est ouvert pour le moment. Revenez dans quelques jours, ou choisissez
-            une autre personne.
+            {rescheduleMode
+              ? 'Aucun autre créneau disponible. Votre rendez-vous reste inchangé.'
+              : 'Aucun créneau n’est ouvert pour le moment. Revenez dans quelques jours, ou choisissez une autre personne.'}
           </AmaniText>
         )}
       </Band>
@@ -135,18 +139,26 @@ export function SlotScreen({
           <AmaniText variant="caption" color="inkMuted" style={{ marginTop: spacing.xs }}>
             À l’heure de votre téléphone.
           </AmaniText>
-          <AmaniText variant="label" style={{ marginTop: spacing.lg, marginBottom: spacing.xs }}>
-            Façon de se parler
-          </AmaniText>
-          <ChipGroup
-            accessibilityLabel="Façon de se parler"
-            options={modes}
-            selected={[mode]}
-            onToggle={setMode}
-          />
-          <AmaniText variant="caption" color="inkMuted" style={{ marginTop: spacing.xs }}>
-            {modes.find(({ value }) => value === mode)?.hint}
-          </AmaniText>
+          {rescheduleMode ? (
+            <AmaniText style={{ marginTop: spacing.lg }}>
+              Format inchangé · {modeLabel(rescheduleMode)}
+            </AmaniText>
+          ) : (
+            <>
+              <AmaniText variant="label" style={{ marginTop: spacing.lg, marginBottom: spacing.xs }}>
+                Façon de se parler
+              </AmaniText>
+              <ChipGroup
+                accessibilityLabel="Façon de se parler"
+                options={modes}
+                selected={[mode]}
+                onToggle={setMode}
+              />
+              <AmaniText variant="caption" color="inkMuted" style={{ marginTop: spacing.xs }}>
+                {modes.find(({ value }) => value === mode)?.hint}
+              </AmaniText>
+            </>
+          )}
           <View style={{ flexGrow: 1, minHeight: spacing.lg }} />
           {slot ? (
             <View style={{ marginBottom: spacing.md }}>
@@ -157,10 +169,10 @@ export function SlotScreen({
                     label: modeLabel(mode),
                     value: `${minutesBetween(slot.start, slot.end)} min`,
                   },
-                  {
+                  ...(rescheduleMode ? [] : [{
                     label: 'Prix',
                     value: price && !isFree(price) ? formatPrice(price, currency) : 'Gratuit',
-                  },
+                  }]),
                 ]}
               />
             </View>
@@ -173,7 +185,7 @@ export function SlotScreen({
             />
           ) : null}
           <Button
-            label={slot ? 'Demander ce moment' : 'Choisissez une heure'}
+            label={!slot ? 'Choisissez une heure' : rescheduleMode ? 'Déplacer le rendez-vous' : 'Demander ce moment'}
             disabled={!slot}
             loading={submitting}
             onPress={() => slot && onSubmit({ slot, mode })}
