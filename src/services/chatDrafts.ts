@@ -3,7 +3,7 @@ type Store={
   setItemAsync(key:string,value:string):Promise<void>;
   deleteItemAsync(key:string):Promise<void>;
 };
-type Draft={text:string;at:number};
+type Draft={text:string;at:number;uncertain?:boolean};
 const ttl=24*60*60*1000;
 const valid=(d:Draft,now:number)=>typeof d?.text==='string'&&!!d.text.trim()&&
   Number.isSafeInteger(d.at)&&d.at<=now&&now-d.at<ttl;
@@ -25,7 +25,7 @@ export function createChatDrafts(save?:(value:string|null)=>void,raw?:string|nul
       if(typeof data.owner!=='string'||!data.owner||!Array.isArray(data.rows))throw Error();
       owner=data.owner;
       for(const [id,d] of data.rows){
-        if(typeof id==='string'&&id&&valid(d,Date.now()))values.set(id,{text:d.text,at:d.at});
+        if(typeof id==='string'&&id&&valid(d,Date.now()))values.set(id,{text:d.text,at:d.at,uncertain:d.uncertain===true||undefined});
       }
       if(data.rows.length!==values.size||!values.size)persist();
     }catch{values.clear();owner='';persist();}
@@ -45,9 +45,31 @@ export function createChatDrafts(save?:(value:string|null)=>void,raw?:string|nul
       if(!user||user!==owner||!id)return;
       if(text.trim()){
         if(values.get(id)?.text===text)return;
-        values.set(id,{text,at:Date.now()});
+        const previous=values.get(id);
+        const uncertain=previous?.text.trim()===text.trim()?previous.uncertain:undefined;
+        values.set(id,{text,at:Date.now(),uncertain});
       }else if(!values.delete(id))return;
       persist();
+    },
+    async prepare(user:string,id:string,text:string,confirm:()=>Promise<boolean>,
+      flush:()=>Promise<void>,active:()=>boolean){
+      const draft=values.get(id);
+      const matches=()=>!!user&&owner===user&&values.get(id)===draft&&active();
+      if(!draft||!valid(draft,Date.now())||draft.text.trim()!==text.trim()||!matches())return false;
+      if(draft.uncertain&&(!await confirm()||!matches()))return false;
+      const previous=draft.uncertain;
+      draft.uncertain=true;
+      persist();
+      await flush();
+      if(matches())return true;
+      if(values.get(id)===draft){draft.uncertain=previous;persist();}
+      return false;
+    },
+    refused(user:string,id:string,text:string){
+      const d=values.get(id);
+      if(user&&user===owner&&d?.uncertain&&d.text.trim()===text.trim()){
+        delete d.uncertain;persist();
+      }
     },
     sent(user:string,id:string,text:string){
       if(user&&user===owner&&values.get(id)?.text.trim()===text.trim()){

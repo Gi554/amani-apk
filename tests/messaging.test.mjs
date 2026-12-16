@@ -22,6 +22,12 @@ test('text send excludes client sender and checks quota errors',async()=>{
   await assert.rejects(service.send(id,' Hi '),/chat-limit-reached/);
   await assert.rejects(service.send(id,'  '),/empty-message/);
 });
+test('a mismatched message receipt cannot clear a text draft',async()=>{
+  for(const patch of [{type:'FILE'},{content:'Other'},{sender_id:2},{sender_id:null}]){
+    const service=createMessaging(null,async()=>({status:201,data:{...msg,...patch}}));
+    await assert.rejects(service.send(id,'Hi','1'),/unconfirmed-text/);
+  }
+});
 test('double tap sends once',async()=>{
   let count=0;
   const service=createMessaging(null,async()=>{count++;return {status:201,data:msg}});

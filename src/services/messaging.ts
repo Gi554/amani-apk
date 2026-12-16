@@ -99,7 +99,7 @@ export function createMessaging(get:Get,post:Post) {
     return [...unique.values()].reverse();
   }
   const pending=new Set<string>();
-  async function send(id:string,input:string|SelectedFile) {
+  async function send(id:string,input:string|SelectedFile,expectedSender?:string) {
     const content=typeof input==='string'?input.trim():null;
     if (content==='') throw new Error('empty-message');
     const conversation=uuid(id);
@@ -112,6 +112,8 @@ export function createMessaging(get:Get,post:Post) {
       if (reply.status===403 && data?.code==='CHAT_LIMIT_REACHED') throw new Error('chat-limit-reached');
       if (reply.status!==201) throw new Error('send-failed');
       const saved=message(reply.data,id);
+      if(content!==null&&(saved.type!=='TEXT'||saved.content.trim()!==content||
+        (expectedSender!==undefined&&saved.senderId!==expectedSender)))throw Error('unconfirmed-text');
       if(upload && (saved.type!==upload.kind||typeof data?.file!=='string'||!data.file))throw Error('unconfirmed-file');
       return saved;
     } finally { pending.delete(id); }
