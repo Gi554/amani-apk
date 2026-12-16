@@ -1,27 +1,53 @@
-import Svg, { G, Path, Rect } from 'react-native-svg';
+import type { Animated } from 'react-native';
+import { G, Path, Rect } from 'react-native-svg';
+import { useCycle } from '../../animations/useAmbient';
 import { illustrationColors as c, useTheme } from '../../theme';
+import { Face, Layer, Stage } from './friends/Stage';
 
-/** Un téléphone qui vibre, avec les ondes du logo. Décoratif. */
+const box = [280, 240] as const;
+
+/** Deux petites vibrations, puis une longue pause. */
+const buzz = (cycle: Animated.Value) => ({
+  transform: [
+    {
+      rotate: cycle.interpolate({
+        inputRange: [0, 0.5, 0.53, 0.56, 0.59, 0.62, 0.65, 1],
+        outputRange: ['0deg', '0deg', '-4deg', '4deg', '-3deg', '3deg', '0deg', '0deg'],
+      }),
+    },
+  ],
+});
+
+/** Un téléphone qui vibre et attend un code, avec les ondes du logo. Décoratif. */
 export function PhoneIllustration({ width = 260 }: { width?: number }) {
-  const { colors } = useTheme();
+  const { scheme } = useTheme();
+  const cycle = useCycle(4200);
+  const near = scheme === 'dark' ? c.orchid : c.violet;
   return (
-    <Svg width={width} height={(width * 200) / 240} viewBox="0 0 240 200" accessible={false}>
-      <Rect x={74} y={20} width={96} height={164} rx={20} fill={colors.ink} />
-      <Rect x={84} y={32} width={76} height={136} rx={9} fill={c.mango} />
-      <Path
-        d="M106 100L118 114L142 84"
-        fill="none"
-        stroke={c.ink}
-        strokeWidth={9}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <G fill="none" strokeLinecap="round" strokeWidth={10}>
-        <Path stroke={colors.accent} d="M54 78C46 94 46 110 54 126" />
-        <Path stroke={c.orchid} d="M32 88C28 98 28 106 32 116" />
-        <Path stroke={colors.accent} d="M190 78C198 94 198 110 190 126" />
-        <Path stroke={c.orchid} d="M212 88C216 98 216 106 212 116" />
-      </G>
-    </Svg>
+    <Stage width={width} box={box}>
+      <Layer box={box}>
+        <G fill="none" strokeLinecap="round" strokeWidth={10}>
+          <Path stroke={near} d="M60 92C50 112 50 132 60 152M220 92C230 112 230 132 220 152" />
+          <Path
+            stroke={scheme === 'dark' ? c.lilac : c.white}
+            d="M36 104C30 116 30 128 36 140M244 104C250 116 250 128 244 140"
+          />
+        </G>
+      </Layer>
+      <Layer box={box} style={buzz(cycle)}>
+        <Rect x={82} y={14} width={116} height={212} rx={26} fill={c.violetDeep} />
+        <Rect x={93} y={27} width={94} height={186} rx={15} fill={c.lavender} />
+        <Path d="M128 38H152" stroke={c.lilac} strokeWidth={6} strokeLinecap="round" />
+        <Face x={140} y={92} />
+        <Rect x={104} y={138} width={72} height={58} rx={14} fill={c.violet} />
+        {/* Un code à taper : rien n'est encore validé. */}
+        <Path
+          d="M122 167H122.1M140 167H140.1M158 167H158.1"
+          stroke={c.white}
+          strokeWidth={11}
+          strokeLinecap="round"
+        />
+      </Layer>
+    </Stage>
   );
 }

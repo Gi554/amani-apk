@@ -2,8 +2,8 @@ import {AppState} from 'react-native';
 import {paymentResume} from '../services/paymentResume';
 import * as store from 'expo-secure-store';
 import {useEffect,useRef,useState} from 'react';
-import {PaymentPendingScreen,PaymentScreen,type PaymentNetwork} from '../screens/booking';
-import {AmaniText,Band,Button,Screen,formatPrice} from '../components';
+import {PaymentPendingScreen,PaymentScreen,PaymentStatusScreen,type PaymentNetwork} from '../screens/booking';
+import {formatPrice} from '../components';
 import {createPaymentAttempt,paymentQuote,type Stage,type Recovery} from '../services/paymentAttempt';
 import type {createMobileMoney} from '../services/mobileMoney';
 import type {createConsultations} from '../services/consultations';
@@ -65,32 +65,13 @@ export function PaymentFlow({visible,history,item,gateway,agenda,back,busy}:Prop
       else show('unknown');
     }finally{pending.current=false;setWorking(false);busy(false);}
   }
-  if(stage==='checking'||stage==='unknown')return <Screen><Band top bottom grow>
-    <AmaniText variant="heading">{stage==='checking'?'Vérification du paiement…':
-      'Paiement non confirmé. Ne payez pas une deuxième fois. Consultez vos paiements ou vérifiez à nouveau dans quelques minutes.'}</AmaniText>
-    {stage==='unknown'&&<Button label="Vérifier à nouveau" loading={working} onPress={()=>void run()}/>}
-    <Button label="Retour à l’agenda" onPress={leave} disabled={working}/>
-  </Band></Screen>;
-  if(stage==='refused'||stage==='unavailable')return <Screen><Band top bottom grow>
-    <AmaniText variant="heading">{stage==='refused'?'La demande de paiement n’a pas été acceptée. Aucun paiement n’a été lancé.':
-      'Impossible de vérifier l’état du paiement. Vérifiez votre connexion, puis réessayez.'}</AmaniText>
-    <Button label="Réessayer" loading={working} onPress={()=>void run()}/>
-    <Button label="Retour à l’agenda" onPress={leave} disabled={working}/>
-  </Band></Screen>;
-  if(stage==='pending'&&resumed)return <Screen><Band top bottom grow>
-    <AmaniText variant="heading">Un paiement est déjà en attente pour ce rendez-vous.</AmaniText>
-    <AmaniText>Ne payez pas une deuxième fois. Vous pouvez vérifier le résultat ici ou revenir plus tard.</AmaniText>
-    <Button label="Vérifier le paiement" loading={working} onPress={()=>void run()}/>
-    <Button label="Retour à l’agenda" onPress={leave} disabled={working}/>
-  </Band></Screen>;
-  if(stage==='pending'&&quote)return <PaymentPendingScreen amount={formatPrice(quote.price,quote.currency)}
+  if(stage==='pending'&&!resumed&&quote)return <PaymentPendingScreen amount={formatPrice(quote.price,quote.currency)}
     onCheck={()=>void run()} checking={working} onLater={leave}/>;
   if(stage==='form'&&quote)return <PaymentScreen {...quote} professionalName={item.professionalName||'Spécialiste'}
     date={item.date} submitting={working} error={invalid?'invalid-phone':null} onSubmit={run} onLater={leave} onBack={leave}/>;
-  const message=stage==='paid'?'Le paiement est confirmé dans votre agenda.':
-    stage==='changed'?'Les informations du rendez-vous ont changé. Aucune demande de paiement n’a été envoyée.':
-    stage==='failed'?'Le paiement a été refusé. Vérifiez votre historique avant de réessayer.':
-    'Paiement non confirmé. Vérifiez votre historique et vos messages Mobile Money avant de recommencer.';
-  return <Screen><Band top bottom grow><AmaniText variant="heading">{message}</AmaniText>
-    <Button label="Retour à l’agenda" onPress={leave}/></Band></Screen>;
+  // Without a valid price, a form or a pending payment cannot be shown: never suggest paying again.
+  const status=stage==='pending'&&resumed?'waiting':stage==='form'||stage==='pending'?'unknown':stage;
+  // run() without input only reads the current state. It never starts a payment.
+  return <PaymentStatusScreen status={status} busy={working} onAgenda={leave}
+    onRetry={stage==='form'||stage==='changed'||stage==='failed'||stage==='paid'?undefined:()=>void run()}/>;
 }
