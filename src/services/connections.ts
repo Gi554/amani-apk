@@ -13,6 +13,8 @@ function parse(value:unknown){
   const name=[pro?.first_name,pro?.last_name].filter(v=>typeof v==='string'&&!v.includes('@')).join(' ').trim();
   return {id:row.id,professional:row.professional_id,user:valid(pro?.user_id)?pro.user_id:null,
     name:name||'Spécialiste',photoUrl:null,status:row.status,active:row.is_active,
+    role:pro?.role,chatMode:pro?.chat_mode,
+    slug:typeof pro?.slug==='string'&&/^[a-zA-Z0-9_-]+$/.test(pro.slug)&&pro.public_profile_enabled!==false?pro.slug:null,
     date:new Date(row.created_at).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})};
 }
 async function pages(get:Get,path:string,signal?:AbortSignal){
@@ -91,7 +93,12 @@ export function createConnections(get:Get,post:Post){
     if(!/^[1-9]\d*$/.test(user))return 'unknown';
     const links=(await list(signal)).filter(item=>item.active&&String(item.user)===user);
     if(links.some(item=>item.status==='EMERGENCY'))return 'help';
-    if(links.length===1&&['ACCEPTED','SYSTEM_LINKED'].includes(links[0]!.status))return 'directory';
+    const link=links[0];
+    if(links.length===1&&link&&['ACCEPTED','SYSTEM_LINKED'].includes(link.status)){
+      if(link.role==='PROFESSIONAL'&&link.slug)return {kind:'consultation',slug:link.slug} as const;
+      if(link.role==='VOLUNTEER'&&link.chatMode==='FREE')return 'free';
+      return 'directory';
+    }
     return 'unknown';
   }
   return {list,request,change,discussion,hasActiveLink,continuation};
