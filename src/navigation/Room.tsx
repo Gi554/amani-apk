@@ -202,12 +202,12 @@ export function Room({session,api,exit,onBack,profile}:Props){
     objectFit="cover" style={{flex:1,width:'100%'}}/>:undefined;
   if(interrupted)return <CallInterruptedScreen professionalName={name} onClose={quit} onHelp={help}
     busy={busy} unanswered={!answered.current} onEndForBoth={active.current&&answered.current?backForBoth:undefined}/>;
-  if(joined)return <CallScreen {...controls} status={status} professionalName={name} photoUrl={null}
+  if(joined)return <CallScreen {...controls} status={status} professionalName={name} photoUrl={visit?.photoUrl??null}
     remoteVideo={image(remote)} localVideo={image(media.video,true)} elapsedMinutes={minutes}
     plannedMinutes={visit?.minutes??undefined} onEnd={back} onHelp={help}/>;
   if(ring)return <IncomingCallScreen callerName={name} photoUrl={null} video={video}
     onAccept={join} onDecline={back} busy={busy}/>;
-  return <WaitingRoomScreen {...controls} professionalName={name} displayName={display||'…'}
+  return <WaitingRoomScreen {...controls} professionalName={name} photoUrl={visit?.photoUrl??null} displayName={display||'…'}
     time={new Date(visit!.date!).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}
     preview={image(media.video,true)} onEnter={join} onBack={back} onHelp={help}
     connecting={busy||(!display&&!error)} error={error}/>;

@@ -1,11 +1,13 @@
 type Reply = {status:number; data:unknown};
 type Get = (path:string, signal?:AbortSignal) => Promise<Reply>;
+/** Adresse utilisable d'une vraie photo, ou `null`. Voir `photoUrl`. */
+type Photo = (source:unknown) => string|null;
 const root = '/api/consultations/';
-function parse(value:unknown) {
+function parse(value:unknown,photo:Photo=()=>null) {
   const row=value as Record<string,unknown> | null;
   if (!row || typeof row.id!=='number' || !Number.isSafeInteger(row.id) ||
       typeof row.status!=='string' || typeof row.mode!=='string') throw new Error('invalid-consultation');
-  const connection=row.connection_detail as {professional_id?:unknown;professional_detail?:{user_id?:number;display_name?:string;current_price?:unknown;price_currency?:unknown}}|null;
+  const connection=row.connection_detail as {professional_id?:unknown;professional_detail?:{user_id?:number;display_name?:string;avatar_url?:unknown;current_price?:unknown;price_currency?:unknown}}|null;
   const pro=connection?.professional_detail;
   return {
     professionalId:typeof connection?.professional_id==='number'&&Number.isSafeInteger(connection.professional_id)&&
@@ -13,6 +15,7 @@ function parse(value:unknown) {
     slotId:typeof row.availability_slot==='number'?row.availability_slot:null,
     receiver:row.payment_required===false&&typeof pro?.user_id==='number'?pro.user_id:undefined,
     professionalName:typeof pro?.display_name==='string'&&!pro.display_name.includes('@')?pro.display_name:undefined,
+    photoUrl:photo(pro?.avatar_url),
     id:row.id, status:row.status, mode:row.mode,
     date:typeof row.scheduled_for==='string' ? row.scheduled_for : null,
     minutes:typeof row.duration_minutes==='number' ? row.duration_minutes : null,
@@ -22,19 +25,20 @@ function parse(value:unknown) {
     paymentRequired:row.payment_required===true,
   };
 }
-export function createConsultations(get:Get) {
+/** Sans `photo`, aucune photo n'est retenue. */
+export function createConsultations(get:Get,photo?:Photo) {
   async function list(signal?:AbortSignal) {
     const {status,data} = await get(root,signal);
     const rows=Array.isArray(data) ? data : (data as {results?:unknown}|null)?.results;
     if (status!==200 || !Array.isArray(rows)) throw new Error('agenda-unavailable');
-    return rows.map(parse);
+    return rows.map(row=>parse(row,photo));
   }
   async function detail(id:number,signal?:AbortSignal) {
     if (!Number.isSafeInteger(id) || id<=0) throw new Error('invalid-id');
     const {status,data}=await get(root+id+'/',signal);
     if (status===404) throw new Error('consultation-not-found');
     if (status!==200) throw new Error('consultation-unavailable');
-    const row=parse(data);
+    const row=parse(data,photo);
     if (row.id!==id) throw new Error('invalid-consultation');
     return row;
   }

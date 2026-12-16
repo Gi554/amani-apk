@@ -14,6 +14,7 @@ import {moment} from '../screens/booking/format';
 import {spacing} from '../theme';
 import {createAvailability} from '../services/availability';
 import {createBooking} from '../services/booking';
+import {photoUrl} from '../services/photoUrl';
 import type {createDirectory} from '../services/directory';
 import type {createConsultations} from '../services/consultations';
 
@@ -28,16 +29,7 @@ export type Visit =
 
 export function createVisits(directory:ReturnType<typeof createDirectory>,agenda:ReturnType<typeof createConsultations>,
   read:Parameters<typeof createAvailability>[0],write:Parameters<typeof createBooking>[0],origin:string,gateway?:ReturnType<typeof createMobileMoney>){
-  const adapt=(p:Awaited<ReturnType<typeof directory.detail>>):DirectoryProfile=>{
-    let photoUrl=null;
-    if(p.avatarUrl){
-      try{
-        const url=new URL(p.avatarUrl,origin);
-        if(url.origin===origin&&!url.username&&!url.password)photoUrl=url.href;
-      }catch{/* initials */}
-    }
-    return {...p,photoUrl};
-  };
+  const adapt=(p:Awaited<ReturnType<typeof directory.detail>>):DirectoryProfile=>({...p,photoUrl:photoUrl(p.avatarUrl,origin)});
   return {
     list:async(s:AbortSignal)=>(await directory.list(s)).map(adapt),
     detail:async(slug:string,s:AbortSignal)=>adapt(await directory.detail(slug,s)),
@@ -160,7 +152,7 @@ export function VisitFlow(props:Props){
   if(route.kind==='move'){
     const item=route.item;
     if(!canMoveVisit(item))return <Screen><Band top bottom grow><Button label="Retour" onPress={back}/></Band></Screen>;
-    return <SlotScreen professionalName={item.professionalName||'votre spécialiste'} price={item.price}
+    return <SlotScreen professionalName={item.professionalName||'votre spécialiste'} photoUrl={item.photoUrl} price={item.price}
       currency={item.currency} rescheduleMode={item.mode} slots={data?.slots??[]} loading={loading}
       loadError={error} onRetry={onRetry} error={reason} submitting={sending} onBack={back}
       onSubmit={({slot})=>{
@@ -188,7 +180,7 @@ export function VisitFlow(props:Props){
         setReason(code==='slot-conflict'||code==='booking-forbidden'?code:'check-agenda');
       }finally{props.busy(false);setSending(false);}
     }
-    return <SlotScreen professionalName={route.person.name} price={route.person.price} currency={route.person.currency}
+    return <SlotScreen professionalName={route.person.name} photoUrl={route.person.photoUrl} price={route.person.price} currency={route.person.currency}
       slots={data?.slots??[]} loading={loading} loadError={error} onRetry={onRetry} error={reason}
       submitting={sending} onBack={back} onSubmit={({slot,mode})=>Alert.alert('Demande de test',
         'Cette action envoie une demande au serveur de test. Aucun paiement ne sera déclenché.',
