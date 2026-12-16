@@ -180,7 +180,7 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
     setStack(old=>old.at(-2)?.kind==='profile'?old.slice(0,-1):[]);
   }}/>;
   return <>
-    {canResume?<VoiceBlocked.Provider value={!!top||hidden}><PatientDashboard trackTab={resumeTab.track} deviceLock={prefs.lock} requests={!!target.requests} discreet={prefs.discreet} groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
+    {canResume?<VoiceBlocked.Provider value={!!top||hidden}><PatientDashboard onInbox={callEvents.onInbox} trackTab={resumeTab.track} deviceLock={prefs.lock} requests={!!target.requests} discreet={prefs.discreet} groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
       onAccount={()=>push({kind:'account'})} onTalk={home} onHelp={()=>push({kind:'help'})}/></VoiceBlocked.Provider>:
     <OnboardingFlow language={prefs.language} onLanguage={selectLanguage} skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}

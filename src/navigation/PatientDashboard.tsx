@@ -41,7 +41,7 @@ export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<R
     tests:createQuestionnaires(get,post)
   };
 }
-type Props={discreet:boolean;deviceLock:boolean;trackTab:()=>((route:string,locked:boolean)=>void);
+type Props={onInbox:(notify:()=>void)=>()=>void;discreet:boolean;deviceLock:boolean;trackTab:()=>((route:string,locked:boolean)=>void);
   requests:boolean;groups:boolean;revision:number;edit:()=>void;
   data:ReturnType<typeof createDashboard>;
   profile:(signal?:AbortSignal)=>Promise<{displayName:string;usesPseudonym:boolean;userId?:string}>;
@@ -63,7 +63,7 @@ function nextAppointment(rows:Awaited<ReturnType<Props['data']['consultations'][
     details:[row.mode==='VIDEO'?'Vidéo':row.mode==='AUDIO'?'Audio':'Chat',row.minutes && row.minutes+' min'].filter(Boolean).join(' · ')};
 }
 
-export function PatientDashboard({trackTab,deviceLock,requests,discreet,groups,revision,edit,data,profile,onAccount,onHelp,onTalk,start,onAgenda}:Props){
+export function PatientDashboard({onInbox,trackTab,deviceLock,requests,discreet,groups,revision,edit,data,profile,onAccount,onHelp,onTalk,start,onAgenda}:Props){
   const [route,setRoute]=useState<Route>(start);
   const [remember]=useState(trackTab);
   useEffect(()=>{remember(route,deviceLock);},[remember,route,deviceLock]);
@@ -220,7 +220,7 @@ export function PatientDashboard({trackTab,deviceLock,requests,discreet,groups,r
     onOpen={id=>write(pages?.find(p=>p.id===id)??savedPage.current)} loading={!pages&&!pageFailed}
     error={pageFailed?'Chargement des pages impossible.':null} onRetry={()=>retryPages(n=>n+1)}/>;
   if(route==='write')return <PageEditorScreen page={page} onBack={back} onSave={savePage} saving={saving} error={error}/>;
-  if(route==='talk')return <Inbox connections={data.connections} startRequests={requests} live={data.live} startGroups={groups&&start==='talk'} access={data.groups} edit={edit} revision={revision} api={data.messages} profile={profile} tab={tab} help={onHelp} directory={onTalk} agenda={onAgenda}/>
+  if(route==='talk')return <Inbox onInbox={onInbox} connections={data.connections} startRequests={requests} live={data.live} startGroups={groups&&start==='talk'} access={data.groups} edit={edit} revision={revision} api={data.messages} profile={profile} tab={tab} help={onHelp} directory={onTalk} agenda={onAgenda}/>
   if(route==='breathe')return <BreatheFlow library={data.library} tab={tab} help={onHelp} write={()=>write()}/>;
   if(route==='tests')return <QuestionnaireFlow visibility={data.visibility} tests={data.tests} back={back} tab={tab} help={onHelp} talk={onTalk} write={()=>write()}/>;
   return <HomeScreen displayName={name} appointment={appointment} voice={current??null} discreet={discreet}
