@@ -51,6 +51,7 @@ import { createPatientSession } from '../services/patientSession';
 import { createSessionVault } from '../services/sessionVault';
 import { createPatientProfile } from '../services/patientProfile';
 import { createApi } from '../api/http';
+import {previewMobileMoney} from '../services/mobileMoney';
 import * as SecureStore from 'expo-secure-store';
 
 const origin = 'https://api-test.amanibj.com';
@@ -76,8 +77,9 @@ const dashboard=createDashboard(
   path=>session.write(token=>api.delete(path,{token}))
 );
 
+const gateway=previewMobileMoney(origin,process.env.EXPO_PUBLIC_AMANI_FEEXPAY_PREVIEW,write('post'));
 const visits=createVisits(directory,dashboard.consultations,
-  (path,signal)=>session.read(token=>api.get(path,{signal,token})),write('post'),origin);
+  (path,signal)=>session.read(token=>api.get(path,{signal,token})),write('post'),origin,gateway);
 const readPatient=(path:string,signal?:AbortSignal)=>session.read(token=>api.get(path,{signal,token}));
 const notices=createNotifications(readPatient,write('post'));
 const preferences=createPreferences(readPatient,write('patch'));
