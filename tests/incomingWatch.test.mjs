@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {watchIncoming} from '../src/services/incomingWatch.ts';
+import {createCalls} from '../src/services/calls.ts';
 import {createCallEvents} from '../src/services/liveChat.ts';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const ring={caller:1,receiver:2,status:'pending'};
@@ -50,4 +51,24 @@ test('no late presentation after leaving the foreground',async()=>{
   const stop=watchIncoming(()=>pending.promise,()=>()=>{},item=>seen.push(item));
   stop();pending.resolve([ring]);await tick();
   assert.deepEqual(seen,[]);
+});
+
+test('a declined call does not ring again while the server records it, unless that fails',async()=>{
+  const id='11111111-1111-4111-8111-111111111111';
+  const row={id,status:'pending',call_type:'audio',caller:1,receiver:2};
+  for(const status of [200,503]){
+    const reply=Promise.withResolvers(),seen=[];
+    const calls=createCalls(async()=>({status:200,data:[row]}),()=>reply.promise);
+    const declining=calls.action(id,'reject');
+    const watch=()=>watchIncoming(calls.incoming,()=>()=>{},item=>seen.push(item.id));
+    let stop=watch();
+    await tick();stop();
+    assert.deepEqual(seen,[]);
+    reply.resolve({status,data:{...row,status:'rejected'}});
+    if(status===200)await declining;
+    else await assert.rejects(declining,/call-action-failed/);
+    stop=watch();
+    await tick();stop();
+    assert.deepEqual(seen,status===200?[]:[id]);
+  }
 });
