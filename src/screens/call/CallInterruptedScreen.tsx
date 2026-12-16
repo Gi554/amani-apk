@@ -27,7 +27,7 @@ export function CallInterruptedScreen({
 }: CallInterruptedScreenProps) {
   return (
     <Screen darkTop animated={false}>
-      <Band color="night" top bottom grow>
+      <Band color="night" tone="call" top bottom grow>
         <TopBar right={<HelpButton onPress={onHelp} />} />
         <View style={{ flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.xl }}>
           <AmaniText variant="title" accessibilityLiveRegion="assertive">

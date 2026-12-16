@@ -15,7 +15,7 @@ import {
   TextLink,
   TopBar,
 } from '../../components';
-import { moodBands, spacing } from '../../theme';
+import { spacing } from '../../theme';
 import { longDate } from './dates';
 import { ScaleInput } from './ScaleInput';
 import { ShareConsentSheet } from './ShareConsentSheet';
@@ -112,12 +112,12 @@ export function CheckInScreen({
   if (!words) {
     return (
       <Screen>
-        <Band color={moodBands[values.mood]} top grow>
+        <Band top>
           <TopBar onBack={leave} caption={capitalize(longDate(date))} />
           <AmaniText
             variant="title"
             accessibilityLiveRegion="polite"
-            style={{ marginTop: 'auto', marginBottom: spacing.sm }}
+            style={{ marginBottom: spacing.sm }}
           >
             {capitalize(describeVoice(values))}
           </AmaniText>
@@ -168,9 +168,9 @@ export function CheckInScreen({
 
   return (
     <Screen>
-      <Band color="orchid" top grow>
+      <Band top>
         <TopBar onBack={() => !submitting && setWords(false)} />
-        <AmaniText variant="title" style={{ marginTop: 'auto', marginBottom: spacing.md }}>
+        <AmaniText variant="title" style={{ marginBottom: spacing.md }}>
           Des mots, si vous en avez
         </AmaniText>
         <ChipGroup

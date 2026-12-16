@@ -52,7 +52,7 @@ export function LoginScreen({
 
   return (
     <Screen>
-      <Band color="orchid" top grow>
+      <Band top grow>
         <TopBar onBack={onBack} />
         <View
           style={{

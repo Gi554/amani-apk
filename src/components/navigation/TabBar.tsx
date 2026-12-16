@@ -37,7 +37,7 @@ export interface TabBarProps {
   onHelp: () => void;
 }
 
-/** Barre de la V5 : quatre onglets et l'aide, toujours au même endroit. Ne connaît pas le routeur. */
+/** Barre du bas : quatre onglets et l'aide, toujours au même endroit. Ne connaît pas le routeur. */
 export function TabBar({ active, onSelect, onHelp }: TabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -49,7 +49,7 @@ export function TabBar({ active, onSelect, onHelp }: TabBarProps) {
         paddingTop: spacing.xs,
         paddingHorizontal: spacing.xs,
         paddingBottom: Math.max(insets.bottom, spacing.xs),
-        backgroundColor: colors.paper,
+        backgroundColor: colors.tabBar,
       }}
     >
       <View accessibilityRole="tablist" style={{ flex: 4.5, flexDirection: 'row', gap: 2 }}>
@@ -63,11 +63,12 @@ export function TabBar({ active, onSelect, onHelp }: TabBarProps) {
               accessibilityState={{ selected }}
               onPress={() => onSelect(key)}
               containerStyle={{ flex }}
-              style={item(selected ? colors.mango : 'transparent')}
+              style={item(selected ? colors.tabSelected : 'transparent')}
             >
-              <Icon name={icons[key]} size={28} />
+              <Icon name={icons[key]} size={28} color={selected ? colors.accent : undefined} />
               <AmaniText
                 variant={selected ? 'captionStrong' : 'caption'}
+                color={selected ? 'accent' : 'ink'}
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.1}
               >

@@ -1,5 +1,4 @@
 import type { IconName } from '../../components';
-import type { BandColor } from '../../theme';
 
 /** Types de contenu du serveur. */
 export type ResourceKind = 'DOCUMENT' | 'VIDEO' | 'IMAGE' | 'AUDIO' | 'PODCAST';
@@ -17,15 +16,14 @@ interface KindLook {
   label: string;
   action: string;
   icon: IconName;
-  color: BandColor;
 }
 
 const looks: Record<ResourceKind, KindLook> = {
-  DOCUMENT: { label: 'Lecture', action: 'Ouvrir le document', icon: 'journal', color: 'palm' },
-  VIDEO: { label: 'Vidéo', action: 'Regarder', icon: 'video', color: 'sky' },
-  IMAGE: { label: 'Image', action: 'Voir l’image', icon: 'eye', color: 'orchid' },
-  AUDIO: { label: 'Audio', action: 'Écouter', icon: 'play', color: 'lilac' },
-  PODCAST: { label: 'Podcast', action: 'Écouter', icon: 'play', color: 'mango' },
+  DOCUMENT: { label: 'Lecture', action: 'Ouvrir le document', icon: 'journal' },
+  VIDEO: { label: 'Vidéo', action: 'Regarder', icon: 'video' },
+  IMAGE: { label: 'Image', action: 'Voir l’image', icon: 'eye' },
+  AUDIO: { label: 'Audio', action: 'Écouter', icon: 'play' },
+  PODCAST: { label: 'Podcast', action: 'Écouter', icon: 'play' },
 };
 
 export const lookOf = (kind: string): KindLook =>

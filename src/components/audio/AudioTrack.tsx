@@ -68,7 +68,7 @@ export function AudioTrack({
       <Path
         d={voicePath({ mood: 3, energy: 4, anxiety: 4, sleep: 1 }, width, height, phase, STROKE)}
         fill="none"
-        stroke={colors.ink}
+        stroke={colors.accent}
         strokeWidth={STROKE}
         strokeLinecap="round"
         strokeLinejoin="round"

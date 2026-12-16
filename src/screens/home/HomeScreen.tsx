@@ -19,7 +19,7 @@ import {
   type TabKey,
   type Voice,
 } from '../../components';
-import { moodBands, radii, sizes, spacing, type BandColor } from '../../theme';
+import { radii, sizes, spacing, type BandColor } from '../../theme';
 import { AppointmentBand, type NextAppointment } from './AppointmentBand';
 
 export interface HomeSuggestion {
@@ -27,7 +27,8 @@ export interface HomeSuggestion {
   title: string;
   subtitle: string;
   icon: IconName;
-  color: BandColor;
+  /** Sans effet depuis la V6 : toutes les vignettes sont lavande. */
+  color?: BandColor;
 }
 
 export interface HomeScreenProps {
@@ -75,9 +76,9 @@ export function HomeScreen({
 }: HomeScreenProps) {
   return (
     <Screen footer={<TabBar active="today" onSelect={onSelectTab} onHelp={onHelp} />}>
-      <Band color={voice ? moodBands[voice.mood] : 'rose'} top>
+      <Band top>
         <TopBar
-          left={<AmaniMark tone={voice ? 'original' : 'onRose'} />}
+          left={<AmaniMark />}
           right={
             <Pressable
               accessibilityRole="button"
@@ -90,7 +91,7 @@ export function HomeScreen({
                 opacity: pressed ? 0.6 : 1,
               })}
             >
-              <Thumb size={sizes.touch} color="paper">
+              <Thumb size={sizes.touch}>
                 <Icon name="person" />
               </Thumb>
             </Pressable>
@@ -134,7 +135,6 @@ export function HomeScreen({
       >
         {({ pressed }) => (
           <Band
-            color="mango"
             style={{
               flexDirection: 'row',
               alignItems: 'center',
@@ -153,13 +153,13 @@ export function HomeScreen({
       <Band grow>
         {suggestions.length > 0 && onOpenSuggestion ? (
           <Divided>
-            {suggestions.map(({ id, title, subtitle, icon, color }) => (
+            {suggestions.map(({ id, title, subtitle, icon }) => (
               <ListRow
                 key={id}
                 title={title}
                 subtitle={subtitle}
                 leading={
-                  <Thumb color={color}>
+                  <Thumb>
                     <Icon name={icon} />
                   </Thumb>
                 }

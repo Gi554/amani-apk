@@ -27,9 +27,8 @@ export function IdentityStep({ draft, onChange, onNext, onBack }: StepProps) {
 
   return (
     <Screen>
-      <Band color="lilac" top grow>
+      <Band top>
         <TopBar onBack={onBack} caption={`2 sur ${STEP_COUNT}`} />
-        <View style={{ flexGrow: 1, minHeight: spacing.lg }} />
         <AmaniText variant="title">Votre identité, pour l’équipe Amani</AmaniText>
         <AmaniText style={{ marginTop: spacing.sm }}>
           {usePseudonym

@@ -15,7 +15,7 @@ import {
   TopBar,
   type IconName,
 } from '../../components';
-import { borders, spacing, useTheme, type BandColor } from '../../theme';
+import { borders, spacing, useTheme } from '../../theme';
 
 export interface InboxItem {
   id: number;
@@ -40,11 +40,11 @@ export interface NotificationsScreenProps {
   onRetry?: () => void;
 }
 
-const look = (kind: string): { icon: IconName; color: BandColor } => {
-  if (kind.startsWith('APPOINTMENT')) return { icon: 'calendar', color: 'sky' };
-  if (kind === 'MESSAGE') return { icon: 'talk', color: 'rose' };
-  if (kind.startsWith('SUPPORT_GROUP')) return { icon: 'group', color: 'lilac' };
-  return { icon: 'bell', color: 'mango' };
+const iconOf = (kind: string): IconName => {
+  if (kind.startsWith('APPOINTMENT')) return 'calendar';
+  if (kind === 'MESSAGE') return 'talk';
+  if (kind.startsWith('SUPPORT_GROUP')) return 'group';
+  return 'bell';
 };
 
 const when = (iso: string | null): string => {
@@ -82,7 +82,7 @@ export function NotificationsScreen({
         contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.xl }}
         ListHeaderComponent={
           <>
-            <Band color="mango" top style={{ marginBottom: spacing.xs }}>
+            <Band color="lavender" top style={{ marginBottom: spacing.xs }}>
               <TopBar
                 onBack={onBack}
                 right={
@@ -128,7 +128,7 @@ export function NotificationsScreen({
           />
         )}
         renderItem={({ item }) => {
-          const { icon, color } = look(item.kind);
+          const icon = iconOf(item.kind);
           return (
             <View style={{ paddingHorizontal: spacing.gutter }}>
               <ListRow
@@ -138,7 +138,7 @@ export function NotificationsScreen({
                   .join('\n')}
                 badge={item.read ? undefined : 'à lire'}
                 leading={
-                  <Thumb color={color}>
+                  <Thumb>
                     <Icon name={icon} />
                   </Thumb>
                 }

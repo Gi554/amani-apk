@@ -94,14 +94,14 @@ export function SlotScreen({
 
   return (
     <Screen>
-      <Band color="rose" top grow={!ready}>
+      <Band top grow={!ready}>
         <TopBar onBack={onBack} />
         <AmaniText variant="title" style={{ marginBottom: spacing.xs }}>
           {rescheduleMode ? 'Choisir un autre horaire' : 'Quand, et comment ?'}
         </AmaniText>
         <AmaniText style={{ marginBottom: spacing.md }}>avec {professionalName}</AmaniText>
         {loading ? (
-          <LoadingMark label="Chargement des créneaux" tone="onRose" />
+          <LoadingMark label="Chargement des créneaux" />
         ) : loadError ? (
           <Notice
             message={loadError}

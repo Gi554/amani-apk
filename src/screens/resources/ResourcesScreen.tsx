@@ -96,7 +96,7 @@ export function ResourcesScreen({
         contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.lg }}
         ListHeaderComponent={
           <>
-            <Band color="palm" top style={{ marginBottom: spacing.sm }}>
+            <Band color="lavender" top style={{ marginBottom: spacing.sm }}>
               <TopBar onBack={onBack} />
               <AmaniText variant="title" style={{ marginBottom: spacing.sm }}>
                 Lire et écouter
@@ -153,7 +153,7 @@ export function ResourcesScreen({
                 title={item.title}
                 subtitle={`${look.label}${favoriteIds.includes(item.id) ? ', gardé' : ''}`}
                 leading={
-                  <Thumb color={look.color}>
+                  <Thumb>
                     <Icon name={look.icon} />
                   </Thumb>
                 }

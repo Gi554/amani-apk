@@ -21,7 +21,7 @@ export function IncomingCallScreen({
 }: IncomingCallScreenProps) {
   return (
     <Screen>
-      <Band color="rose" top bottom grow>
+      <Band top bottom grow>
         <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}>
           <PersonPhoto name={callerName} uri={photoUrl} size={190} />
         </View>

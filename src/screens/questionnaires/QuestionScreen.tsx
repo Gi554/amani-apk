@@ -14,11 +14,10 @@ import {
   TopBar,
   VoiceLine,
 } from '../../components';
-import { sizes, spacing, type BandColor, type MoodScore } from '../../theme';
+import { sizes, spacing, type MoodScore } from '../../theme';
 import { answerOptions } from './answers';
 import type { Questionnaire } from './types';
 
-const bands: readonly BandColor[] = ['lilac', 'sky', 'rose', 'orchid', 'palm'];
 const PAUSE = 280;
 
 export interface QuestionScreenProps {
@@ -64,12 +63,12 @@ export function QuestionScreen({
   if (!question) {
     return (
       <Screen>
-        <Band color="lilac" top grow>
+        <Band top>
           <TopBar
             onBack={() => !submitting && goTo(step - 1)}
             right={<HelpButton onPress={onHelp} />}
           />
-          <AmaniText variant="title" style={{ marginTop: 'auto' }}>
+          <AmaniText variant="title">
             Vos réponses
           </AmaniText>
         </Band>
@@ -116,12 +115,11 @@ export function QuestionScreen({
   const selected = answers.get(question.id);
   return (
     <Screen>
-      <Band color={bands[step % bands.length]} top grow>
+      <Band top>
         <TopBar
           onBack={() => (step === 0 ? onExit() : goTo(step - 1))}
           right={<HelpButton onPress={onHelp} />}
         />
-        <View style={{ flexGrow: 1, minHeight: spacing.lg }} />
         <AmaniText>{`Question ${step + 1} sur ${questions.length}`}</AmaniText>
         <AmaniText variant="heading" accessibilityLiveRegion="polite">
           {question.text}

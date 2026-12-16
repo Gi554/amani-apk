@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { AmaniText, Band, PersonPhoto, StoolIllustration } from '../../components';
-import { spacing } from '../../theme';
+import { spacing, useTheme } from '../../theme';
 
 export interface NextAppointment {
   /** Jour affiché, par exemple « Jeudi 17 décembre ». */
@@ -24,6 +24,7 @@ export interface AppointmentBandProps {
 }
 
 export function AppointmentBand({ appointment, discreet, onOpen, onFind }: AppointmentBandProps) {
+  const { scheme } = useTheme();
   const hidden = appointment !== null && discreet;
   const name = appointment?.professionalName;
   const title = !appointment
@@ -51,7 +52,7 @@ export function AppointmentBand({ appointment, discreet, onOpen, onFind }: Appoi
     >
       {({ pressed }) => (
         <Band
-          color="sky"
+          color={scheme === 'dark' ? 'lavender' : 'paper'}
           style={{
             flexDirection: 'row',
             alignItems: 'center',

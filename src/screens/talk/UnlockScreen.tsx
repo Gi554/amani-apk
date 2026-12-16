@@ -26,9 +26,9 @@ export function UnlockScreen({
   const payable = price && onPay;
   return (
     <Screen>
-      <Band color="mango" top grow>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} />
-        <AmaniText variant="title" style={{ marginTop: 'auto' }}>
+        <AmaniText variant="title">
           {payable ? 'Deux façons de continuer' : 'Continuer la conversation'}
         </AmaniText>
       </Band>
@@ -51,7 +51,7 @@ export function UnlockScreen({
           </>
         ) : null}
       </Band>
-      <Band color="palm" bottom>
+      <Band bottom>
         <AmaniText variant="heading">Ça ne peut pas attendre ?</AmaniText>
         <AmaniText>L’aide urgente reste gratuite, quel que soit votre quota.</AmaniText>
         <TextLink label="Ouvrir l’aide" onPress={onHelp} />

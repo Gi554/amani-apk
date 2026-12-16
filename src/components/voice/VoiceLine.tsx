@@ -67,7 +67,7 @@ export function VoiceLine({ voice, width, height = 120, color, animated = false 
         <Path
           d={voicePath(voice, drawnWidth, height, phase)}
           fill="none"
-          stroke={color ?? colors.ink}
+          stroke={color ?? colors.accent}
           strokeWidth={strokeWidthFor(voice.sleep)}
           strokeLinecap="round"
           strokeLinejoin="round"

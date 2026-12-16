@@ -123,7 +123,7 @@ export function ClaimScreen({
   if (done) {
     return (
       <Screen>
-        <Band color="palm" top grow>
+        <Band color="lavender" top grow>
           <TopBar onBack={onBack} right={<HelpButton onPress={onHelp} />} />
           <View style={{ flexGrow: 1 }} />
           <AmaniText variant="title" accessibilityLiveRegion="polite">
@@ -149,7 +149,7 @@ export function ClaimScreen({
     const reasons: readonly ClaimReason[] = reference ? paymentReasons : serviceReasons;
     return (
       <Screen>
-        <Band color="sky" top>
+        <Band top>
           {bar}
           <AmaniText variant="title" style={{ marginTop: spacing.lg }}>
             Qu’est-ce qui s’est mal passé ?
@@ -183,7 +183,7 @@ export function ClaimScreen({
 
   return (
     <Screen>
-      <Band color="sky" top>
+      <Band top>
         {bar}
         <AmaniText variant="title" style={{ marginTop: spacing.lg }}>
           Racontez-nous

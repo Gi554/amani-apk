@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { AmaniText } from '../../components';
-import { radii, sizes, spacing, useTheme, type MoodScore } from '../../theme';
+import { brandColors, radii, sizes, spacing, useTheme, type MoodScore } from '../../theme';
 
 const steps: readonly MoodScore[] = [1, 2, 3, 4, 5];
 const TRACK = 10;
@@ -42,7 +42,7 @@ export function ScaleInput({ label, low, high, value, onChange }: ScaleInputProp
             right: '10%',
             height: TRACK,
             borderRadius: radii.round,
-            backgroundColor: colors.ink,
+            backgroundColor: colors.accent,
           }}
         />
         <View style={{ flexDirection: 'row' }}>
@@ -66,13 +66,13 @@ export function ScaleInput({ label, low, high, value, onChange }: ScaleInputProp
                         borderRadius: radii.round,
                         borderWidth: 5,
                         borderColor: colors.ink,
-                        backgroundColor: colors.paper,
+                        backgroundColor: brandColors.mango,
                       }
                     : {
                         width: TRACK * 1.8,
                         height: TRACK * 1.8,
                         borderRadius: radii.round,
-                        backgroundColor: colors.ink,
+                        backgroundColor: colors.accent,
                       }
                 }
               />

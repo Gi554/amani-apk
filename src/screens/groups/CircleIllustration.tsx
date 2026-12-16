@@ -8,10 +8,10 @@ export function CircleIllustration({ width = 290 }: { width?: number }) {
   const { colors } = useTheme();
   return (
     <Svg width={width} height={width} viewBox="20 20 360 360" accessible={false}>
-      <Circle cx={200} cy={200} r={92} fill="none" stroke={c.violet} strokeWidth={9} strokeLinecap="round" strokeDasharray="46 22" />
+      <Circle cx={200} cy={200} r={92} fill="none" stroke={colors.accent} strokeWidth={9} strokeLinecap="round" strokeDasharray="46 22" />
       <G transform="translate(200.0 72.0) rotate(0.0)">
         <G>
-          <Path d="M-42 10C-42 -22 42 -22 42 10C42 24 26 30 20 26C10 34 -10 34 -20 26C-26 30 -42 24 -42 10Z" fill={c.terracotta} />
+          <Path d="M-42 10C-42 -22 42 -22 42 10C42 24 26 30 20 26C10 34 -10 34 -20 26C-26 30 -42 24 -42 10Z" fill={c.violet} />
           <Path d="M-30 20C-28 40 -12 46 0 44M30 20C28 40 12 46 0 44" stroke={c.skinWarm} strokeWidth={11} fill="none" strokeLinecap="round" />
           <Circle r={22} cy={2} fill={c.hair} />
           <Circle r={13} cy={0} fill={c.hairLight} />
@@ -27,15 +27,15 @@ export function CircleIllustration({ width = 290 }: { width?: number }) {
       </G>
       <G transform="translate(324.8 228.5) rotate(102.9)">
         <G>
-          <Path d="M-42 10C-42 -22 42 -22 42 10C42 24 26 30 20 26C10 34 -10 34 -20 26C-26 30 -42 24 -42 10Z" fill={c.indigo} />
+          <Path d="M-42 10C-42 -22 42 -22 42 10C42 24 26 30 20 26C10 34 -10 34 -20 26C-26 30 -42 24 -42 10Z" fill={c.violetDeep} />
           <Path d="M-30 20C-28 40 -12 46 0 44M30 20C28 40 12 46 0 44" stroke={c.skinCopper} strokeWidth={11} fill="none" strokeLinecap="round" />
-          <Circle r={22} cy={2} fill={c.indigo} />
+          <Circle r={22} cy={2} fill={c.violetDeep} />
           <Path d="M-16 -2C-6 -12 8 -12 17 -2M-14 9C-4 0 6 0 14 9" stroke={c.white} opacity={0.75} strokeWidth={4} fill="none" strokeLinecap="round" />
         </G>
       </G>
       <G transform="translate(255.5 315.3) rotate(154.3)">
         <G>
-          <Path d="M-42 10C-42 -22 42 -22 42 10C42 24 26 30 20 26C10 34 -10 34 -20 26C-26 30 -42 24 -42 10Z" fill={c.white} />
+          <Path d="M-42 10C-42 -22 42 -22 42 10C42 24 26 30 20 26C10 34 -10 34 -20 26C-26 30 -42 24 -42 10Z" fill={c.lilac} />
           <Path d="M-30 20C-28 40 -12 46 0 44M30 20C28 40 12 46 0 44" stroke={c.skinBrown} strokeWidth={11} fill="none" strokeLinecap="round" />
           <Circle r={22} cy={2} fill={c.hair} />
           <Circle r={13} cy={0} fill={c.hairLight} />
@@ -43,7 +43,7 @@ export function CircleIllustration({ width = 290 }: { width?: number }) {
       </G>
       <G transform="translate(144.5 315.3) rotate(205.7)">
         <G>
-          <Path d="M-42 10C-42 -22 42 -22 42 10C42 24 26 30 20 26C10 34 -10 34 -20 26C-26 30 -42 24 -42 10Z" fill={c.forest} />
+          <Path d="M-42 10C-42 -22 42 -22 42 10C42 24 26 30 20 26C10 34 -10 34 -20 26C-26 30 -42 24 -42 10Z" fill={c.violetDeep} />
           <Path d="M-30 20C-28 40 -12 46 0 44M30 20C28 40 12 46 0 44" stroke={c.skinWarm} strokeWidth={11} fill="none" strokeLinecap="round" />
           <Circle r={22} cy={2} fill={c.orchid} />
           <Path d="M-14 -8V12M0 -14V18M14 -8V12" stroke={c.braid} strokeWidth={3} strokeLinecap="round" />
@@ -51,7 +51,7 @@ export function CircleIllustration({ width = 290 }: { width?: number }) {
       </G>
       <G transform="translate(75.2 228.5) rotate(257.1)">
         <G>
-          <Path d="M-42 10C-42 -22 42 -22 42 10C42 24 26 30 20 26C10 34 -10 34 -20 26C-26 30 -42 24 -42 10Z" fill={c.rose} />
+          <Path d="M-42 10C-42 -22 42 -22 42 10C42 24 26 30 20 26C10 34 -10 34 -20 26C-26 30 -42 24 -42 10Z" fill={c.orchid} />
           <Path d="M-30 20C-28 40 -12 46 0 44M30 20C28 40 12 46 0 44" stroke={c.skinDeep} strokeWidth={11} fill="none" strokeLinecap="round" />
           <Circle r={22} cy={2} fill={c.hair} />
           <Path d="M-16 -2C-6 -12 8 -12 17 -2M-14 9C-4 0 6 0 14 9" stroke={c.white} opacity={0.75} strokeWidth={4} fill="none" strokeLinecap="round" />

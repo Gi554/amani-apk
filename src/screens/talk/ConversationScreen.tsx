@@ -243,14 +243,14 @@ export function ConversationScreen({
         </Band>
       }
     >
-      <Band color="rose" top style={{ paddingBottom: spacing.xs }}>
+      <Band top style={{ paddingBottom: spacing.xs }}>
         <TopBar onBack={leave} right={<HelpButton onPress={onHelp} />} />
         <AmaniText variant="heading" numberOfLines={1}>
           {name}
         </AmaniText>
       </Band>
       {reconnecting && !error ? (
-        <Band color="linen" style={{ paddingTop: spacing.xs, paddingBottom: spacing.xs }}>
+        <Band style={{ paddingTop: spacing.xs, paddingBottom: spacing.xs }}>
           <AmaniText variant="caption" accessibilityLiveRegion="polite">
             Reconnexion en cours. Les nouveaux messages arriveront ensuite.
           </AmaniText>

@@ -12,7 +12,7 @@ import {
   Thumb,
   type IconName,
 } from '../../components';
-import { radii, spacing, useTheme, type BandColor } from '../../theme';
+import { radii, spacing, useTheme } from '../../theme';
 
 export type AttachmentSource = 'photo' | 'camera' | 'document';
 
@@ -55,11 +55,11 @@ export interface AttachmentPicker {
 
 const looks: Record<
   AttachmentSource,
-  { title: string; subtitle: string; icon: IconName; color: BandColor }
+  { title: string; subtitle: string; icon: IconName }
 > = {
-  photo: { title: 'Photo ou vidéo', subtitle: 'Déjà sur ce téléphone', icon: 'image', color: 'sky' },
-  camera: { title: 'Prendre une photo', subtitle: 'Avec l’appareil photo', icon: 'camera', color: 'rose' },
-  document: { title: 'Document', subtitle: 'Déjà sur ce téléphone', icon: 'journal', color: 'palm' },
+  photo: { title: 'Photo ou vidéo', subtitle: 'Déjà sur ce téléphone', icon: 'image' },
+  camera: { title: 'Prendre une photo', subtitle: 'Avec l’appareil photo', icon: 'camera' },
+  document: { title: 'Document', subtitle: 'Déjà sur ce téléphone', icon: 'journal' },
 };
 
 export interface AttachmentSourceSheetProps {
@@ -73,14 +73,14 @@ export function AttachmentSourceSheet({ sources, onPick, onClose }: AttachmentSo
     <Sheet visible title="Joindre un fichier" onClose={onClose}>
       <Divided>
         {sources.map((source) => {
-          const { title, subtitle, icon, color } = looks[source];
+          const { title, subtitle, icon } = looks[source];
           return (
             <ListRow
               key={source}
               title={title}
               subtitle={subtitle}
               leading={
-                <Thumb color={color}>
+                <Thumb>
                   <Icon name={icon} />
                 </Thumb>
               }
@@ -154,7 +154,7 @@ export function AttachmentPreviewSheet({
             width: '100%',
             height: 220,
             borderRadius: radii.field,
-            backgroundColor: colors.linen,
+            backgroundColor: colors.lavender,
             marginBottom: spacing.sm,
           }}
         />

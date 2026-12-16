@@ -41,9 +41,9 @@ export function DataScreen({
   };
   return (
     <Screen>
-      <Band color="palm" top grow>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} />
-        <AmaniText variant="title" style={{ marginTop: 'auto' }}>
+        <AmaniText variant="title">
           Ce qui est à vous peut partir avec vous.
         </AmaniText>
       </Band>

@@ -1,6 +1,6 @@
 import { Children } from 'react';
 import { Text, type TextProps } from 'react-native';
-import { useTheme, type ThemeColors, type TypographyVariant } from '../../theme';
+import { localTextStyle, useTheme, type ThemeColors, type TypographyVariant } from '../../theme';
 import { mutedTextBands, useBandColor } from '../layout/bandContext';
 import { frenchSpacing } from './frenchSpacing';
 
@@ -32,12 +32,16 @@ export function AmaniText({
   const band = useBandColor();
   const heading = headings.has(variant);
   const resolved = color === 'inkMuted' && !mutedTextBands.has(band) ? 'ink' : color;
+  const local = localTextStyle(
+    Children.toArray(children).filter((child) => typeof child === 'string').join(''),
+    variant,
+  );
   return (
     <Text
       accessibilityRole={heading ? 'header' : undefined}
       maxFontSizeMultiplier={heading ? 1.4 : 2}
       {...rest}
-      style={[typography[variant], { color: colors[resolved], textAlign: align }, style]}
+      style={[typography[variant], local, { color: colors[resolved], textAlign: align }, style]}
     >
       {Children.map(children, (child) =>
         typeof child === 'string' ? frenchSpacing(child) : child,

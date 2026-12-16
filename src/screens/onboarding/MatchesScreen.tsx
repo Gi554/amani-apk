@@ -9,7 +9,7 @@ import {
   TextLink,
   TopBar,
 } from '../../components';
-import { spacing, type BandColor } from '../../theme';
+import { spacing } from '../../theme';
 
 export interface MatchedProfessional {
   id: string;
@@ -34,7 +34,6 @@ export interface MatchesScreenProps {
   onRetry?: () => void;
 }
 
-const bands: readonly BandColor[] = ['rose', 'orchid', 'mango'];
 
 const heading = (loading: boolean, count: number) => {
   if (loading) return 'On cherche qui peut vous écouter';
@@ -57,14 +56,14 @@ export function MatchesScreen({
   const empty = !loading && shown.length === 0;
   return (
     <Screen>
-      <Band color="lilac" top grow style={{ justifyContent: 'space-between' }}>
+      <Band top>
         <TopBar onBack={onBack} />
         {loading ? <LoadingMark label="Recherche en cours" /> : null}
-        <AmaniText variant="title">
+        <AmaniText variant="title" style={{ marginTop: loading ? spacing.lg : 0 }}>
           {error ? 'La liste n’a pas pu s’ouvrir' : heading(loading, shown.length)}
         </AmaniText>
       </Band>
-      {shown.map((person, index) => (
+      {shown.map((person) => (
         <Pressable
           key={person.id}
           accessibilityRole="button"
@@ -76,7 +75,6 @@ export function MatchesScreen({
         >
           {({ pressed }) => (
             <Band
-              color={bands[index]}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',

@@ -89,7 +89,7 @@ export function JournalScreen({
           <AmaniText>
             {observation
               ? `En moyenne ${observation.afterGoodNight} sur 5, contre ${observation.afterBadNight} après une mauvaise nuit. Une observation sur ${observation.days} jours, pas un diagnostic.`
-              : 'Touchez un jour pour le revoir. Un jour vide garde le fil écru, et il n’y a rien à rattraper.'}
+              : 'Touchez un jour pour le revoir. Un jour vide garde son fil, et il n’y a rien à rattraper.'}
           </AmaniText>
         </Band>
       )}
@@ -100,7 +100,7 @@ export function JournalScreen({
             title="Mes pages"
             subtitle="Rien que pour vous"
             leading={
-              <Thumb color="orchid">
+              <Thumb>
                 <Icon name="pen" />
               </Thumb>
             }
@@ -110,7 +110,7 @@ export function JournalScreen({
             title="Faire le point"
             subtitle="Questionnaires courts, privés"
             leading={
-              <Thumb color="palm">
+              <Thumb>
                 <Icon name="check" />
               </Thumb>
             }
@@ -121,7 +121,7 @@ export function JournalScreen({
               title="Emporter mon carnet"
               subtitle="Un PDF protégé par mot de passe"
               leading={
-                <Thumb color="mango">
+                <Thumb>
                   <Icon name="download" />
                 </Thumb>
               }

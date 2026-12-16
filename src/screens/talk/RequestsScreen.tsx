@@ -102,7 +102,7 @@ export function RequestsScreen({
 
   return (
     <Screen footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}>
-      <Band color="lilac" top>
+      <Band top>
         <TopBar onBack={onBack} />
         {empty ? <StoolIllustration /> : <View style={{ minHeight: spacing.lg }} />}
         <AmaniText variant="title" style={{ marginTop: spacing.sm }}>

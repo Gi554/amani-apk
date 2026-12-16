@@ -27,7 +27,7 @@ export interface AmaniMarkIntroProps {
 }
 
 /** Le logo se dessine d'un trait, puis ses ondes partent (2,6 s). Immobile si les animations sont réduites. */
-export function AmaniMarkIntro({ width = 280, tone = 'onRose', onFinish }: AmaniMarkIntroProps) {
+export function AmaniMarkIntro({ width = 280, tone = 'original', onFinish }: AmaniMarkIntroProps) {
   const reduced = useReducedMotion();
   const colors = logoColors[tone];
   const [strokes] = useState(() => logoStrokes.map(() => new Animated.Value(0)));

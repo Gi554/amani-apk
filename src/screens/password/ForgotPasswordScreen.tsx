@@ -38,7 +38,7 @@ export function ForgotPasswordScreen({
 
   return (
     <Screen>
-      <Band color="palm" top bottom grow>
+      <Band color="lavender" top bottom grow>
         <TopBar onBack={onBack} />
         <View
           style={{ flexGrow: 1, justifyContent: 'center', marginHorizontal: -spacing.gutter }}

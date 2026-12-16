@@ -37,7 +37,7 @@ export function LockScreen({
 }: LockScreenProps) {
   return (
     <Screen animated={false}>
-      <Band color="lilac" top bottom grow>
+      <Band top bottom grow>
         <TopBar right={onHelp ? <HelpButton onPress={onHelp} /> : undefined} />
         <View
           style={{

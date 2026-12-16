@@ -14,7 +14,7 @@ import {
   TopBar,
   type TabKey,
 } from '../../components';
-import { spacing, type BandColor } from '../../theme';
+import { spacing } from '../../theme';
 import { isSpiritual, type DirectoryProfessional } from './types';
 
 type Filter = 'all' | 'specialists' | 'spiritual';
@@ -24,7 +24,6 @@ const filters: readonly { value: Filter; label: string }[] = [
   { value: 'specialists', label: 'Spécialistes' },
   { value: 'spiritual', label: 'Spirituel' },
 ];
-const bands: readonly BandColor[] = ['rose', 'sky', 'mango', 'orchid'];
 
 export interface DirectoryScreenProps {
   professionals: readonly DirectoryProfessional[];
@@ -68,7 +67,7 @@ export function DirectoryScreen({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ flexGrow: 1 }}
         ListHeaderComponent={
-          <Band color="lilac" top>
+          <Band top>
             <TopBar onBack={onBack} />
             <AmaniText variant="title" style={{ marginBottom: spacing.md }}>
               Des gens formés pour écouter
@@ -99,13 +98,7 @@ export function DirectoryScreen({
             )}
           </Band>
         }
-        renderItem={({ item, index }) => (
-          <ProfessionalBand
-            professional={item}
-            color={bands[index % bands.length] ?? 'rose'}
-            onOpen={onOpen}
-          />
-        )}
+        renderItem={({ item }) => <ProfessionalBand professional={item} onOpen={onOpen} />}
       />
     </Screen>
   );
@@ -113,11 +106,10 @@ export function DirectoryScreen({
 
 interface ProfessionalBandProps {
   professional: DirectoryProfessional;
-  color: BandColor;
   onOpen: (slug: string) => void;
 }
 
-function ProfessionalBand({ professional, color, onOpen }: ProfessionalBandProps) {
+function ProfessionalBand({ professional, onOpen }: ProfessionalBandProps) {
   const { slug, name, specialty, role, languages, price, currency, photoUrl, available } =
     professional;
   const job = specialty || (isSpiritual(role) ? 'Accompagnement spirituel' : 'Spécialiste');
@@ -134,7 +126,6 @@ function ProfessionalBand({ professional, color, onOpen }: ProfessionalBandProps
     >
       {({ pressed }) => (
         <Band
-          color={color}
           style={{
             flexDirection: 'row',
             alignItems: 'center',

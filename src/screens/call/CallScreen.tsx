@@ -58,7 +58,7 @@ export function CallScreen({
   error,
   ...media
 }: CallScreenProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const short = useWindowDimensions().height < SHORT_SCREEN;
   const [longWait, setLongWait] = useState(false);
@@ -71,8 +71,10 @@ export function CallScreen({
   }, [status]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.rose }}>
-      <StatusBar barStyle="light-content" />
+    <View style={{ flex: 1, backgroundColor: colors.paper }}>
+      <StatusBar
+        barStyle={remoteVideo || scheme === 'dark' ? 'light-content' : 'dark-content'}
+      />
       <View style={{ flex: 1, overflow: 'hidden' }}>
         {remoteVideo ? (
           <View style={StyleSheet.absoluteFill}>{remoteVideo}</View>
@@ -139,7 +141,7 @@ export function CallScreen({
           </View>
         ) : null}
       </View>
-      <Band color="night" bottom style={{ gap: spacing.sm }}>
+      <Band color="night" tone="call" bottom style={{ gap: spacing.sm }}>
         <AmaniText align="center" accessibilityLiveRegion={status === 'active' ? 'none' : 'polite'}>
           {status === 'active'
             ? `${elapsedMinutes} min${plannedMinutes ? ` sur ${plannedMinutes}` : ''}`

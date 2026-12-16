@@ -55,7 +55,7 @@ export function VerificationScreen({
 
   return (
     <Screen>
-      <Band color="lilac" top bottom grow>
+      <Band top bottom grow>
         <TopBar onBack={onBack} caption={signup ? '4 sur 4' : undefined} />
         <AmaniText variant="title">Votre code à six chiffres</AmaniText>
         <AmaniText style={{ marginTop: spacing.sm, marginBottom: spacing.lg }}>

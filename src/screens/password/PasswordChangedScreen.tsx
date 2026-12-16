@@ -10,7 +10,7 @@ export interface PasswordChangedScreenProps {
 export function PasswordChangedScreen({ onLogin }: PasswordChangedScreenProps) {
   return (
     <Screen>
-      <Band color="palm" top bottom grow>
+      <Band color="lavender" top bottom grow>
         <View
           style={{ flexGrow: 1, justifyContent: 'center', marginHorizontal: -spacing.gutter }}
         >

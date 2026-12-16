@@ -1,6 +1,6 @@
 import { useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { illustrationColors, useTheme } from '../../theme';
+import { useTheme } from '../../theme';
 
 export interface KnotIllustrationProps {
   /** Le fil est démêlé. */
@@ -27,7 +27,7 @@ export function KnotIllustration({ untied = false, width }: KnotIllustrationProp
         <Path
           d={untied ? UNTIED : KNOT}
           fill="none"
-          stroke={untied ? colors.ink : illustrationColors.violet}
+          stroke={untied ? colors.ink : colors.accent}
           strokeWidth={untied ? 9 : 13}
           strokeLinecap="round"
           strokeLinejoin="round"

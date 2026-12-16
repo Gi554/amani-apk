@@ -14,7 +14,7 @@ import {
   TopBar,
   VoiceLine,
 } from '../../components';
-import { moodBands, spacing } from '../../theme';
+import { spacing } from '../../theme';
 import { longDate } from './dates';
 import type { JournalDay } from './types';
 
@@ -49,7 +49,7 @@ export function DayScreen({
   if (!day) {
     return (
       <Screen>
-        <Band color="linen" top bottom grow>
+        <Band color="lavender" top bottom grow>
           <TopBar onBack={onBack} />
           <AmaniText>{capitalize(longDate(date))}</AmaniText>
           <AmaniText variant="title">Un jour laissé libre</AmaniText>
@@ -65,9 +65,9 @@ export function DayScreen({
   const words = [...(day.emotions ?? []), ...(day.contextTags ?? [])];
   return (
     <Screen>
-      <Band color={moodBands[day.mood]} top grow>
+      <Band top>
         <TopBar onBack={onBack} />
-        <View style={{ marginTop: 'auto' }}>
+        <View>
           <AmaniText>{capitalize(longDate(date))}</AmaniText>
           <AmaniText variant="title">{capitalize(describeVoice(day))}</AmaniText>
         </View>

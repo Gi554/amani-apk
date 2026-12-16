@@ -52,7 +52,7 @@ export function AppointmentScreen({
 
   return (
     <Screen>
-      <Band color="sky" top>
+      <Band top>
         <TopBar onBack={onBack} right={<HelpButton onPress={onHelp} />} />
         {professionalName ? (
           <View style={{ marginVertical: spacing.sm }}>
@@ -107,7 +107,7 @@ export function AppointmentScreen({
         ) : null}
       </Band>
       {active && onWritePage ? (
-        <Band color="palm" bottom>
+        <Band bottom>
           <AmaniText variant="heading">Avant la séance</AmaniText>
           <AmaniText>Vous pouvez venir sans rien préparer. Écrire peut aussi aider.</AmaniText>
           <TextLink label="Écrire une page" onPress={onWritePage} />

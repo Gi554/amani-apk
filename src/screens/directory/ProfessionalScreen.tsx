@@ -48,11 +48,11 @@ export function ProfessionalScreen({
   if (!profile) {
     return (
       <Screen>
-        <Band color="rose" top bottom grow>
+        <Band top bottom grow>
           {top}
           <View style={{ flexGrow: 1, justifyContent: 'center' }}>
             {loading ? (
-              <LoadingMark label="Chargement du profil" tone="onRose" />
+              <LoadingMark label="Chargement du profil" />
             ) : (
               <Notice
                 message={error ?? 'Ce profil n’est plus disponible.'}
@@ -75,7 +75,7 @@ export function ProfessionalScreen({
 
   return (
     <Screen>
-      <Band color={spiritual ? 'mango' : 'rose'} top grow style={{ paddingBottom: 0 }}>
+      <Band top grow style={{ paddingBottom: 0 }}>
         {top}
         {photo ? (
           <Image
