@@ -97,6 +97,9 @@ export function createConnections(get:Get,post:Post){
     if(links.length===1&&link&&['ACCEPTED','SYSTEM_LINKED'].includes(link.status)){
       if(link.role==='PROFESSIONAL'&&link.slug)return {kind:'consultation',slug:link.slug} as const;
       if(link.role==='VOLUNTEER'&&link.chatMode==='FREE')return 'free';
+      if(link.role==='VOLUNTEER'&&link.chatMode==='FREEMIUM'){
+        return {kind:'spiritual',connection:link.id,name:link.name} as const;
+      }
       return 'directory';
     }
     return 'unknown';

@@ -1,3 +1,8 @@
+import * as secureStore from 'expo-secure-store';
+import {ChatUnlockFlow} from './ChatUnlockFlow';
+import {createUnlockAttempt} from '../services/chatUnlock';
+import type {createMobileMoney} from '../services/mobileMoney';
+import type {createPaymentHistory} from '../services/paymentHistory';
 import {syncNotices} from '../services/noticeSync';
 import {whileActive} from '../services/whileActive';
 import {usePlayback} from './usePlayback';
@@ -19,7 +24,8 @@ import type {TabKey} from '../components';
 import type {createMessaging} from '../services/messaging';
 import {TalkScreen,ConversationScreen,type ChatQuota,type ChatMessage} from '../screens/talk';
 
-type Service=ReturnType<typeof createMessaging>&{attachment:ReturnType<typeof createAttachment>};
+type Service=ReturnType<typeof createMessaging>&{attachment:ReturnType<typeof createAttachment>;
+  gateway?:ReturnType<typeof createMobileMoney>;payments:ReturnType<typeof createPaymentHistory>};
 type Thread=Awaited<ReturnType<Service['conversations']>>[number];
 type Props={
   onInbox:(notify:()=>void)=>()=>void;
@@ -114,15 +120,17 @@ function Chat({specialist,connections,drafts,live,thread,user,api,back,help,dire
   const resync=useRef<(()=>Promise<void>)|undefined>(undefined);
   const sending=useRef(false);
   const revision=useRef(0);
+  const [offer,setOffer]=useState<{connection:number;name:string}>();
   const professional=thread.professional;
   const {paused,canSend,canRetry}=chatSending({loading,error,professional,quota});
   const close=()=>{if(!sending.current)back();};
   useEffect(()=>{
+    if(offer)return;
     const sub=BackHandler.addEventListener('hardwareBackPress',()=>{close();return true;});
     return ()=>sub.remove();
-  },[back]);
+  },[back,offer]);
   useEffect(()=>{
-    if(covered)return;
+    if(covered||offer)return;
     return whileActive(AppState,()=>{
       setLoading(true);
       const c=new AbortController();
@@ -147,7 +155,7 @@ function Chat({specialist,connections,drafts,live,thread,user,api,back,help,dire
         }
       }
     });
-  },[thread,user,api,attempt,live,covered]);
+  },[thread,user,api,attempt,live,covered,offer]);
   const [uploading,setUploading]=useState(false);
   async function send(text:string|SelectedFile){
     if(sending.current||!canSend)return false;
@@ -193,6 +201,11 @@ function Chat({specialist,connections,drafts,live,thread,user,api,back,help,dire
         ]);
       return;
     }
+    if(typeof next==='object'&&next.kind==='spiritual'){
+      if(api.gateway){audio.stop?.();setOffer(next);}
+      else Alert.alert('Paiement indisponible','Cette version ne permet pas de régler la messagerie.');
+      return;
+    }
     if(next==='directory'){directory();return;}
     Alert.alert('Discussion indisponible','Le lien avec votre accompagnant n’a pas pu être vérifié.',[
       {text:'Retour',style:'cancel'},{text:'Ouvrir l’aide',onPress:help}
@@ -207,6 +220,10 @@ function Chat({specialist,connections,drafts,live,thread,user,api,back,help,dire
   useEffect(()=>{
     if(audio.playingId&&!messages.some(m=>m.id===audio.playingId))audio.stop?.();
   },[messages,audio.playingId,audio.stop]);
+  const gateway=api.gateway;
+  if(offer&&professional&&gateway)return <ChatUnlockFlow covered={covered} help={help} name={offer.name}
+    back={()=>{setLoading(true);setOffer(undefined);}}
+    create={()=>createUnlockAttempt(user,professional,offer.connection,api,connections,gateway,api.payments,secureStore)}/>;
   return <ConversationScreen playbackOf={audio.playbackOf} voice={voice?{...voice,onStart:()=>{audio.stop?.();voice.onStart();}}:undefined} sendingPaused={uploading?(voice?.sending?'Envoi du message vocal…':'Envoi de la pièce jointe…'):paused} group={thread.group} reconnecting={reconnecting} name={title(thread,user)} messages={messages} onBack={close}
     attachments={attachments}
     initialDraft={drafts.read(user,thread.id)} onDraftChange={text=>drafts.write(user,thread.id,text)}

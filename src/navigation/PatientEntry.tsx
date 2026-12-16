@@ -73,14 +73,14 @@ const profile = createPatientProfile(api.get, session.read);
 function write(method:'post'|'patch'){
   return (path:string,body:unknown)=>session.write(token=>api[method](path,body,{token}));
 }
+const gateway=previewMobileMoney(origin,appConfig.expo.android.package,write('post'),
+  process.env.EXPO_PUBLIC_AMANI_FEEXPAY_PREVIEW);
 const dashboard=createDashboard(
   (path,signal)=>session.read(token=>api.get(path,{signal,token})),
   write('post'),write('patch'),origin,
-  path=>session.write(token=>api.delete(path,{token}))
+  path=>session.write(token=>api.delete(path,{token})),gateway
 );
 
-const gateway=previewMobileMoney(origin,appConfig.expo.android.package,write('post'),
-  process.env.EXPO_PUBLIC_AMANI_FEEXPAY_PREVIEW);
 const visits=createVisits(directory,dashboard.consultations,
   (path,signal)=>session.read(token=>api.get(path,{signal,token})),write('post'),origin,gateway);
 const readPatient=(path:string,signal?:AbortSignal)=>session.read(token=>api.get(path,{signal,token}));

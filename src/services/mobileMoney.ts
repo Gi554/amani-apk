@@ -23,11 +23,15 @@ export function previewMobileMoney(origin:string,androidPackage:string,post:Post
   return createMobileMoney(post);
 }
 
+function mobileNumber(input:string){
+    const phone=input.trim().replace(/[\s.()-]/g,'').replace(/^(?:\+|00)?229(?=01\d{8}$)/,'');
+    if (!/^01\d{8}$/.test(phone)) throw new Error('invalid-phone');
+    return phone;
+}
 export function createMobileMoney(post:Post) {
   const busy=new Set<number>();
   async function initiate(id:number,network:Network,input:string) {
-    const phone=input.trim().replace(/[\s.()-]/g,'').replace(/^(?:\+|00)?229(?=01\d{8}$)/,'');
-    if (!/^01\d{8}$/.test(phone)) throw new Error('invalid-phone');
+    const phone=mobileNumber(input);
     if (!Number.isSafeInteger(id) || id<=0 || !['mtn','moov','celtiis_bj'].includes(network)) {
       throw new Error('invalid-payment');
     }
@@ -48,12 +52,25 @@ export function createMobileMoney(post:Post) {
       return {...parsed,quote:priced?{amount:data.amount,currency:data.currency}:null};
     } finally { busy.delete(id); }
   }
-  async function refresh(reference:string,consultation?:number) {
+  async function unlock(professional:number,network:Network,input:string){
+    if(!Number.isSafeInteger(professional)||professional<=0||!['mtn','moov','celtiis_bj'].includes(network)){
+      throw Error('invalid-payment');
+    }
+    const phone=mobileNumber(input);
+    const reply=await post('/api/messaging/chat-unlock/',{
+      professional_user_id:professional,payment_network:network,payment_phone:phone
+    });
+    const data=reply.data as Record<string,unknown>|null;
+    if(reply.status===200&&data?.unlocked===true)return {status:'SUCCESS',reference:null} as const;
+    if(reply.status!==202||!safeRef(data?.payment_reference))throw Error('check-payment-history');
+    return result({status:202,data:{reference:data.payment_reference,status:data.payment_status}});
+  }
+  async function refresh(reference:string,consultation?:number|null) {
     if (!safeRef(reference)) throw new Error('invalid-reference');
     const response=await post('/api/payments/'+reference+'/refresh/',{});
     if(consultation!==undefined&&(response.data as {consultation?:unknown}|null)?.consultation!==consultation)
       throw Error('check-payment-history');
     return result(response,reference);
   }
-  return {initiate,refresh};
+  return {initiate,refresh,unlock};
 }
