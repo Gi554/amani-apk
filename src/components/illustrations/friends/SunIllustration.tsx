@@ -11,11 +11,19 @@ const rays = Array.from({ length: RAYS }, (_, index) => {
   const end = index % 2 ? 92 : 100;
   const point = (radius: number) =>
     `${(110 + Math.cos(angle) * radius).toFixed(1)} ${(110 + Math.sin(angle) * radius).toFixed(1)}`;
-  return `M${point(76)}L${point(end)}`;
-}).join('');
+  return { path: `M${point(76)}L${point(end)}`, low: Math.sin(angle) > 0.1 };
+});
+const allRays = rays.map(({ path }) => path).join('');
+const highRays = rays.flatMap(({ path, low }) => (low ? [] : [path])).join('');
+
+export interface SunIllustrationProps {
+  width?: number;
+  /** Le soleil sort d'un horizon posé par l'écran : pas de rayons vers le bas. */
+  rising?: boolean;
+}
 
 /** Un soleil qui s'étire au réveil, puis rayonne calmement. Décoratif. */
-export function SunIllustration({ width = 200 }: { width?: number }) {
+export function SunIllustration({ width = 200, rising = false }: SunIllustrationProps) {
   const waking = useArrival(1800, 250);
   const glow = useCycle(6000);
   return (
@@ -35,7 +43,12 @@ export function SunIllustration({ width = 200 }: { width?: number }) {
           ],
         }}
       >
-        <Path d={rays} stroke={illustrationColors.mango} strokeWidth={10} strokeLinecap="round" />
+        <Path
+          d={rising ? highRays : allRays}
+          stroke={illustrationColors.mango}
+          strokeWidth={10}
+          strokeLinecap="round"
+        />
       </Layer>
       <Layer
         box={box}

@@ -1,6 +1,13 @@
-import { Pressable, View } from 'react-native';
-import { AmaniText, Band, PersonPhoto, StoolIllustration } from '../../components';
-import { spacing, useTheme } from '../../theme';
+import type { ReactNode } from 'react';
+import { Pressable, useWindowDimensions, View } from 'react-native';
+import {
+  AmaniText,
+  Band,
+  ClockIllustration,
+  PeopleIllustration,
+  PersonBust,
+} from '../../components';
+import { radii, spacing, useTheme } from '../../theme';
 
 export interface NextAppointment {
   /** Jour affiché, par exemple « Jeudi 17 décembre ». */
@@ -24,56 +31,105 @@ export interface AppointmentBandProps {
 }
 
 export function AppointmentBand({ appointment, discreet, onOpen, onFind }: AppointmentBandProps) {
-  const { scheme } = useTheme();
-  const hidden = appointment !== null && discreet;
-  const name = appointment?.professionalName;
-  const title = !appointment
-    ? 'Rien de prévu'
-    : hidden
-      ? 'Un moment vous est réservé'
-      : appointment.time;
-  const subtitle = !appointment
-    ? 'Trouver quelqu’un à qui parler'
-    : hidden
-      ? `${appointment.weekday}. Détails masqués`
-      : appointment.details;
+  const { width, fontScale } = useWindowDimensions();
+  /** Petit écran ou texte agrandi : le dessin se réduit et laisse la place aux mots. */
+  const narrow = width / fontScale < 340;
 
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={
-        hidden || !appointment
-          ? `${title}. ${subtitle}`
-          : [appointment.day, title, name ? `avec ${name}` : null, subtitle]
-              .filter(Boolean)
-              .join(', ')
-      }
-      onPress={appointment ? onOpen : onFind}
-    >
-      {({ pressed }) => (
-        <Band
-          color={scheme === 'dark' ? 'lavender' : 'paper'}
+  if (!appointment) {
+    const title = 'Envie de parler ?';
+    const subtitle = 'Des gens formés pour écouter, à votre rythme.';
+    return (
+      <PressableBand label={`${title} ${subtitle}`} onPress={onFind}>
+        <AmaniText variant="heading">{title}</AmaniText>
+        <AmaniText style={{ marginTop: spacing.xxs }}>{subtitle}</AmaniText>
+        <View
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.md,
-            minHeight: 190,
-            opacity: pressed ? 0.8 : 1,
+            flexDirection: narrow ? 'column' : 'row',
+            justifyContent: 'space-between',
+            alignItems: narrow ? 'flex-start' : 'center',
+            gap: spacing.sm,
+            marginTop: spacing.sm,
           }}
         >
-          <View style={{ flex: 1 }}>
-            {appointment && !hidden ? <AmaniText>{appointment.day}</AmaniText> : null}
-            <AmaniText variant="heading">{title}</AmaniText>
-            {!hidden && name ? <AmaniText>avec {name}</AmaniText> : null}
-            <AmaniText style={{ marginTop: spacing.xxs }}>{subtitle}</AmaniText>
+          <Cue label="Trouver quelqu’un" />
+          <View style={{ alignSelf: 'flex-end' }}>
+            <PeopleIllustration width={176} />
           </View>
-          {appointment && !hidden && name ? (
-            <PersonPhoto name={name} uri={appointment.photoUrl ?? null} size={120} />
-          ) : (
-            <StoolIllustration width={132} />
-          )}
+        </View>
+      </PressableBand>
+    );
+  }
+
+  const { day, weekday, time, details, professionalName: name, photoUrl = null } = appointment;
+  const person = discreet ? undefined : name;
+  return (
+    <PressableBand
+      // Un portrait dessiné peut être habillé en mangue : il se perdrait sur une bande mangue.
+      color={person ? 'lavender' : 'mango'}
+      label={
+        discreet
+          ? `Un moment vous est réservé. ${weekday}. Détails masqués`
+          : [day, time, name ? `avec ${name}` : null, details].filter(Boolean).join(', ')
+      }
+      onPress={onOpen}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm }}>
+        <View style={{ flex: 1, paddingBottom: spacing.lg }}>
+          {discreet ? null : <AmaniText>{day}</AmaniText>}
+          <AmaniText variant="heading">{discreet ? 'Un moment vous est réservé' : time}</AmaniText>
+          {person ? <AmaniText>avec {person}</AmaniText> : null}
+          <AmaniText style={{ marginTop: spacing.xxs, marginBottom: spacing.md }}>
+            {discreet ? `${weekday}. Détails masqués` : details}
+          </AmaniText>
+          <Cue label="Voir l’agenda" />
+        </View>
+        {person ? (
+          <PersonBust name={person} uri={photoUrl} size={narrow ? 112 : 156} />
+        ) : (
+          <View style={{ alignSelf: 'center', paddingBottom: spacing.lg }}>
+            <ClockIllustration width={narrow ? 96 : 124} time={null} />
+          </View>
+        )}
+      </View>
+    </PressableBand>
+  );
+}
+
+interface PressableBandProps {
+  color?: 'mango' | 'lavender';
+  label: string;
+  onPress: () => void;
+  children: ReactNode;
+}
+
+function PressableBand({ color = 'mango', label, onPress, children }: PressableBandProps) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}>
+      {({ pressed }) => (
+        <Band color={color} style={{ paddingBottom: 0, opacity: pressed ? 0.8 : 1 }}>
+          {children}
         </Band>
       )}
     </Pressable>
+  );
+}
+
+/** Toute la bande se touche : ceci n'est qu'un repère, pas un second bouton. */
+function Cue({ label }: { label: string }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        alignSelf: 'flex-start',
+        paddingVertical: spacing.xs,
+        paddingHorizontal: spacing.md,
+        borderRadius: radii.round,
+        backgroundColor: colors.action,
+      }}
+    >
+      <AmaniText variant="label" color="onAction">
+        {label}
+      </AmaniText>
+    </View>
   );
 }
