@@ -72,7 +72,8 @@ function write(method:'post'|'patch'){
 }
 const dashboard=createDashboard(
   (path,signal)=>session.read(token=>api.get(path,{signal,token})),
-  write('post'),write('patch'),origin
+  write('post'),write('patch'),origin,
+  path=>session.write(token=>api.delete(path,{token}))
 );
 
 const visits=createVisits(directory,dashboard.consultations,

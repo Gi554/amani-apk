@@ -26,11 +26,11 @@ import { createResources } from '../services/resources';
 
 type Reply={status:number;data:unknown};
 type Write=(path:string,body:unknown)=>Promise<Reply>;
-export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<Reply>,post:Write,patch:Write,origin:string){
+export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<Reply>,post:Write,patch:Write,origin:string,remove:(path:string)=>Promise<Reply>){
   return {
     visibility:createVisibility(patch),
     collect:createJournalExport(get),
-    journal:createEmotionalJournal(get,post,patch),
+    journal:createEmotionalJournal(get,post,patch,remove),
     pages:createPages(get,post,patch),
     consultations:createConsultations(get),
     groups:{leave:createGroupExit(post),invited:createSupportGroups(get),detail:createGroupDetail(get),notices:createNotifications(get,post)},
@@ -165,6 +165,21 @@ export function PatientDashboard({trackTab,deviceLock,requests,discreet,groups,r
       setRoute('pages');
     });
   }
+  async function deleteDay(){
+    if(!day||loading||writing.current)return;
+    writing.current=true;setSaving(true);setError(null);
+    try{
+      await data.journal.deleteDay(day);
+      setDays(old=>old.filter(d=>d.id!==day.id));
+    }catch(cause){
+      setError(cause instanceof Error&&cause.message==='entry-changed'
+        ?'La journée a changé. Relisez-la avant de la supprimer.'
+        :'Suppression non confirmée. « Réessayer » actualise seulement le carnet.');
+    }finally{
+      writing.current=false;setSaving(false);
+      setRoute('journal');setRefresh(n=>n+1);
+    }
+  }
   async function shareDay(shared:boolean){
     if(!day||writing.current)return;
     writing.current=true;
@@ -190,9 +205,10 @@ export function PatientDashboard({trackTab,deviceLock,requests,discreet,groups,r
   if(route==='journal')return <JournalScreen onExport={()=>go('export')} entries={days} today={today()} onOpenDay={openDay}
     onCheckIn={check} onWritePage={()=>write()} onOpenPages={()=>go('pages')}
     onOpenQuestionnaires={()=>go('tests')} onSelectTab={tab} onHelp={onHelp}
-    loading={loading} error={warning} onRetry={retry}/>;
-  if(route==='day')return <DayScreen date={date} day={day??null} onBack={back} onWritePage={()=>write()}
+    loading={loading} error={error??warning} onRetry={()=>{setError(null);retry();}}/>;
+  if(route==='day')return <DayScreen key={revision+'-'+refresh} date={date} day={day??null} onBack={back} onWritePage={()=>write()}
     busy={saving||loading} error={error} onToggleShare={day?value=>confirmSharing('day',value,()=>void shareDay(value)):undefined}
+    onDelete={day?()=>void deleteDay():undefined}
     onEdit={day&&!day.shared?()=>go('check'):undefined}/>;
   if(route==='check')return <CheckInScreen confirmsSharing canShare={canShare} date={date} onExit={back} onSubmit={saveDay}
     initial={day?{...day,emotions:[...day.emotions??[]],contextTags:[...day.contextTags??[]]}:undefined}

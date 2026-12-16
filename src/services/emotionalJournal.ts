@@ -4,6 +4,7 @@ type Write = (path:string,payload:unknown)=>Promise<Reply>;
 type Score=1|2|3|4|5;
 type Entry = {mood:number;anxiety:number;energy:number;sleep:number;note?:string;
   contextTags?:readonly string[];emotions?:readonly string[]};
+type Day=Entry & {id:number;date:string;note:string;shared:boolean};
 const root='/api/patients/me/emotional-entries/';
 const valid=(v:unknown):v is Score=>typeof v==='number'&&Number.isInteger(v)&&v>=1&&v<=5;
 function tags(value:unknown):string[]{
@@ -22,7 +23,30 @@ function parse(value:unknown) {
     energy:row.energy_level,sleep:row.sleep_quality,note:typeof row.note==='string'?row.note:'',
     shared:row.visibility==='SHARED_WITH_PRO',emotions:tags(row.emotions),contextTags:tags(row.context_tags)};
 }
-export function createEmotionalJournal(get:Get,post:Write,patch?:Write) {
+function sameTags(a:readonly string[]=[],b:readonly string[]=[]){
+  return a.length===b.length&&a.every((v,i)=>v===b[i]);
+}
+function sameDay(a:Day,b:Day){
+  return a.id===b.id&&a.date===b.date&&a.shared===b.shared&&a.note===b.note&&
+    a.mood===b.mood&&a.anxiety===b.anxiety&&a.energy===b.energy&&a.sleep===b.sleep&&
+    sameTags(a.emotions,b.emotions)&&sameTags(a.contextTags,b.contextTags);
+}
+export function createEmotionalJournal(get:Get,post:Write,patch?:Write,remove?:(path:string)=>Promise<Reply>) {
+  const deleting=new Set<number>();
+  async function deleteDay(day:Day){
+    const {id}=day;
+    if(!remove||!Number.isSafeInteger(id)||id<=0)throw Error('invalid-id');
+    if(deleting.has(id))throw Error('deletion-in-progress');
+    deleting.add(id);
+    try{
+      const path=root+id+'/';
+      const live=await get(path);
+      if(live.status!==200)throw Error('entry-unavailable');
+      if(!sameDay(day,parse(live.data)))throw Error('entry-changed');
+      const reply=await remove(path);
+      if(reply.status!==204)throw Error('deletion-unconfirmed');
+    }finally{deleting.delete(id);}
+  }
   async function history(signal?:AbortSignal) {
     const {status,data}=await get(root,signal);
     const rows=Array.isArray(data)?data:(data as {results?:unknown}|null)?.results;
@@ -51,5 +75,5 @@ export function createEmotionalJournal(get:Get,post:Write,patch?:Write) {
   }
   function save(entry:Entry,id?:number){return write(entry,id,false);}
   function saveAfterShareConfirmation(entry:Entry,id?:number){return write(entry,id,true);}
-  return {history,save,saveAfterShareConfirmation};
+  return {history,save,saveAfterShareConfirmation,deleteDay};
 }
