@@ -1,3 +1,5 @@
+import type {createMobileMoney} from '../services/mobileMoney';
+import {createPaymentHistory} from '../services/paymentHistory';
 import {needsOverview,pageLoad,loadPages} from '../services/dashboardLoad';
 import {createAttachment} from '../services/attachment';
 import {JournalExport} from './JournalExport';
@@ -27,7 +29,7 @@ import { createResources } from '../services/resources';
 
 type Reply={status:number;data:unknown};
 type Write=(path:string,body:unknown)=>Promise<Reply>;
-export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<Reply>,post:Write,patch:Write,origin:string,remove:(path:string)=>Promise<Reply>){
+export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<Reply>,post:Write,patch:Write,origin:string,remove:(path:string)=>Promise<Reply>,gateway?:ReturnType<typeof createMobileMoney>){
   return {
     visibility:createVisibility(patch),
     collect:createJournalExport(get),
@@ -36,7 +38,7 @@ export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<R
     consultations:createConsultations(get,source=>photoUrl(source,origin)),
     groups:{leave:createGroupExit(post),invited:createSupportGroups(get),detail:createGroupDetail(get),notices:createNotifications(get,post)},
     connections:createConnections(get,post),
-    messages:{...createMessaging(get,post),attachment:createAttachment(get,origin)},live:createLiveChat(get,origin),
+    messages:{...createMessaging(get,post),gateway,payments:createPaymentHistory(get),attachment:createAttachment(get,origin)},live:createLiveChat(get,origin),
     library:createResources(get,post),
     tests:createQuestionnaires(get,post)
   };
