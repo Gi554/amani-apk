@@ -23,6 +23,7 @@ export * from './illustrations/DuoIllustration';
 export * from './illustrations/friends/BellIllustration';
 export * from './illustrations/friends/BubblesIllustration';
 export * from './illustrations/friends/CansIllustration';
+export * from './illustrations/friends/ClockIllustration';
 export * from './illustrations/friends/CupIllustration';
 export * from './illustrations/friends/MoonIllustration';
 export * from './illustrations/friends/SunIllustration';
