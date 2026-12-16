@@ -7,8 +7,9 @@ import {
   Button,
   HelpButton,
   Notice,
-  PersonPhoto,
+  PersonScene,
   VoiceLine,
+  type SceneMotion,
 } from '../../components';
 import { radii, sizes, spacing, useTheme } from '../../theme';
 import { MediaButtons, type MediaState } from './MediaButtons';
@@ -19,7 +20,7 @@ export interface CallScreenProps extends MediaState {
   professionalName: string;
   photoUrl: string | null;
   status: CallStatus;
-  /** Image reçue. Sans elle : photo ou initiales, comme en séance audio. */
+  /** Image reçue. Sans elle : photo ou dessin, comme en séance audio. */
   remoteVideo?: ReactNode;
   localVideo?: ReactNode;
   elapsedMinutes: number;
@@ -42,6 +43,14 @@ const statusText: Record<Exclude<CallStatus, 'active'>, string> = {
   waiting: 'En attente de votre spécialiste',
   connecting: 'Connexion en cours',
   reconnecting: 'La connexion revient, restez là',
+};
+
+/** Les ondes s'arrêtent quand la connexion est perdue : l'image dit la même chose que le texte. */
+const sceneMotion: Record<CallStatus, SceneMotion> = {
+  waiting: 'waiting',
+  connecting: 'waiting',
+  active: 'talking',
+  reconnecting: 'still',
 };
 
 /** Rien d'autre que la personne. Le temps restant n'est jamais affiché comme une alarme. */
@@ -71,7 +80,7 @@ export function CallScreen({
   }, [status]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.paper }}>
+    <View style={{ flex: 1, backgroundColor: colors.lavender }}>
       <StatusBar
         barStyle={remoteVideo || scheme === 'dark' ? 'light-content' : 'dark-content'}
       />
@@ -87,10 +96,15 @@ export function CallScreen({
               paddingTop: insets.top + sizes.touch + spacing.md,
             }}
           >
-            <PersonPhoto name={professionalName} uri={photoUrl} size={short ? 116 : 190} />
+            <PersonScene
+              name={professionalName}
+              uri={photoUrl}
+              width={short ? 230 : 340}
+              motion={sceneMotion[status]}
+            />
             <VoiceLine
-              voice={{ mood: 3, energy: status === 'active' ? 3 : 1, anxiety: 2, sleep: 3 }}
-              height={short ? 64 : 90}
+              voice={{ mood: 3, energy: status === 'active' ? 4 : 1, anxiety: 2, sleep: 5 }}
+              height={short ? 64 : 110}
               animated={status === 'active'}
             />
           </View>
@@ -141,8 +155,12 @@ export function CallScreen({
           </View>
         ) : null}
       </View>
-      <Band color="night" tone="call" bottom style={{ gap: spacing.sm }}>
-        <AmaniText align="center" accessibilityLiveRegion={status === 'active' ? 'none' : 'polite'}>
+      <Band color="night" tone="call" bottom style={{ gap: spacing.md }}>
+        <AmaniText
+          variant="bodyStrong"
+          align="center"
+          accessibilityLiveRegion={status === 'active' ? 'none' : 'polite'}
+        >
           {status === 'active'
             ? `${elapsedMinutes} min${plannedMinutes ? ` sur ${plannedMinutes}` : ''}`
             : longWait
@@ -153,7 +171,7 @@ export function CallScreen({
         </AmaniText>
         {error ? <Notice message={error} /> : null}
         <MediaButtons {...media} />
-        <Button label="Terminer" variant="outline" onPress={onEnd} />
+        <Button label="Terminer" icon="phone" onPress={onEnd} />
       </Band>
     </View>
   );

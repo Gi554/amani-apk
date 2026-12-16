@@ -1,11 +1,24 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
-import { AmaniText, Band, Button, HelpButton, Icon, Notice, Screen, TopBar } from '../../components';
+import { useWindowDimensions, View } from 'react-native';
+import {
+  AmaniText,
+  AnonymousPortrait,
+  Band,
+  Button,
+  HelpButton,
+  Notice,
+  PersonPhoto,
+  PersonScene,
+  Screen,
+  TopBar,
+} from '../../components';
 import { radii, spacing, useTheme } from '../../theme';
 import { MediaButtons, type MediaState } from './MediaButtons';
 
 export interface WaitingRoomScreenProps extends MediaState {
   professionalName: string;
+  /** Photo du spécialiste. Absente : un dessin la remplace. */
+  photoUrl?: string | null;
   /** Heure mise en forme par `frenchTime`, par exemple « 14 h 30 ». */
   time: string;
   /** Nom sous lequel la personne apparaît : le pseudonyme s'il est actif. */
@@ -22,11 +35,13 @@ export interface WaitingRoomScreenProps extends MediaState {
   onOpenSettings?: () => void;
 }
 
-const PREVIEW = 250;
+/** Sur un petit téléphone, le dessin se réduit pour laisser le bouton d'entrée à l'écran. */
+const SHORT_SCREEN = 800;
 
 /** Micro et caméra sont coupés à l'arrivée : c'est à l'appelant de partir de là. */
 export function WaitingRoomScreen({
   professionalName,
+  photoUrl = null,
   time,
   displayName,
   preview,
@@ -50,7 +65,11 @@ export function WaitingRoomScreen({
             paddingVertical: spacing.lg,
           }}
         >
-          <PreviewFrame>{media.cameraOn ? preview : null}</PreviewFrame>
+          <Meeting
+            professionalName={professionalName}
+            photoUrl={photoUrl}
+            preview={media.cameraOn ? preview : null}
+          />
         </View>
         <AmaniText variant="title">{`${professionalName}, à ${time}`}</AmaniText>
         <AmaniText style={{ marginTop: spacing.xs, marginBottom: spacing.md }}>
@@ -66,7 +85,7 @@ export function WaitingRoomScreen({
             }
           />
         ) : null}
-        <View style={{ gap: spacing.sm }}>
+        <View style={{ gap: spacing.md }}>
           {/* Le choix du haut-parleur ne sert qu'une fois l'appel commencé. */}
           <MediaButtons {...media} onToggleSpeaker={undefined} />
           <Button label="On y va" onPress={onEnter} loading={connecting} />
@@ -76,22 +95,46 @@ export function WaitingRoomScreen({
   );
 }
 
-function PreviewFrame({ children }: { children: ReactNode }) {
+interface MeetingProps {
+  professionalName: string;
+  photoUrl: string | null;
+  /** Image de la caméra. Sans elle, vous restez un personnage sans visage. */
+  preview: ReactNode;
+}
+
+/** Vous et votre spécialiste, déjà ensemble. Caméra ouverte, votre image passe au premier plan. */
+function Meeting({ professionalName, photoUrl, preview }: MeetingProps) {
   const { colors } = useTheme();
+  const scene = useWindowDimensions().height < SHORT_SCREEN ? 220 : 312;
+  const large = scene * 0.79;
+  const small = scene * 0.31;
+  const frame = {
+    borderRadius: radii.round,
+    borderWidth: 6,
+    borderColor: colors.paper,
+    overflow: 'hidden',
+  } as const;
+  const corner = { position: 'absolute', right: 0, bottom: 0 } as const;
   return (
     <View
       importantForAccessibility="no-hide-descendants"
-      style={{
-        width: PREVIEW,
-        height: PREVIEW,
-        borderRadius: radii.round,
-        overflow: 'hidden',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.line,
-      }}
+      style={{ width: scene, height: scene * 0.82, alignItems: 'center', justifyContent: 'center' }}
     >
-      {children ?? <Icon name="person" size={96} />}
+      {preview ? (
+        <>
+          <View style={{ ...frame, width: large, height: large }}>{preview}</View>
+          <View style={{ ...frame, ...corner }}>
+            <PersonPhoto name={professionalName} uri={photoUrl} size={small} />
+          </View>
+        </>
+      ) : (
+        <>
+          <PersonScene name={professionalName} uri={photoUrl} width={scene} motion="waiting" />
+          <View style={{ ...frame, ...corner }}>
+            <AnonymousPortrait size={small} />
+          </View>
+        </>
+      )}
     </View>
   );
 }
