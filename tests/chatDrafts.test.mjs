@@ -30,6 +30,49 @@ test('another account, an old callback and a new inbox cannot recover a draft',(
 });
 
 import {createDraftVault} from '../src/services/chatDrafts.ts';
+test('a lost response requires explicit consent after restart and never retries on restore',async()=>{
+  const {open}=device();
+  let vault=await open();
+  const prepare=confirm=>vault.current().prepare('a','id','Bonjour',confirm,vault.flush,()=>true);
+  vault.current().select('a');
+  vault.current().write('a','id',' Bonjour ');
+  assert.equal(await prepare(assert.fail),true);
+  vault=await open();
+  vault.current().write('a','id','Bonjour');
+  assert.equal(await prepare(async()=>false),false);
+  assert.equal(vault.current().read('a','id'),'Bonjour');
+  assert.equal(await prepare(async()=>true),true);
+  vault.current().sent('a','id','Bonjour');
+  await vault.flush();
+  assert.equal((await open()).current().read('a','id'),'');
+});
+
+test('edits, logout and backgrounding during preparation stop the send',async()=>{
+  for(const action of ['edit','logout','hide']){
+    const vault=await device().open(),d=vault.current();
+    let visible=true;
+    d.select('a');d.write('a','id','Hello');
+    const prepare=confirm=>d.prepare('a','id','Hello',confirm,vault.flush,()=>visible);
+    assert.equal(await prepare(assert.fail),true);
+    assert.equal(await prepare(async()=>{
+      if(action==='logout')await vault.reset();
+      if(action==='hide')visible=false;
+      if(action==='edit')d.write('a','id','Suite');
+      return true;
+    }),false);
+    if(action==='edit')assert.equal(await d.prepare('a','id','Suite',assert.fail,vault.flush,()=>true),true);
+  }
+});
+
+test('quota refusal keeps text and allows a later send without duplicate warning',async()=>{
+  const vault=await device().open(),d=vault.current();
+  d.select('a');d.write('a','id','Hello');
+  const prepare=()=>d.prepare('a','id','Hello',assert.fail,vault.flush,()=>true);
+  assert.equal(await prepare(),true);
+  d.refused('a','id','Hello');
+  assert.equal(await prepare(),true);
+});
+
 function device(){
   const data=new Map();
   const store={

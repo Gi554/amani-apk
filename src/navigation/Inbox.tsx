@@ -107,6 +107,15 @@ export function Inbox({specialist,onInbox,connections,startRequests,live,startGr
     error={error} onRetry={()=>retry(n=>n+1)}/>;
 }
 
+function confirmResend(){
+  return new Promise<boolean>(resolve=>Alert.alert(
+    'Renvoyer ce message ?',
+    'Il est peut-être déjà arrivé. Vérifiez la discussion pour éviter un doublon.',
+    [{text:'Vérifier la discussion',style:'cancel',onPress:()=>resolve(false)},
+      {text:'Renvoyer',onPress:()=>resolve(true)}],
+    {cancelable:true,onDismiss:()=>resolve(false)}
+  ));
+}
 type ChatProps=Pick<Props,'connections'|'live'|'api'|'help'|'directory'|'specialist'>&{drafts:ReturnType<typeof draftVault.current>;thread:Thread;user:string;back:()=>void};
 function Chat({specialist,connections,drafts,live,thread,user,api,back,help,directory}:ChatProps){
   const covered=useContext(VoiceBlocked);
@@ -123,6 +132,11 @@ function Chat({specialist,connections,drafts,live,thread,user,api,back,help,dire
   const [offer,setOffer]=useState<{connection:number;name:string}>();
   const professional=thread.professional;
   const {paused,canSend,canRetry}=chatSending({loading,error,professional,quota});
+  const ready=useRef(false);
+  useEffect(()=>{
+    ready.current=canSend&&!covered&&!offer;
+    return ()=>{ready.current=false;};
+  },[canSend,covered,offer]);
   const close=()=>{if(!sending.current)back();};
   useEffect(()=>{
     if(offer)return;
@@ -163,13 +177,18 @@ function Chat({specialist,connections,drafts,live,thread,user,api,back,help,dire
     if(typeof text!=='string')setUploading(true);
     revision.current++;
     try{
-      const saved=await api.send(thread.id,text);
+      if(typeof text==='string'){
+        const active=()=>ready.current&&AppState.currentState==='active'&&draftVault.current()===drafts;
+        if(!await drafts.prepare(user,thread.id,text,confirmResend,draftVault.flush,active)||!active())return false;
+      }
+      const saved=await api.send(thread.id,text,user);
       if(typeof text==='string')drafts.sent(user,thread.id,text);
       setMessages(old=>[...old.filter(m=>m.id!==saved.id),{...saved,mine:true}]);
       setQuota(q=>q&&!q.unlocked?{...q,remaining:Math.max(0,q.remaining-1)}:q);
       return true;
     }catch(e){
       if(e instanceof Error&&e.message==='chat-limit-reached'){
+        if(typeof text==='string')drafts.refused(user,thread.id,text);
         setQuota(q=>q?{...q,unlocked:false,remaining:0}:null);
         retry(n=>n+1);
       }else setError('Envoi non confirmé. Actualisez la conversation avant de réessayer.');
