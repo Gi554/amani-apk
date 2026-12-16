@@ -7,6 +7,8 @@ import {createPaymentHistory} from '../src/services/paymentHistory.ts';
 import {createMobileMoney} from '../src/services/mobileMoney.ts';
 import {createPaymentClaim} from '../src/services/paymentClaim.ts';
 
+import {paymentResume} from '../src/services/paymentResume.ts';
+
 const input={network:'mtn',phone:'0100000000'};
 const payment={id:1,reference:'TEST-1',consultation:4,purpose:'CONSULTATION',amount:'4000.00',
   currency:'XOF',status:'PENDING',created_at:'2026-12-15'};
@@ -77,6 +79,22 @@ test('lost response, restart, confirmation and recorded claim use one original p
   assert.equal(await sending,'recorded');
   assert.deepEqual(calls.filter(c=>c.method==='POST').map(c=>c.path),[pay,refresh,refresh,refresh,'/api/contact/']);
   assert.equal(calls.at(-1).body.message,'Référence du paiement : TEST-1\n\n'+values.message);
+});
+
+test('returning from operator confirmation refreshes status once without resending the phone',async()=>{
+  const {open,calls,rows,visit}=await setup(()=>Response.json(payment,{status:202}));
+  const attempt=open(),resume=paymentResume();
+  let stage=await attempt.run(input);
+  assert.equal(stage,'pending');
+  resume.away();
+  rows.push({...payment,status:'SUCCESS'});
+  visit.payment_required=false;
+  visit.payment_status='PAID';
+  for(let i=0;i<3;i++)if(resume.ready(stage,false))stage=await attempt.run();
+  assert.equal(stage,'paid');
+  const writes=calls.filter(c=>c.method==='POST');
+  assert.deepEqual(writes.map(c=>c.path),[pay,refresh]);
+  assert.deepEqual(writes[1].body,{});
 });
 
 test('a pending response for a different price never prompts a second payment',async()=>{

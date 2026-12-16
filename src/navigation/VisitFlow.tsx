@@ -38,7 +38,7 @@ export function createVisits(directory:ReturnType<typeof createDirectory>,agenda
   };
 }
 type Props={
-  request:(slug:string)=>void;
+  visible:boolean;request:(slug:string)=>void;
   join:(appointment:Appointment)=>void;route:Visit; visits:ReturnType<typeof createVisits>;signedIn:boolean;
   push:(route:Visit)=>void;back:()=>void;help:()=>void;login:()=>void;tab:(key:TabKey)=>void;
   returnToAgenda:(id:number)=>void;
@@ -138,7 +138,7 @@ export function VisitFlow(props:Props){
     if(!visits.gateway||!props.signedIn)return <Screen><Band top bottom grow>
       <Notice message="Paiement indisponible."/><Button label="Retour" onPress={back}/>
     </Band></Screen>;
-    return <PaymentFlow history={visits.history} item={route.item} gateway={visits.gateway} agenda={visits.agenda} back={back} busy={props.busy}/>;
+    return <PaymentFlow visible={props.visible} history={visits.history} item={route.item} gateway={visits.gateway} agenda={visits.agenda} back={back} busy={props.busy}/>;
   }
   if(route.kind==='appointment'){
     const enabled=props.signedIn&&!!visits.gateway&&!!paymentQuote(route.item);
