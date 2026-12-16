@@ -6,10 +6,11 @@ export interface ResendCodeProps {
   onResend: () => void;
   /** Délai du serveur entre deux envois, en secondes. */
   cooldown?: number;
+  disabled?: boolean;
 }
 
 /** Le premier code vient de partir : l'attente commence dès l'affichage. */
-export function ResendCode({ onResend, cooldown = 60 }: ResendCodeProps) {
+export function ResendCode({ onResend, cooldown = 60, disabled }: ResendCodeProps) {
   const [availableAt, setAvailableAt] = useState(() => Date.now() + cooldown * 1000);
   const [now, setNow] = useState(() => Date.now());
   const remaining = Math.max(0, Math.ceil((availableAt - now) / 1000));
@@ -34,6 +35,7 @@ export function ResendCode({ onResend, cooldown = 60 }: ResendCodeProps) {
   return (
     <TextLink
       align="center"
+      disabled={disabled}
       label="Recevoir un nouveau code"
       onPress={() => {
         const start = Date.now();

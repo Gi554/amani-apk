@@ -23,6 +23,7 @@ export function AuthFlow({api,onExit,onVerified}:Props) {
   const [step,setStep]=useState<Step>('login');
   const [email,setEmail]=useState('');
   const [pending,setPending]=useState<OtpChallenge|null>(null);
+  const [resends,setResends]=useState(0);
   const [key,setKey]=useState('');
   const [error,setError]=useState<string|null>(null);
   const [busy,setBusy]=useState(false);
@@ -82,7 +83,13 @@ export function AuthFlow({api,onExit,onVerified}:Props) {
     <AmaniText variant="heading" selectable>{key}</AmaniText>
     <Button label="Passer au code reçu par e-mail" onPress={()=>{setKey('');go('code');}}/>
   </Band></Screen>;
-  if(step==='code' && pending) return <VerificationScreen email={pending.email} purpose={pending.purpose}
+  if(step==='code' && pending) return <VerificationScreen key={resends} email={pending.email} purpose={pending.purpose}
+    onResend={pending.purpose==='ACCOUNT_VERIFICATION'?()=>void run(async signal=>{
+      await login.resendActivation(pending,signal);
+      if(signal.aborted)return;
+      setResends(n=>n+1);
+      Alert.alert('Demande prise en compte','Consultez votre boîte de réception et vos courriers indésirables.');
+    }):undefined}
     onBack={back} submitting={busy} error={error as VerificationErrorReason|null}
     onSubmit={code=>run(async signal=>{
       const tokens=await login.verify(pending,code,signal);

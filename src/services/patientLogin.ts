@@ -65,5 +65,19 @@ export function createPatientLogin(post: Post) {
     return { access, refresh };
   }
 
-  return { start, verify };
+  async function resendActivation(challenge: OtpChallenge, signal?: AbortSignal) {
+    if (challenge.purpose !== 'ACCOUNT_VERIFICATION' || !challenge.email.trim()) {
+      throw new PatientLoginError('access-denied');
+    }
+    const { status, data } = await post('/api/resend-otp/', {
+      email: challenge.email.trim().toLowerCase(), purpose: challenge.purpose,
+    }, { signal });
+    if (status === 429) throw new PatientLoginError('rate-limited');
+    const reply = fields(data);
+    if (status !== 200 || typeof reply.message !== 'string' || !reply.message.trim() || 'error' in reply) {
+      throw new PatientLoginError('unavailable');
+    }
+  }
+
+  return { start, verify, resendActivation };
 }
