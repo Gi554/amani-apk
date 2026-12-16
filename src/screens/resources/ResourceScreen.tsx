@@ -7,11 +7,12 @@ import {
   IconButton,
   LoadingMark,
   Notice,
+  PageProblem,
   Screen,
   TextLink,
   TopBar,
 } from '../../components';
-import { spacing } from '../../theme';
+import { illustrationColors, radii, spacing } from '../../theme';
 import { AudioPlayer, type ResourcePlayback } from './AudioPlayer';
 import { lookOf, type Resource } from './kinds';
 
@@ -56,9 +57,9 @@ export function ResourceScreen({
             {loading ? (
               <LoadingMark label="Chargement de la ressource" />
             ) : (
-              <Notice
+              <PageProblem
                 message={error ?? 'Cette ressource n’est plus disponible.'}
-                action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
+                onRetry={onRetry}
               />
             )}
           </View>
@@ -86,8 +87,18 @@ export function ResourceScreen({
         {playback ? (
           <View style={{ height: spacing.lg }} />
         ) : (
-          <View style={{ marginVertical: spacing.lg }}>
-            <Icon name={look.icon} size={96} />
+          <View
+            style={{
+              width: 148,
+              height: 148,
+              marginVertical: spacing.md,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: radii.round,
+              backgroundColor: illustrationColors.mango,
+            }}
+          >
+            <Icon name={look.icon} size={80} color={illustrationColors.ink} />
           </View>
         )}
         <AmaniText>{look.label}</AmaniText>

@@ -3,8 +3,10 @@ import {
   AmaniText,
   Band,
   Button,
+  MoonIllustration,
   Notice,
   Screen,
+  SunIllustration,
   TextLink,
   VoiceLine,
   type Voice,
@@ -49,7 +51,14 @@ export function CheckInSavedScreen({
             paddingVertical: spacing.lg,
           }}
         >
-          <VoiceLine voice={voice} height={190} animated />
+          {isHeavy(voice) ? (
+            <MoonIllustration />
+          ) : (
+            <View style={{ marginBottom: -spacing.xxl }}>
+              <SunIllustration />
+            </View>
+          )}
+          <VoiceLine voice={voice} height={150} animated />
         </View>
         <AmaniText variant="title">C’est tissé.</AmaniText>
       </Band>

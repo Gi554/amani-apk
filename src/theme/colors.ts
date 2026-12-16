@@ -134,6 +134,7 @@ export const illustrationColors = {
   skinBrown: '#73402A',
   hairLight: '#33203D',
   braid: '#5A4070',
+  cheek: '#FF8F6B',
 } as const;
 
 /** Fonds réels d'une bande pleine largeur ou d'une vignette. */
@@ -149,7 +150,6 @@ export type BandColor = SurfaceColor | 'rose' | 'sky';
 export const surfaceOf = (color: BandColor, neutral: SurfaceColor = 'paper'): SurfaceColor =>
   color === 'rose' || color === 'sky' ? neutral : color;
 
-/** Échelle `mood_score` de l'API : 1 = très lourd, 5 = très léger. */
 /** Teintes des motifs de fond, toutes proches de la surface qui les porte. */
 export interface PatternColors {
   /** Dessins au trait et points. */
@@ -175,6 +175,7 @@ export const patternColors: Record<'light' | 'dark', Record<'paper' | 'mango', P
 /** Opacité des motifs. La messagerie, où l'on lit beaucoup, reçoit le fond le plus discret. */
 export const patternStrength = { formes: 0.65, copains: 0.65, quotidien: 0.5 } as const;
 
+/** Échelle `mood_score` de l'API : 1 = très lourd, 5 = très léger. */
 export type MoodScore = 1 | 2 | 3 | 4 | 5;
 
 /** Fond et trait d'une journée tissée dans le carnet. Aucune humeur n'est rouge. */

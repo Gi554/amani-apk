@@ -4,10 +4,11 @@ import {
   AmaniText,
   Band,
   ChipGroup,
+  CupIllustration,
   formatPrice,
   isFree,
   LoadingMark,
-  Notice,
+  PageProblem,
   PersonPhoto,
   Screen,
   TabBar,
@@ -86,16 +87,16 @@ export function DirectoryScreen({
             {loading ? (
               <LoadingMark label="Chargement de l’annuaire" />
             ) : error ? (
-              <Notice
-                message={error}
-                action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
-              />
+              <PageProblem message={error} onRetry={onRetry} />
             ) : (
-              <AmaniText>
-                {filter === 'all'
-                  ? 'Personne n’est disponible pour le moment. Revenez un peu plus tard.'
-                  : 'Personne ici pour le moment. Essayez « Tous ».'}
-              </AmaniText>
+              <View style={{ gap: spacing.lg, paddingVertical: spacing.lg }}>
+                <CupIllustration />
+                <AmaniText align="center">
+                  {filter === 'all'
+                    ? 'Personne n’est disponible pour le moment. Revenez un peu plus tard.'
+                    : 'Personne ici pour le moment. Essayez « Tous ».'}
+                </AmaniText>
+              </View>
             )}
           </Band>
         }

@@ -1,5 +1,13 @@
 import { View } from 'react-native';
-import { AmaniText, Band, Button, ChoiceList, Screen, TopBar } from '../../components';
+import {
+  AmaniText,
+  Band,
+  BubblesIllustration,
+  Button,
+  ChoiceList,
+  Screen,
+  TopBar,
+} from '../../components';
 import { spacing } from '../../theme';
 
 export interface LanguageOption {
@@ -29,8 +37,11 @@ export function LanguageScreen({
     <Screen backdrop="formes">
       <Band top bottom grow>
         <TopBar onBack={onBack} />
+        <View style={{ marginVertical: spacing.lg }}>
+          <BubblesIllustration />
+        </View>
         <View>
-          <AmaniText variant="title" style={{ marginBottom: spacing.sm }}>
+          <AmaniText variant="title" style={{ marginBottom: spacing.md }}>
             Dans quelle langue on se parle ?
           </AmaniText>
           <ChoiceList

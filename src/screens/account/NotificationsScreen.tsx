@@ -2,6 +2,7 @@ import { FlatList, View } from 'react-native';
 import {
   AmaniText,
   Band,
+  BellIllustration,
   frenchDate,
   frenchTime,
   Icon,
@@ -112,9 +113,12 @@ export function NotificationsScreen({
             ) : notice ? (
               notice
             ) : (
-              <AmaniText>
-                Vos rendez-vous et vos messages apparaîtront ici.
-              </AmaniText>
+              <View style={{ gap: spacing.lg, paddingTop: spacing.xl }}>
+                <BellIllustration />
+                <AmaniText align="center">
+                  Vos rendez-vous et vos messages apparaîtront ici.
+                </AmaniText>
+              </View>
             )}
           </View>
         }
