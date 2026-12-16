@@ -1,3 +1,4 @@
+import { View } from 'react-native';
 import {
   AmaniText,
   Band,
@@ -6,7 +7,7 @@ import {
   Divided,
   ListRow,
   LoadingMark,
-  Notice,
+  PageProblem,
   PersonPhoto,
   Screen,
   StoolIllustration,
@@ -71,9 +72,13 @@ export function AgendaScreen({
 
   return (
     <Screen footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}>
-      <Band top>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} />
-        {idle || next ? null : <StoolIllustration />}
+        {idle || next ? null : (
+          <View style={{ alignItems: 'center', paddingVertical: spacing.lg }}>
+            <StoolIllustration width={230} />
+          </View>
+        )}
         <AmaniText variant="title" style={{ marginTop: spacing.md }}>
           {idle
             ? 'Votre agenda'
@@ -87,10 +92,7 @@ export function AgendaScreen({
       <Band grow>
         {loading ? <LoadingMark label="Chargement de votre agenda" /> : null}
         {error ? (
-          <Notice
-            message={error}
-            action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
-          />
+          <PageProblem message={error} onRetry={onRetry} />
         ) : null}
         {idle ? null : (
           <>

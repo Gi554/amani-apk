@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { AmaniText, Band, Button, PersonPhoto, Screen } from '../../components';
+import { AmaniText, Band, Button, PersonScene, Screen } from '../../components';
 import { spacing } from '../../theme';
 import { moment } from './format';
 
@@ -26,9 +26,9 @@ export function BookingDoneScreen({
 }: BookingDoneScreenProps) {
   return (
     <Screen>
-      <Band top grow>
+      <Band color="lavender" top grow>
         <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <PersonPhoto name={professionalName} uri={photoUrl} size={180} />
+          <PersonScene name={professionalName} uri={photoUrl} width={330} motion="waiting" />
         </View>
       </Band>
       <Band bottom style={{ gap: spacing.sm }}>

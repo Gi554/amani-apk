@@ -68,3 +68,9 @@ test('Un écran à motifs a toujours une bande qui occupe la hauteur restante', 
     assert.match(source, /<Band[^>]*\bgrow\b/, file);
   }
 });
+
+test('Une photo absente est remplacée par un dessin, jamais par celui de la personne elle-même', () => {
+  const account = readFileSync('src/screens/account/AccountScreen.tsx', 'utf8');
+  assert.match(account, /AnonymousPortrait/);
+  assert.doesNotMatch(account, /PersonPhoto|PersonBust|PersonScene/);
+});

@@ -52,11 +52,11 @@ export function AppointmentScreen({
 
   return (
     <Screen>
-      <Band top>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} right={<HelpButton onPress={onHelp} />} />
         {professionalName ? (
           <View style={{ marginVertical: spacing.sm }}>
-            <PersonPhoto name={professionalName} uri={photoUrl ?? null} size={112} />
+            <PersonPhoto name={professionalName} uri={photoUrl ?? null} size={132} />
           </View>
         ) : null}
         <AmaniText variant="title">{date ? moment(date) : 'Une date à fixer'}</AmaniText>

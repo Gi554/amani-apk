@@ -1,13 +1,13 @@
 import { View } from 'react-native';
 import {
   AmaniText,
+  AnonymousPortrait,
   Band,
   Divided,
   HelpButton,
   Icon,
   ListRow,
   Notice,
-  PersonPhoto,
   Screen,
   TextLink,
   Thumb,
@@ -99,7 +99,7 @@ export function AccountScreen({
   ];
   return (
     <Screen>
-      <Band top>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} right={<HelpButton onPress={onHelp} />} />
         <View
           style={{
@@ -109,7 +109,7 @@ export function AccountScreen({
             marginTop: spacing.lg,
           }}
         >
-          <PersonPhoto name={displayName} uri={null} size={92} />
+          <AnonymousPortrait size={96} />
           <View style={{ flex: 1 }}>
             <AmaniText variant="title">{displayName}</AmaniText>
             {usesPseudonym === undefined ? null : (
