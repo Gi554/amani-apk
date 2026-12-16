@@ -134,6 +134,7 @@ export const illustrationColors = {
   skinBrown: '#73402A',
   hairLight: '#33203D',
   braid: '#5A4070',
+  cheek: '#FF8F6B',
 } as const;
 
 /** Fonds réels d'une bande pleine largeur ou d'une vignette. */
@@ -148,6 +149,31 @@ export type BandColor = SurfaceColor | 'rose' | 'sky';
 
 export const surfaceOf = (color: BandColor, neutral: SurfaceColor = 'paper'): SurfaceColor =>
   color === 'rose' || color === 'sky' ? neutral : color;
+
+/** Teintes des motifs de fond, toutes proches de la surface qui les porte. */
+export interface PatternColors {
+  /** Dessins au trait et points. */
+  line: string;
+  pale: string;
+  shape: string;
+  warm: string;
+  /** Yeux et sourires des formes. */
+  face: string;
+}
+
+export const patternColors: Record<'light' | 'dark', Record<'paper' | 'mango', PatternColors>> = {
+  light: {
+    paper: { line: '#E2DAF8', pale: '#F4F0FD', shape: '#EDE7FC', warm: '#FFF2D9', face: '#D6CAF4' },
+    mango: { line: '#F3A02B', pale: '#FFC163', shape: '#FFC877', warm: '#FFD08A', face: '#E8952A' },
+  },
+  dark: {
+    paper: { line: '#4A4076', pale: '#3A3160', shape: '#423869', warm: '#4B3F57', face: '#62558E' },
+    mango: { line: '#554A86', pale: '#4A4078', shape: '#504582', warm: '#574968', face: '#6E619C' },
+  },
+};
+
+/** Opacité des motifs. La messagerie, où l'on lit beaucoup, reçoit le fond le plus discret. */
+export const patternStrength = { formes: 0.65, copains: 0.65, quotidien: 0.5 } as const;
 
 /** Échelle `mood_score` de l'API : 1 = très lourd, 5 = très léger. */
 export type MoodScore = 1 | 2 | 3 | 4 | 5;

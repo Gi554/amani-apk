@@ -75,7 +75,10 @@ export function HomeScreen({
   onHelp,
 }: HomeScreenProps) {
   return (
-    <Screen footer={<TabBar active="today" onSelect={onSelectTab} onHelp={onHelp} />}>
+    <Screen
+      backdrop="formes"
+      footer={<TabBar active="today" onSelect={onSelectTab} onHelp={onHelp} />}
+    >
       <Band top>
         <TopBar
           left={<AmaniMark />}

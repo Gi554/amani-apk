@@ -3,8 +3,10 @@ import {
   AmaniText,
   Band,
   Button,
+  MoonIllustration,
   Notice,
   Screen,
+  SunIllustration,
   TextLink,
   VoiceLine,
   type Voice,
@@ -38,7 +40,8 @@ export function CheckInSavedScreen({
     <Notice icon="eye" message="Vos accompagnants peuvent voir cette journée, sans la note." />
   ) : null;
   return (
-    <Screen>
+    // Une journée lourde propose l'aide : le fond reste uni.
+    <Screen backdrop={isHeavy(voice) ? undefined : 'formes'}>
       <Band top grow>
         <View
           style={{
@@ -48,7 +51,14 @@ export function CheckInSavedScreen({
             paddingVertical: spacing.lg,
           }}
         >
-          <VoiceLine voice={voice} height={190} animated />
+          {isHeavy(voice) ? (
+            <MoonIllustration />
+          ) : (
+            <View style={{ marginBottom: -spacing.xxl }}>
+              <SunIllustration />
+            </View>
+          )}
+          <VoiceLine voice={voice} height={150} animated />
         </View>
         <AmaniText variant="title">C’est tissé.</AmaniText>
       </Band>

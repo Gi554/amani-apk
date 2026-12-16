@@ -7,6 +7,7 @@ import {
   ListRow,
   LoadingMark,
   Notice,
+  PageProblem,
   Screen,
   TabBar,
   TopBar,
@@ -42,17 +43,22 @@ export function GroupsScreen({
 }: GroupsScreenProps) {
   const empty = !loading && !error && groups.length === 0;
   return (
-    <Screen footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}>
+    <Screen
+      backdrop="quotidien"
+      footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}
+    >
       <Band top>
         <TopBar onBack={onBack} />
-        <View style={{ alignItems: 'center', marginTop: -spacing.xl }}>
-          <CircleIllustration />
+        <View style={{ alignItems: 'center', marginTop: -spacing.xl, marginBottom: spacing.md }}>
+          <CircleIllustration width={270} />
         </View>
         <AmaniText variant="title">S’asseoir avec d’autres</AmaniText>
       </Band>
       <Band grow>
         {loading ? <LoadingMark label="Chargement de vos groupes" /> : null}
-        {error ? (
+        {error && groups.length === 0 ? (
+          <PageProblem message={error} onRetry={onRetry} />
+        ) : error ? (
           <Notice
             message={error}
             action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}

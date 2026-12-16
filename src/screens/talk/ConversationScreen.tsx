@@ -151,9 +151,17 @@ export function ConversationScreen({
     else setFailed(true);
   };
 
+  // Sur les motifs, un texte hors bulle garde un aplat derrière lui.
+  const plainLabel = {
+    paddingHorizontal: spacing.xs,
+    borderRadius: radii.field,
+    backgroundColor: colors.paper,
+  };
+
   return (
     <Screen
       scroll={false}
+      backdrop="quotidien"
       footer={
         <Band bottom style={{ paddingTop: spacing.xs }}>
           {sendingPaused ? (
@@ -275,14 +283,19 @@ export function ConversationScreen({
           data={newestFirst}
           keyExtractor={({ id }) => id}
           keyboardShouldPersistTaps="handled"
-          style={{ flex: 1, backgroundColor: colors.paper }}
+          style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: spacing.gutter, paddingVertical: spacing.sm }}
           ListFooterComponent={
             <AmaniText
               variant="caption"
               color="inkMuted"
               align="center"
-              style={{ marginVertical: spacing.sm }}
+              style={{
+                marginVertical: spacing.sm,
+                padding: spacing.xs,
+                borderRadius: radii.field,
+                backgroundColor: colors.lavender,
+              }}
             >
               Les réponses peuvent prendre du temps. Ce n’est pas un service d’urgence.
             </AmaniText>
@@ -296,7 +309,7 @@ export function ConversationScreen({
                   <AmaniText
                     variant="captionStrong"
                     align="center"
-                    style={{ marginVertical: spacing.sm }}
+                    style={[plainLabel, { alignSelf: 'center', marginVertical: spacing.sm }]}
                   >
                     {dayOf(item.date)}
                   </AmaniText>

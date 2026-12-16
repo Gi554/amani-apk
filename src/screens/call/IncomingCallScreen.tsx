@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { AmaniText, Band, Button, PersonPhoto, Screen } from '../../components';
+import { AmaniText, Band, Button, PersonScene, Screen } from '../../components';
 import { spacing } from '../../theme';
 
 export interface IncomingCallScreenProps {
@@ -21,9 +21,9 @@ export function IncomingCallScreen({
 }: IncomingCallScreenProps) {
   return (
     <Screen>
-      <Band top bottom grow>
-        <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <PersonPhoto name={callerName} uri={photoUrl} size={190} />
+      <Band color="lavender" top bottom grow>
+        <View style={{ flexGrow: 1, justifyContent: 'center', marginHorizontal: -spacing.gutter }}>
+          <PersonScene name={callerName} uri={photoUrl} width={360} motion="calling" />
         </View>
         <AmaniText variant="title">{callerName} vous appelle</AmaniText>
         <AmaniText style={{ marginTop: spacing.xs, marginBottom: spacing.lg }}>

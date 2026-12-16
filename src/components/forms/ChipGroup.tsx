@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { borders, radii, sizes, spacing, useTheme } from '../../theme';
 import { PressableScale } from '../actions/PressableScale';
+import { useOnBackdrop } from '../backdrop/backdropContext';
 import { AmaniText } from '../text/AmaniText';
 
 export interface ChipOption<T extends string> {
@@ -28,6 +29,7 @@ export function ChipGroup<T extends string>({
   accessibilityLabel,
 }: ChipGroupProps<T>) {
   const { colors } = useTheme();
+  const free = useOnBackdrop() ? colors.paper : 'transparent';
   return (
     <View
       accessibilityRole={multiple ? undefined : 'radiogroup'}
@@ -52,7 +54,7 @@ export function ChipGroup<T extends string>({
               borderRadius: radii.chip,
               borderWidth: borders.control,
               borderColor: checked ? colors.action : colors.ink,
-              backgroundColor: checked ? colors.action : 'transparent',
+              backgroundColor: checked ? colors.action : free,
               opacity: disabled ? 0.4 : 1,
             }}
           >

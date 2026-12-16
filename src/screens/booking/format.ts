@@ -11,13 +11,26 @@ export const dayKey = (iso: string): string => {
 export const shortDay = (iso: string): string =>
   frenchDate(new Date(iso), { weekday: 'short', day: 'numeric', month: 'short' });
 
+/** « jeudi 17 décembre » */
+export const longDay = (iso: string): string =>
+  frenchDate(new Date(iso), { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** « jeu. », « 17 » et « déc. », pour une feuille d'éphéméride. */
+export const dayParts = (iso: string): { weekday: string; day: string; month: string } => {
+  const date = new Date(iso);
+  return {
+    weekday: frenchDate(date, { weekday: 'short' }),
+    day: date.getDate() === 1 ? '1er' : String(date.getDate()),
+    month: frenchDate(date, { month: 'short' }),
+  };
+};
+
 /** « 14 h 30 » */
 export const hour = (iso: string): string => frenchTime(new Date(iso));
 
 /** « Jeudi 17 décembre à 14 h 30 » */
 export const moment = (iso: string): string => {
-  const day = frenchDate(new Date(iso), { weekday: 'long', day: 'numeric', month: 'long' });
-  return `${capitalize(day)} à ${hour(iso)}`;
+  return `${capitalize(longDay(iso))} à ${hour(iso)}`;
 };
 
 export const minutesBetween = (start: string, end: string): number =>

@@ -53,7 +53,7 @@ export function ContactStep({
   const fieldError = error === 'invalid-phone' || error === 'invalid-password';
 
   return (
-    <Screen>
+    <Screen backdrop="formes">
       <Band top>
         <TopBar onBack={onBack} caption={`3 sur ${STEP_COUNT}`} />
         <AmaniText variant="title">De quoi vous retrouver</AmaniText>
@@ -61,7 +61,7 @@ export function ContactStep({
           Pour vous connecter et récupérer votre compte.
         </AmaniText>
       </Band>
-      <Band bottom>
+      <Band bottom grow>
         <TextField
           label="E-mail"
           value={email}

@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import {
   AmaniText,
   Band,
+  BubblesIllustration,
   Button,
   Divided,
   Icon,
@@ -9,6 +10,7 @@ import {
   ListRow,
   LoadingMark,
   Notice,
+  PageProblem,
   PersonPhoto,
   Screen,
   TabBar,
@@ -50,7 +52,10 @@ export function TalkScreen({
   onRetry,
 }: TalkScreenProps) {
   return (
-    <Screen footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}>
+    <Screen
+      backdrop="quotidien"
+      footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}
+    >
       <Band top>
         <TopBar right={<IconButton icon="calendar" label="Agenda" onPress={onOpenAgenda} />} />
         <View style={{ minHeight: spacing.xl }} />
@@ -61,7 +66,9 @@ export function TalkScreen({
       </Band>
       <Band grow>
         {loading ? <LoadingMark label="Chargement de vos conversations" /> : null}
-        {error ? (
+        {error && conversations.length === 0 ? (
+          <PageProblem message={error} onRetry={onRetry} />
+        ) : error ? (
           <Notice
             message={error}
             action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
@@ -106,9 +113,12 @@ export function TalkScreen({
           ) : null}
         </Divided>
         {!loading && !error && conversations.length === 0 ? (
-          <AmaniText color="inkMuted" style={{ marginTop: spacing.sm }}>
-            Vos conversations apparaîtront ici.
-          </AmaniText>
+          <View style={{ gap: spacing.md, marginTop: spacing.lg }}>
+            <BubblesIllustration width={210} />
+            <AmaniText color="inkMuted" align="center">
+              Vos conversations apparaîtront ici.
+            </AmaniText>
+          </View>
         ) : null}
       </Band>
     </Screen>

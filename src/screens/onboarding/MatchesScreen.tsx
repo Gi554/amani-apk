@@ -3,13 +3,13 @@ import {
   AmaniText,
   Band,
   LoadingMark,
-  Notice,
-  PersonPhoto,
+  PageProblem,
+  PersonBust,
   Screen,
   TextLink,
   TopBar,
 } from '../../components';
-import { spacing } from '../../theme';
+import { borders, spacing } from '../../theme';
 
 export interface MatchedProfessional {
   id: string;
@@ -55,7 +55,7 @@ export function MatchesScreen({
   const shown = professionals.slice(0, 3);
   const empty = !loading && shown.length === 0;
   return (
-    <Screen>
+    <Screen backdrop="formes">
       <Band top>
         <TopBar onBack={onBack} />
         {loading ? <LoadingMark label="Recherche en cours" /> : null}
@@ -75,30 +75,30 @@ export function MatchesScreen({
         >
           {({ pressed }) => (
             <Band
+              color="lavender"
               style={{
                 flexDirection: 'row',
-                alignItems: 'center',
-                gap: spacing.md,
-                minHeight: 150,
+                gap: spacing.xs,
+                marginBottom: borders.line,
+                paddingTop: 0,
+                paddingRight: 0,
+                paddingBottom: 0,
                 opacity: pressed ? 0.8 : 1,
               }}
             >
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, justifyContent: 'center', paddingVertical: spacing.md }}>
                 <AmaniText variant="heading">{person.name}</AmaniText>
                 <AmaniText>{person.specialty}</AmaniText>
                 {person.languages ? <AmaniText>{person.languages}</AmaniText> : null}
               </View>
-              <PersonPhoto name={person.name} uri={person.photoUrl} size={104} />
+              <PersonBust name={person.name} uri={person.photoUrl} size={140} />
             </Band>
           )}
         </Pressable>
       ))}
-      <Band bottom>
+      <Band bottom grow>
         {error ? (
-          <Notice
-            message={error}
-            action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
-          />
+          <PageProblem message={error} onRetry={onRetry} />
         ) : empty ? (
           <AmaniText style={{ marginBottom: spacing.xs }}>
             L’annuaire reste ouvert à tout moment.

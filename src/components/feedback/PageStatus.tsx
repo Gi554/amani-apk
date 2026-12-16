@@ -6,7 +6,7 @@ import { Band } from '../layout/Band';
 import { Screen } from '../layout/Screen';
 import { TopBar } from '../layout/TopBar';
 import { LoadingMark } from './LoadingMark';
-import { Notice } from './Notice';
+import { PageProblem } from './PageProblem';
 
 export interface PageStatusProps {
   /** Ce qui se charge, annoncé par le lecteur d'écran : « Chargement de votre profil ». */
@@ -37,10 +37,7 @@ export function PageStatus({
         <TopBar onBack={onBack} right={onHelp ? <HelpButton onPress={onHelp} /> : undefined} />
         <View style={{ flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.lg }}>
           {error ? (
-            <Notice
-              message={error}
-              action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
-            />
+            <PageProblem message={error} onRetry={onRetry} />
           ) : (
             <LoadingMark label={label} />
           )}

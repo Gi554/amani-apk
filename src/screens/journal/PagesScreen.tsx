@@ -36,7 +36,7 @@ export function PagesScreen({
   onRetry,
 }: PagesScreenProps) {
   return (
-    <Screen>
+    <Screen backdrop="formes">
       <Band top>
         <TopBar onBack={onBack} />
         <View style={{ minHeight: spacing.xxl }} />

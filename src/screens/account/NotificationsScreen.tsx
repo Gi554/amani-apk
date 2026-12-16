@@ -2,6 +2,7 @@ import { FlatList, View } from 'react-native';
 import {
   AmaniText,
   Band,
+  BellIllustration,
   frenchDate,
   frenchTime,
   Icon,
@@ -75,7 +76,7 @@ export function NotificationsScreen({
     />
   ) : null;
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} backdrop={items.length === 0 && !unknown ? 'copains' : undefined}>
       <FlatList
         data={items}
         keyExtractor={({ id }) => String(id)}
@@ -112,9 +113,12 @@ export function NotificationsScreen({
             ) : notice ? (
               notice
             ) : (
-              <AmaniText>
-                Vos rendez-vous et vos messages apparaîtront ici.
-              </AmaniText>
+              <View style={{ gap: spacing.lg, paddingTop: spacing.xl }}>
+                <BellIllustration />
+                <AmaniText align="center">
+                  Vos rendez-vous et vos messages apparaîtront ici.
+                </AmaniText>
+              </View>
             )}
           </View>
         }

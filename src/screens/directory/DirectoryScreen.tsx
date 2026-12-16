@@ -4,17 +4,18 @@ import {
   AmaniText,
   Band,
   ChipGroup,
+  CupIllustration,
   formatPrice,
   isFree,
   LoadingMark,
-  Notice,
-  PersonPhoto,
+  PageProblem,
+  PersonBust,
   Screen,
   TabBar,
   TopBar,
   type TabKey,
 } from '../../components';
-import { spacing } from '../../theme';
+import { borders, spacing } from '../../theme';
 import { isSpiritual, type DirectoryProfessional } from './types';
 
 type Filter = 'all' | 'specialists' | 'spiritual';
@@ -59,6 +60,7 @@ export function DirectoryScreen({
   return (
     <Screen
       scroll={false}
+      backdrop="quotidien"
       footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}
     >
       <FlatList
@@ -81,20 +83,20 @@ export function DirectoryScreen({
           </Band>
         }
         ListEmptyComponent={
-          <Band>
+          <Band grow>
             {loading ? (
               <LoadingMark label="Chargement de l’annuaire" />
             ) : error ? (
-              <Notice
-                message={error}
-                action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
-              />
+              <PageProblem message={error} onRetry={onRetry} />
             ) : (
-              <AmaniText>
-                {filter === 'all'
-                  ? 'Personne n’est disponible pour le moment. Revenez un peu plus tard.'
-                  : 'Personne ici pour le moment. Essayez « Tous ».'}
-              </AmaniText>
+              <View style={{ gap: spacing.lg, paddingVertical: spacing.lg }}>
+                <CupIllustration />
+                <AmaniText align="center">
+                  {filter === 'all'
+                    ? 'Personne n’est disponible pour le moment. Revenez un peu plus tard.'
+                    : 'Personne ici pour le moment. Essayez « Tous ».'}
+                </AmaniText>
+              </View>
             )}
           </Band>
         }
@@ -126,15 +128,18 @@ function ProfessionalBand({ professional, onOpen }: ProfessionalBandProps) {
     >
       {({ pressed }) => (
         <Band
+          color="lavender"
           style={{
             flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.md,
-            minHeight: 164,
+            gap: spacing.xs,
+            marginBottom: borders.line,
+            paddingTop: 0,
+            paddingRight: 0,
+            paddingBottom: 0,
             opacity: pressed ? 0.8 : 1,
           }}
         >
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, justifyContent: 'center', paddingVertical: spacing.md }}>
             <AmaniText variant="heading">{name}</AmaniText>
             <AmaniText>{job}</AmaniText>
             {languagesText ? <AmaniText>{languagesText}</AmaniText> : null}
@@ -142,7 +147,7 @@ function ProfessionalBand({ professional, onOpen }: ProfessionalBandProps) {
               {available ? cost : 'Indisponible en ce moment'}
             </AmaniText>
           </View>
-          <PersonPhoto name={name} uri={photoUrl} size={108} />
+          <PersonBust name={name} uri={photoUrl} />
         </Band>
       )}
     </Pressable>

@@ -46,7 +46,7 @@ export function PrivacyScreen({
   const { colors } = useTheme();
   return (
     <Screen>
-      <Band top>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} />
         <AmaniText variant="title" style={{ marginBottom: spacing.md }}>
           Un téléphone passe parfois de main en main.
@@ -64,7 +64,7 @@ export function PrivacyScreen({
             gap: spacing.sm,
             padding: spacing.md,
             borderRadius: radii.sheet,
-            backgroundColor: colors.lavender,
+            backgroundColor: colors.paper,
           }}
         >
           <AmaniMark width={44} decorative />

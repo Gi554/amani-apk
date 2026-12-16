@@ -47,7 +47,8 @@ export function SupportScreen({
   error,
 }: SupportScreenProps) {
   return (
-    <Screen>
+    // Une demande d'aide rapide passe en fond uni, comme tous les écrans d'urgence.
+    <Screen backdrop={intensity === 'high' ? undefined : 'formes'}>
       <Band top bottom grow>
         <TopBar onBack={onBack} right={<TextLink label="Plus tard" onPress={onSkip} />} />
         <AmaniText variant="title" style={{ marginBottom: spacing.md }}>

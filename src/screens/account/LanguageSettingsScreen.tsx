@@ -28,7 +28,7 @@ export function LanguageSettingsScreen({
 }: LanguageSettingsScreenProps) {
   return (
     <Screen>
-      <Band top>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} />
         <AmaniText variant="title" style={{ marginTop: spacing.xl }}>
           Dans quelle langue on se parle ?

@@ -10,6 +10,7 @@ import {
   Screen,
   Sheet,
   SummaryList,
+  SunIllustration,
   TextLink,
   TopBar,
   VoiceLine,
@@ -51,6 +52,9 @@ export function DayScreen({
       <Screen>
         <Band color="lavender" top bottom grow>
           <TopBar onBack={onBack} />
+          <View style={{ marginVertical: spacing.md }}>
+            <SunIllustration />
+          </View>
           <AmaniText>{capitalize(longDate(date))}</AmaniText>
           <AmaniText variant="title">Un jour laissé libre</AmaniText>
           <AmaniText style={{ marginTop: spacing.sm, marginBottom: spacing.lg }}>
@@ -64,7 +68,7 @@ export function DayScreen({
 
   const words = [...(day.emotions ?? []), ...(day.contextTags ?? [])];
   return (
-    <Screen>
+    <Screen backdrop="formes">
       <Band top>
         <TopBar onBack={onBack} />
         <View>
@@ -75,7 +79,7 @@ export function DayScreen({
           <VoiceLine voice={day} height={170} animated />
         </View>
       </Band>
-      <Band bottom style={{ gap: spacing.md }}>
+      <Band bottom grow style={{ gap: spacing.md }}>
         <SummaryList
           items={[
             { label: 'Tension', value: `${day.anxiety} sur 5` },

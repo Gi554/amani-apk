@@ -1,6 +1,15 @@
 import { View } from 'react-native';
-import { AmaniText, Band, Button, Notice, Screen, TextLink, VoiceLine } from '../../components';
-import { spacing } from '../../theme';
+import {
+  AmaniText,
+  Band,
+  Button,
+  CupIllustration,
+  Notice,
+  Screen,
+  TextLink,
+  VoiceLine,
+} from '../../components';
+import { illustrationColors, radii, spacing } from '../../theme';
 
 export interface AfterCallScreenProps {
   onWritePage: () => void;
@@ -18,11 +27,23 @@ export function AfterCallScreen({
 }: AfterCallScreenProps) {
   return (
     <Screen>
-      <Band top grow>
+      <Band color="lavender" top grow>
         <View
           style={{ flexGrow: 1, justifyContent: 'center', marginHorizontal: -spacing.gutter }}
         >
-          <VoiceLine voice={{ mood: 3, energy: 2, anxiety: 1, sleep: 5 }} height={130} animated />
+          <View
+            style={{
+              width: 270,
+              height: 270,
+              alignSelf: 'center',
+              justifyContent: 'center',
+              borderRadius: radii.round,
+              backgroundColor: illustrationColors.mango,
+            }}
+          >
+            <CupIllustration width={190} />
+          </View>
+          <VoiceLine voice={{ mood: 3, energy: 2, anxiety: 1, sleep: 5 }} height={100} animated />
         </View>
         <AmaniText variant="title">Prenez une minute avant de repartir.</AmaniText>
       </Band>

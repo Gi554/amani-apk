@@ -9,13 +9,14 @@ import {
   Icon,
   isFree,
   LoadingMark,
-  Notice,
-  PersonPhoto,
+  PageProblem,
+  PersonBust,
   Screen,
   TextLink,
   TopBar,
 } from '../../components';
 import { spacing } from '../../theme';
+import { Sunrays } from './Sunrays';
 import { isSpiritual, type DirectoryProfile } from './types';
 
 export interface ProfessionalScreenProps {
@@ -48,15 +49,15 @@ export function ProfessionalScreen({
   if (!profile) {
     return (
       <Screen>
-        <Band top bottom grow>
+        <Band color="lavender" top bottom grow>
           {top}
           <View style={{ flexGrow: 1, justifyContent: 'center' }}>
             {loading ? (
               <LoadingMark label="Chargement du profil" />
             ) : (
-              <Notice
+              <PageProblem
                 message={error ?? 'Ce profil n’est plus disponible.'}
-                action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
+                onRetry={onRetry}
               />
             )}
           </View>
@@ -75,7 +76,7 @@ export function ProfessionalScreen({
 
   return (
     <Screen>
-      <Band top grow style={{ paddingBottom: 0 }}>
+      <Band color="lavender" top grow style={{ paddingBottom: 0 }}>
         {top}
         {photo ? (
           <Image
@@ -90,12 +91,14 @@ export function ProfessionalScreen({
           <View
             style={{
               flexGrow: 1,
+              minHeight: 300,
               alignItems: 'center',
-              justifyContent: 'center',
-              paddingBottom: spacing.xl,
+              justifyContent: 'flex-end',
+              marginHorizontal: -spacing.gutter,
             }}
           >
-            <PersonPhoto name={name} uri={null} size={190} />
+            <Sunrays />
+            <PersonBust name={name} uri={null} size={Math.min(290, width * 0.704)} />
           </View>
         )}
       </Band>
