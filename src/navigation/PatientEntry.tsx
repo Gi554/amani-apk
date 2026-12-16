@@ -200,7 +200,7 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
           saved={()=>{refreshIdentity(n=>n+1);close();}}/>:
         top.kind==='identity'?<Identity back={close} lock={value=>{locked.current=value;}}
           done={()=>{refreshIdentity(n=>n+1);setStack(old=>old.slice(0,-1));}}/>:
-        top.kind==='notifications'||top.kind==='settings'?<NotificationCenter pushControl={pushControl} discreet={prefs.discreet} key={top.kind}
+        top.kind==='notifications'||top.kind==='settings'?<NotificationCenter visible={!hidden} onNotice={callEvents.onNotice} pushControl={pushControl} discreet={prefs.discreet} key={top.kind}
           settings={top.kind==='settings'} notices={notices} preferences={preferences} back={close}
           lock={value=>{locked.current=value;}} configure={()=>push({kind:'settings'})}
           agenda={()=>push({kind:'agenda'})} talk={()=>tab('talk')} groups={()=>{setTarget(t=>({key:t.key+1,tab:'talk',groups:true}));setStack([]);}}/>:
