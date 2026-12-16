@@ -9,7 +9,7 @@ export type Ring=Awaited<ReturnType<Calls['detail']>>;
 export type Kind='audio'|'video';
 export function createPeer(api:Calls,video:boolean,events:{
   state:(state:string)=>void;remote:(url:string)=>void;failed:()=>void;
-}){
+},ringing?:()=>number){
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
   const stream=new MediaStream();
   const sources:Partial<Record<Kind,MediaStream>>={};
@@ -17,7 +17,7 @@ export function createPeer(api:Calls,video:boolean,events:{
   const kinds:Kind[]=video?['audio','video']:['audio'];
   const guard=captureGuard();
   let closed=false;
-  const recovery=callRecovery(events.failed);
+  const recovery=callRecovery(events.failed,ringing);
   const controller=new AbortController();
   let timer:ReturnType<typeof setTimeout>|undefined;
   function off(kind:Kind){
@@ -113,6 +113,7 @@ export function createPeer(api:Calls,video:boolean,events:{
         if(closed)return;
         if(!['pending','active'].includes(current.status)){events.state('ended');return;}
         recovery.waitFor(current.status);
+        if(current.status==='active')events.state('answered');
         if(current.status==='active'&&pc.connectionState!=='connected'){
           const rows=await api.signals(call.id,controller.signal);
           if(!closed)await apply(rows);

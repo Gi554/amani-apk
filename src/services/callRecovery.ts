@@ -1,5 +1,5 @@
 /** Give WebRTC time to recover without extending the deadline on duplicate events. */
-export function callRecovery(interrupt:()=>void){
+export function callRecovery(interrupt:()=>void,ringing:()=>number=()=>90000){
   let timer:ReturnType<typeof setTimeout>|undefined;
   let stopped=false;
   let phase:'idle'|'pending'|'active'|'connected'='idle';
@@ -9,7 +9,7 @@ export function callRecovery(interrupt:()=>void){
     phase=status;
     // Ringing and establishing media have separate, non-renewable deadlines.
     clear();
-    timer=setTimeout(expire,status==='pending'?90000:30000);
+    timer=setTimeout(expire,status==='pending'?ringing():30000);
   }
   function expire(){
     stop();

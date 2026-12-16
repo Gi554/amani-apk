@@ -11,6 +11,8 @@ export interface CallInterruptedScreenProps {
   onClose: () => void;
   onHelp: () => void;
   busy?: boolean;
+  /** La personne n'avait pas encore répondu : il n'y a pas eu de conversation à couper. */
+  unanswered?: boolean;
 }
 
 /** La communication est perdue. À n'afficher qu'une fois micro et caméra vraiment coupés. */
@@ -21,6 +23,7 @@ export function CallInterruptedScreen({
   onClose,
   onHelp,
   busy = false,
+  unanswered = false,
 }: CallInterruptedScreenProps) {
   return (
     <Screen darkTop animated={false}>
@@ -28,10 +31,12 @@ export function CallInterruptedScreen({
         <TopBar right={<HelpButton onPress={onHelp} />} />
         <View style={{ flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.xl }}>
           <AmaniText variant="title" accessibilityLiveRegion="assertive">
-            L’appel s’est coupé.
+            {unanswered ? 'L’attente s’est interrompue.' : 'L’appel s’est coupé.'}
           </AmaniText>
           <AmaniText variant="reading" style={{ marginTop: spacing.sm }}>
-            {`La connexion avec ${professionalName} est perdue. Vous n’avez rien fait de mal. Votre micro et votre caméra sont coupés.`}
+            {unanswered
+              ? `${professionalName} n’a pas encore répondu. Votre rendez-vous n’est pas annulé : vous pouvez revenir dans la salle depuis votre agenda. Votre micro et votre caméra sont coupés.`
+              : `La connexion avec ${professionalName} est perdue. Vous n’avez rien fait de mal. Votre micro et votre caméra sont coupés.`}
           </AmaniText>
         </View>
         <View style={{ gap: spacing.sm }}>

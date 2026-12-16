@@ -40,6 +40,7 @@ export function Room({session,api,exit,onBack,profile}:Props){
   const peer=useRef<ReturnType<typeof createPeer>|null>(null);
   const active=useRef<Ring|null>(null);
   const started=useRef(0);
+  const answered=useRef(!!ring);
   const pending=useRef(false);
   const alive=useRef(true);
   const ending=useRef(false);
@@ -49,6 +50,13 @@ export function Room({session,api,exit,onBack,profile}:Props){
     alive.current=false;
     peer.current?.stop();
     exit(started.current>0);
+  }
+  /** Leaves without closing the appointment. An unanswered call also stops ringing. */
+  function quit(){
+    const call=active.current;
+    leave();
+    // Not confirmed: coming back to the room starts over anyway.
+    if(call&&!answered.current)api.withdraw(call.id).catch(()=>{});
   }
   async function end(){
     if(!alive.current||ending.current||pending.current)return;
@@ -64,12 +72,12 @@ export function Room({session,api,exit,onBack,profile}:Props){
   function back(){
     const action=callExit({interrupted,pending:pending.current,hasCall:!!active.current,
       connected:started.current>0,incoming:!!ring});
-    if(action==='local'){leave();return;}
+    if(action==='local'){quit();return;}
     if(action==='reject'){void end();return;}
     if(action==='confirm-end'){backForBoth();return;}
     const options=[
       {text:'Rester',style:'cancel' as const},
-      {text:'Quitter ici',onPress:leave}
+      {text:'Quitter ici',onPress:quit}
     ];
     if(action==='choose')options.push({text:'Clôturer le rendez-vous',onPress:backForBoth});
     Alert.alert('Quitter sur ce téléphone ?',
@@ -101,11 +109,20 @@ export function Room({session,api,exit,onBack,profile}:Props){
         if(!alive.current)return;
         if(value==='ended'){leave();return;}
         if(value==='failed'){fail();return;}
+        if(value==='answered'){
+          answered.current=true;
+          setStatus(old=>old==='waiting'?'connecting':old);
+          return;
+        }
         if(value==='connected'){
           if(!started.current)started.current=Date.now();
           setStatus('active');
         }else if(value==='disconnected')setStatus('reconnecting');
       }
+    },()=>{
+      // Patients may arrive early: keep waiting for as long as the room is open.
+      const closes=visit?.date&&visit.minutes?Date.parse(visit.date)+visit.minutes*60000:0;
+      return Math.max(90000,closes-Date.now());
     });
     peer.current=p;
     if(visit)profile(c.signal).then(r=>setDisplay(r.displayName)).catch(()=>setError('Profil indisponible. Rouvrez la salle.'));
@@ -144,12 +161,16 @@ export function Room({session,api,exit,onBack,profile}:Props){
     try{
       const call=ring?await api.action(ring.id,'accept'):
         await api.start(visit!.receiver!,video?'video':'audio',visit!.id);
-      if(!alive.current||peer.current!==joining)return;
+      if(!alive.current||peer.current!==joining){
+        if(!ring)api.withdraw(call.id).catch(()=>{});
+        return;
+      }
       const other=ring?ring.caller:visit?.receiver;
       if(!other||call.media!==(video?'video':'audio')||
           (ring?call.caller!==other:call.receiver!==other||call.consultationId!==visit?.id))throw Error('unexpected-peer');
       active.current=call;
       stopRinging.current?.();
+      if(!ring)setStatus('waiting');
       setJoined(true);
       await joining.start(call,!ring,other);
     }catch{
@@ -179,8 +200,8 @@ export function Room({session,api,exit,onBack,profile}:Props){
     onToggleCamera:video?()=>toggle('video'):undefined};
   const image=(url?:string,mirror=false)=>url?<RTCView streamURL={url} mirror={mirror} zOrder={mirror?1:0}
     objectFit="cover" style={{flex:1,width:'100%'}}/>:undefined;
-  if(interrupted)return <CallInterruptedScreen professionalName={name} onClose={leave} onHelp={help}
-    busy={busy} onEndForBoth={active.current?backForBoth:undefined}/>;
+  if(interrupted)return <CallInterruptedScreen professionalName={name} onClose={quit} onHelp={help}
+    busy={busy} unanswered={!answered.current} onEndForBoth={active.current&&answered.current?backForBoth:undefined}/>;
   if(joined)return <CallScreen {...controls} status={status} professionalName={name} photoUrl={null}
     remoteVideo={image(remote)} localVideo={image(media.video,true)} elapsedMinutes={minutes}
     plannedMinutes={visit?.minutes??undefined} onEnd={back} onHelp={help}/>;

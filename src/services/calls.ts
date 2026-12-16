@@ -34,7 +34,7 @@ function signal(value:unknown,id:string){
   return {id:uuid(row.id),sender:row.sender,kind:row.signal_type,data:row.data};
 }
 /** Control plane only. Audio/video capture must be explicitly enabled by the UI. */
-export function createCalls(get:Get,post:Post){
+export function createCalls(get:Get,post:Post,cancel?:(id:string)=>Promise<void>){
   let dialing=false;
   /** Declined or ended here. The server may still list them until it has recorded it. */
   const closed=new Set<string>();
@@ -46,9 +46,19 @@ export function createCalls(get:Get,post:Post){
     if(dialing) throw new Error('call-in-progress');
     dialing=true;
     try {
-      const reply=await post(root+'initiate_call/',{receiver_id:receiver,call_type:media,
+      const dial=()=>post(root+'initiate_call/',{receiver_id:receiver,call_type:media,
         call_context:consultation?'appointment':'spontaneous',is_anonymous:true,
         ...(consultation?{consultation_id:consultation}:{})});
+      let reply=await dial();
+      // Refused, so nothing was created: our own earlier call may still be ringing.
+      if(reply.status===400&&consultation&&cancel){
+        const old=rows(await get(root+'outgoing/')).map(item=>call(item)).find(item=>item.status==='pending'&&
+          item.receiver===receiver&&item.consultationId===consultation);
+        if(old){
+          await cancel(old.id).catch(()=>{/* The server decides on the next attempt. */});
+          reply=await dial();
+        }
+      }
       if(reply.status!==201) throw new Error('call-not-started');
       return call(reply.data);
     }finally{dialing=false;}
@@ -86,5 +96,9 @@ export function createCalls(get:Get,post:Post){
     if(reply.status!==200)throw Error('call-unavailable');
     return call(reply.data,id);
   }
-  return {detail,start,incoming,action,signals,sendSignal};
+  /** Stops our own unanswered call. One that was just accepted is left alone. */
+  async function withdraw(id:string){
+    if(cancel&&(await detail(id)).status==='pending')await cancel(id);
+  }
+  return {detail,withdraw,start,incoming,action,signals,sendSignal};
 }
