@@ -14,6 +14,13 @@ function result(reply:Reply, expected?:string) {
   return {reference:data.reference,status} as const;
 }
 const unanswered=()=>new Error('check-payment-history',{cause:'unanswered'});
+// The API selects the payment provider and its real environment. This flag only
+// exposes the preview UI after the test backend has been confirmed as sandbox.
+export function previewMobileMoney(origin:string,flag:string|undefined,post:Post){
+  if(origin!=='https://api-test.amanibj.com'||flag!=='sandbox')return undefined;
+  return createMobileMoney(post);
+}
+
 export function createMobileMoney(post:Post) {
   const busy=new Set<number>();
   async function initiate(id:number,network:Network,input:string) {
