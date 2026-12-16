@@ -25,6 +25,7 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void,memory:
   let id=saved?.id;
   let reading:AbortController|undefined;
   let attempt=0;
+  let recheck=false;
   function set(next:SupportState){state=next;notify(next);}
   function failed(phase:'unavailable'|'unconfirmed'){
     set({phase,...(rememberedSupport(memory)?{earlier:true}:{})});
@@ -45,7 +46,7 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void,memory:
   }
   function visible(value:boolean){
     active=value;
-    if(!value){cancel();reading?.abort();reading=undefined;}
+    if(!value){cancel();recheck=false;reading?.abort();reading=undefined;}
   }
   function begin(){
     if(!active||!['home','unconfirmed','unavailable'].includes(state.phase))return;
@@ -61,6 +62,7 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void,memory:
   async function confirm(){
     if(!active||state.phase!=='countdown')return;
     // An older status check belongs to the previous alert only.
+    recheck=false;
     reading?.abort();
     reading=undefined;
     const version=++attempt;
@@ -70,8 +72,15 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void,memory:
       if(version===attempt)show(result);
     }catch{if(version===attempt)failed('unconfirmed');}
   }
-  async function follow(){
-    if(!active||reading||!id||(state.phase!=='waiting'&&!state.earlier))return;
+  // A socket event is only a hint. Never display an acknowledgement without a fresh read.
+  function acknowledged(alertId:number){
+    if(!active||alertId!==id||memory.current?.id!==alertId)return;
+    if(reading){recheck=true;return;}
+    void follow(true);
+  }
+  async function follow(fromSignal=false){
+    if(!active||reading||!id)return;
+    if(state.phase!=='waiting'&&!state.earlier&&!(fromSignal&&state.phase==='countdown'))return;
     const controller=new AbortController();
     reading=controller;
     try{
@@ -79,8 +88,16 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void,memory:
       if(!controller.signal.aborted&&result.state!=='unavailable'&&result.id===id)show(result);
     }catch{
       // A lost status check cannot invalidate an already confirmed request.
-    }finally{if(reading===controller)reading=undefined;}
+    }finally{
+      if(reading===controller){
+        reading=undefined;
+        if(recheck){
+          recheck=false;
+          if(memory.current?.id===id)void follow(true);
+        }
+      }
+    }
   }
-  function dispose(){attempt++;active=false;reading?.abort();reading=undefined;}
-  return {begin,again,cancel,visible,confirm,follow,dispose};
+  function dispose(){attempt++;active=false;recheck=false;reading?.abort();reading=undefined;}
+  return {begin,again,cancel,visible,confirm,follow,acknowledged,dispose};
 }

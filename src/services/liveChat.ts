@@ -9,7 +9,7 @@ function createFeed(get:Get,origin:string,connect:Connect=url=>new WebSocket(url
   const base=new URL(origin);
   if(base.protocol!=='https:' || base.username || base.password || base.pathname!=='/' ||
      base.search || base.hash) throw new Error('invalid-origin');
-  return function subscribe(id:string|null,notify:(event:Events)=>void,wake?:()=>void,notice?:()=>void){
+  return function subscribe(id:string|null,notify:(event:Events)=>void,wake?:()=>void,notice?:()=>void,acknowledged?:(id:number)=>void){
     if(id!==null&&!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)) throw new Error('invalid-conversation');
     let stopped=false;
     let failures=0;
@@ -54,6 +54,9 @@ function createFeed(get:Get,origin:string,connect:Connect=url=>new WebSocket(url
           try{frame=JSON.parse(event.data);}catch{return;}
           if(id===null){
             if(frame?.type==='notification.created')notice?.();
+            if(frame?.type==='distress.acknowledged'&&Number.isSafeInteger(frame.alert_id)&&frame.alert_id>0){
+              acknowledged?.(frame.alert_id);
+            }
             if(frame?.type==='call.incoming'||frame?.type==='call.ended')wake?.();
             return;
           }
@@ -103,10 +106,15 @@ export function createCallEvents(get:Get,origin:string,connect?:Connect){
     listeners.add(fn);
     return ()=>{listeners.delete(fn);};
   }
+  const alerts=new Set<(id:number)=>void>();
+  function onAcknowledged(fn:(id:number)=>void){
+    alerts.add(fn);
+    return ()=>{alerts.delete(fn);};
+  }
   function listen(wake:()=>void){
     return subscribe(null,event=>{
       if(event==='connected'){wake();refresh();}
-    },wake,refresh);
+    },wake,refresh,id=>alerts.forEach(fn=>fn(id)));
   }
-  return Object.assign(listen,{onNotice});
+  return Object.assign(listen,{onNotice,onAcknowledged});
 }

@@ -14,15 +14,18 @@ export type SupportAccess={
   verifiedContacts:readonly EmergencyContact[];
   call:(number:string)=>void;
 };
-type Props={access:SupportAccess;close:()=>void;ground:()=>void;visible:boolean;
+type Props={onAcknowledged:(listener:(id:number)=>void)=>()=>void;access:SupportAccess;close:()=>void;ground:()=>void;visible:boolean;
   dismiss:{current:()=>void};
   /** True from the countdown to the reply: a call must not interrupt the alert. */
   alerting:{current:boolean}};
 
-export function SupportFlow({access,close,ground,visible,dismiss,alerting}:Props){
+export function SupportFlow({onAcknowledged,access,close,ground,visible,dismiss,alerting}:Props){
   const [state,show]=useState<SupportState>(()=>rememberedSupport(memory)?.state??{phase:'home'});
   const [session]=useState(()=>supportSession(access.api,show,memory));
   useEffect(()=>()=>session.dispose(),[session]);
+  useEffect(()=>{
+    if(visible)return onAcknowledged(session.acknowledged);
+  },[visible,onAcknowledged,session]);
   useEffect(()=>{
     const update=()=>{
       session.visible(visible&&AppState.currentState==='active');

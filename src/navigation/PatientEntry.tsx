@@ -187,7 +187,7 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
     <Modal key={String(protectWindow(prefs))} visible={!!top} onRequestClose={hidden?()=>{}:dismiss} animationType="slide">
       {top && <PrivateWindow><SafeAreaProvider>
         {access&&stack.some(route=>route.kind==='help')&&<View style={{flex:1,display:top.kind==='help'?'flex':'none'}}>
-          <SupportFlow access={access} visible={!hidden&&top.kind==='help'} dismiss={supportBack}
+          <SupportFlow onAcknowledged={callEvents.onAcknowledged} access={access} visible={!hidden&&top.kind==='help'} dismiss={supportBack}
             alerting={alerting} close={close} ground={()=>push({kind:'grounding'})}/>
         </View>}
         {stack.some(route=>route.kind==='payments')&&<View style={{flex:1,display:top.kind==='payments'?'flex':'none'}}>
