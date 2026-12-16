@@ -13,7 +13,7 @@ import {
 import { radii, sizes, spacing, useTheme } from '../../theme';
 import { MediaButtons, type MediaState } from './MediaButtons';
 
-export type CallStatus = 'connecting' | 'active' | 'reconnecting';
+export type CallStatus = 'waiting' | 'connecting' | 'active' | 'reconnecting';
 
 export interface CallScreenProps extends MediaState {
   professionalName: string;
@@ -39,6 +39,7 @@ const SHORT_SCREEN = 800;
 const LONG_WAIT = 40_000;
 
 const statusText: Record<Exclude<CallStatus, 'active'>, string> = {
+  waiting: 'En attente de votre spécialiste',
   connecting: 'Connexion en cours',
   reconnecting: 'La connexion revient, restez là',
 };
@@ -143,7 +144,9 @@ export function CallScreen({
           {status === 'active'
             ? `${elapsedMinutes} min${plannedMinutes ? ` sur ${plannedMinutes}` : ''}`
             : longWait
-              ? 'La connexion prend du temps. Vous pouvez attendre ici, ou terminer.'
+              ? status === 'waiting'
+                ? 'Pas encore de réponse. Vous pouvez attendre ici, ou revenir plus tard.'
+                : 'La connexion prend du temps. Vous pouvez attendre ici, ou terminer.'
               : statusText[status]}
         </AmaniText>
         {error ? <Notice message={error} /> : null}
