@@ -8,13 +8,14 @@ import {
   Icon,
   ListRow,
   Notice,
+  PressableScale,
   Screen,
   TextLink,
   Thumb,
   TopBar,
   type IconName,
 } from '../../components';
-import { spacing } from '../../theme';
+import { radii, spacing, useTheme } from '../../theme';
 
 export interface AccountScreenProps {
   /** Nom visible par les autres. */
@@ -24,6 +25,8 @@ export interface AccountScreenProps {
   unreadNotifications?: number;
   /** Une destination absente n'est pas affichée. */
   onEditIdentity?: () => void;
+  /** Ouvre le choix du personnage. */
+  onEditAvatar?: () => void;
   onOpenPrivacy?: () => void;
   onOpenNotifications?: () => void;
   onOpenLanguage?: () => void;
@@ -50,6 +53,7 @@ export function AccountScreen({
   usesPseudonym,
   unreadNotifications = 0,
   onEditIdentity,
+  onEditAvatar,
   onOpenPrivacy,
   onOpenNotifications,
   onOpenLanguage,
@@ -62,6 +66,7 @@ export function AccountScreen({
   busy = false,
   error,
 }: AccountScreenProps) {
+  const { colors } = useTheme();
   const entries: readonly Entry[] = [
     {
       title: 'Discrétion',
@@ -101,25 +106,44 @@ export function AccountScreen({
     <Screen>
       <Band color="lavender" top>
         <TopBar onBack={onBack} right={<HelpButton onPress={onHelp} />} />
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.md,
-            marginTop: spacing.lg,
-          }}
-        >
-          <AnonymousPortrait size={96} />
-          <View style={{ flex: 1 }}>
-            <AmaniText variant="title">{displayName}</AmaniText>
+        <View style={{ alignItems: 'center', gap: spacing.sm }}>
+          {onEditAvatar ? (
+            <PressableScale
+              onPress={onEditAvatar}
+              accessibilityLabel="Changer de personnage"
+              style={{ padding: 6, borderRadius: radii.round, backgroundColor: colors.paper }}
+            >
+              <AnonymousPortrait size={148} />
+              <View
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  bottom: 0,
+                  padding: spacing.xs,
+                  borderRadius: radii.round,
+                  backgroundColor: colors.action,
+                }}
+              >
+                <Icon name="pen" color={colors.onAction} />
+              </View>
+            </PressableScale>
+          ) : (
+            <AnonymousPortrait size={148} />
+          )}
+          <View style={{ alignItems: 'center' }}>
+            <AmaniText variant="title" align="center">
+              {displayName}
+            </AmaniText>
             {usesPseudonym === undefined ? null : (
-              <AmaniText>
+              <AmaniText align="center">
                 {usesPseudonym
                   ? 'Votre vrai nom est caché aux spécialistes'
                   : 'Votre vrai nom est visible'}
               </AmaniText>
             )}
-            {onEditIdentity ? <TextLink label="Modifier" onPress={onEditIdentity} /> : null}
+            {onEditIdentity ? (
+              <TextLink align="center" label="Modifier mon nom" onPress={onEditIdentity} />
+            ) : null}
           </View>
         </View>
       </Band>

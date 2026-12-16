@@ -32,5 +32,14 @@ export function createIdentity(get:(path:string,signal?:AbortSignal)=>Promise<Re
       saved.firstName!==first||saved.lastName!==last||
       (values.usePseudonym&&saved.pseudonym!==alias))throw Error('identity-not-confirmed');
   }
-  return {load,save};
+  // Sends the drawing only. The name and the pseudonym are never part of this request.
+  async function saveAvatar(avatarId:string){
+    if(!/^[a-z_]{1,50}$/.test(avatarId))throw Error('invalid-avatar');
+    const {id}=await load();
+    const reply=await patch('/api/patients/'+id+'/update/',{avatar_preset_id:avatarId});
+    if(reply.status!==200)throw Error('avatar-not-saved');
+    const saved=(reply.data as {patient?:Record<string,unknown>|null}|null)?.patient;
+    if(saved?.id!==id||saved.avatar_preset_id!==avatarId)throw Error('avatar-not-confirmed');
+  }
+  return {load,save,saveAvatar};
 }
