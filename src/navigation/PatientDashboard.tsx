@@ -18,6 +18,7 @@ import { HomeScreen, type NextAppointment } from '../screens/home';
 import { CheckInSavedScreen, CheckInScreen, DayScreen, JournalScreen, PageEditorScreen,
   PagesScreen, type JournalDay, type JournalPage, type CheckInValues, type PageValues } from '../screens/journal';
 import { createConsultations } from '../services/consultations';
+import { photoUrl } from '../services/photoUrl';
 import { createPages } from '../services/pages';
 import { createQuestionnaires } from '../services/questionnaires';
 import { createEmotionalJournal } from '../services/emotionalJournal';
@@ -32,7 +33,7 @@ export function createDashboard(get:(path:string,signal?:AbortSignal)=>Promise<R
     collect:createJournalExport(get),
     journal:createEmotionalJournal(get,post,patch,remove),
     pages:createPages(get,post,patch),
-    consultations:createConsultations(get),
+    consultations:createConsultations(get,source=>photoUrl(source,origin)),
     groups:{leave:createGroupExit(post),invited:createSupportGroups(get),detail:createGroupDetail(get),notices:createNotifications(get,post)},
     connections:createConnections(get,post),
     messages:{...createMessaging(get,post),attachment:createAttachment(get,origin)},live:createLiveChat(get,origin),

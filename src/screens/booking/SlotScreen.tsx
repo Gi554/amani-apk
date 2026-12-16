@@ -15,7 +15,7 @@ import {
   Screen,
   TopBar,
 } from '../../components';
-import { spacing } from '../../theme';
+import { radii, spacing } from '../../theme';
 import { dayKey, hour, minutesBetween, modeLabel, moment, shortDay } from './format';
 import { DayStrip } from './slots/DayStrip';
 import { HourPicker } from './slots/HourPicker';
@@ -193,7 +193,15 @@ export function SlotScreen({
                 {narrow ? null : title}
                 <AmaniText>avec {professionalName}</AmaniText>
               </View>
-              <PersonBust name={professionalName} uri={photoUrl} size={narrow ? 112 : 132} />
+              <View
+                style={{
+                  overflow: 'hidden',
+                  borderTopLeftRadius: radii.round,
+                  borderTopRightRadius: radii.round,
+                }}
+              >
+                <PersonBust name={professionalName} uri={photoUrl} size={narrow ? 112 : 132} />
+              </View>
             </View>
           </>
         )}
