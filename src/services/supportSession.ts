@@ -2,7 +2,9 @@ import type {createDistress} from './distress';
 
 type Api=ReturnType<typeof createDistress>;
 export type SupportState={phase:'home'|'countdown'|'sending'|'waiting'|'acknowledged'|'unavailable'|'unconfirmed';
-  name?:string|null;escalations?:number;sentAt?:number};
+  name?:string|null;escalations?:number;sentAt?:number;
+  /** A later request failed, but an earlier alert is still waiting for an answer. */
+  earlier?:boolean};
 /** In memory only: the alert still waiting for an answer after the help page was closed. */
 export type SupportMemory={current?:{id:number;state:SupportState}};
 /** The server stops looking for someone after a day. */
@@ -24,10 +26,13 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void,memory:
   let reading:AbortController|undefined;
   let attempt=0;
   function set(next:SupportState){state=next;notify(next);}
+  function failed(phase:'unavailable'|'unconfirmed'){
+    set({phase,...(rememberedSupport(memory)?{earlier:true}:{})});
+  }
   function show(result:Awaited<ReturnType<Api['request']>>){
-    if(result.state==='unavailable'){set({phase:'unavailable'});return;}
+    if(result.state==='unavailable'){failed('unavailable');return;}
     // Only a confirmed answer can interrupt a countdown for a second request.
-    if(state.phase==='countdown'&&result.state==='PENDING')return;
+    if((state.phase==='countdown'||state.earlier)&&result.state==='PENDING')return;
     const sentAt=result.id===id?memory.current?.state.sentAt??Date.now():Date.now();
     id=result.id;
     const waiting=result.state!=='ACKNOWLEDGED';
@@ -63,10 +68,10 @@ export function supportSession(api:Api,notify:(state:SupportState)=>void,memory:
     try{
       const result=await api.request(true);
       if(version===attempt)show(result);
-    }catch{if(version===attempt)set({phase:'unconfirmed'});}
+    }catch{if(version===attempt)failed('unconfirmed');}
   }
   async function follow(){
-    if(!active||reading||!id||state.phase!=='waiting')return;
+    if(!active||reading||!id||(state.phase!=='waiting'&&!state.earlier))return;
     const controller=new AbortController();
     reading=controller;
     try{
