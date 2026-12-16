@@ -51,6 +51,7 @@ import { createPatientSession } from '../services/patientSession';
 import { createSessionVault } from '../services/sessionVault';
 import { createPatientProfile } from '../services/patientProfile';
 import { createApi } from '../api/http';
+import appConfig from '../../app.json';
 import {previewMobileMoney} from '../services/mobileMoney';
 import * as SecureStore from 'expo-secure-store';
 
@@ -77,7 +78,8 @@ const dashboard=createDashboard(
   path=>session.write(token=>api.delete(path,{token}))
 );
 
-const gateway=previewMobileMoney(origin,process.env.EXPO_PUBLIC_AMANI_FEEXPAY_PREVIEW,write('post'));
+const gateway=previewMobileMoney(origin,appConfig.expo.android.package,write('post'),
+  process.env.EXPO_PUBLIC_AMANI_FEEXPAY_PREVIEW);
 const visits=createVisits(directory,dashboard.consultations,
   (path,signal)=>session.read(token=>api.get(path,{signal,token})),write('post'),origin,gateway);
 const readPatient=(path:string,signal?:AbortSignal)=>session.read(token=>api.get(path,{signal,token}));

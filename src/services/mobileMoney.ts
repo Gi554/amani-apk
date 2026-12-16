@@ -16,8 +16,10 @@ function result(reply:Reply, expected?:string) {
 const unanswered=()=>new Error('check-payment-history',{cause:'unanswered'});
 // The API selects the payment provider and its real environment. This flag only
 // exposes the preview UI after the test backend has been confirmed as sandbox.
-export function previewMobileMoney(origin:string,flag:string|undefined,post:Post){
-  if(origin!=='https://api-test.amanibj.com'||flag!=='sandbox')return undefined;
+export function previewMobileMoney(origin:string,androidPackage:string,post:Post,flag='sandbox'){
+  if(androidPackage!=='com.gi554.amani.preview'||origin!=='https://api-test.amanibj.com'||flag!=='sandbox'){
+    return undefined;
+  }
   return createMobileMoney(post);
 }
 
