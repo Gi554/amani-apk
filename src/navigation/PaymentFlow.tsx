@@ -20,8 +20,17 @@ export function PaymentFlow({history,item,gateway,agenda,back,busy}:Props){
   const quote=paymentQuote(item);
   useEffect(()=>{
     let live=true;
-    void attempt.run().then(result=>{if(live){setResumed(result==='pending');show(result);}}).catch(()=>{if(live)show('unknown');});
-    return ()=>{live=false;};
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    function check(){
+      attempt.run().then(result=>{if(live){setResumed(result==='pending');show(result);}}).catch(e=>{
+        if(!live)return;
+        // The screen was reopened before its previous check ended.
+        if(e instanceof Error&&e.message==='payment-in-progress')timer=setTimeout(check,500);
+        else show('unknown');
+      });
+    }
+    check();
+    return ()=>{live=false;clearTimeout(timer);};
   },[attempt]);
   function leave(){if(!pending.current)back();}
   async function run(input?:{network:PaymentNetwork;phone:string}){
@@ -39,8 +48,14 @@ export function PaymentFlow({history,item,gateway,agenda,back,busy}:Props){
   }
   if(stage==='checking'||stage==='unknown')return <Screen><Band top bottom grow>
     <AmaniText variant="heading">{stage==='checking'?'Vérification du paiement…':
-      'Paiement non confirmé. Ne payez pas une deuxième fois. Consultez vos paiements ou vérifiez à nouveau.'}</AmaniText>
+      'Paiement non confirmé. Ne payez pas une deuxième fois. Consultez vos paiements ou vérifiez à nouveau dans quelques minutes.'}</AmaniText>
     {stage==='unknown'&&<Button label="Vérifier à nouveau" loading={working} onPress={()=>void run()}/>}
+    <Button label="Retour à l’agenda" onPress={leave} disabled={working}/>
+  </Band></Screen>;
+  if(stage==='refused'||stage==='unavailable')return <Screen><Band top bottom grow>
+    <AmaniText variant="heading">{stage==='refused'?'La demande de paiement n’a pas été acceptée. Aucun paiement n’a été lancé.':
+      'Impossible de vérifier l’état du paiement. Vérifiez votre connexion, puis réessayez.'}</AmaniText>
+    <Button label="Réessayer" loading={working} onPress={()=>void run()}/>
     <Button label="Retour à l’agenda" onPress={leave} disabled={working}/>
   </Band></Screen>;
   if(stage==='pending'&&resumed)return <Screen><Band top bottom grow>

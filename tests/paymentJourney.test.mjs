@@ -92,3 +92,68 @@ test('a valid integer XOF amount matches a decimal quote and allows status check
   assert.equal(await open().run(input),'pending');
   assert.equal(calls.filter(c=>c.path===pay).length,1);
 });
+
+test('a request refused before any payment exists can be tried again at once',async()=>{
+  for(const status of [400,401,403,404]){
+    let refuse=true;
+    const {open,calls,data}=await setup(()=>refuse?Response.json({},{status}):Response.json(payment,{status:202}));
+    const attempt=open();
+    assert.equal(await attempt.run(input),'refused');
+    assert.equal(data.size,0);
+    refuse=false;
+    assert.equal(await attempt.run(),'form');
+    assert.equal(await attempt.run(input),'pending');
+    assert.equal(calls.filter(c=>c.path===pay).length,2);
+  }
+});
+
+test('an unanswered request is released only after a delay and an empty history',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-15')});
+  for(const reply of [()=>{throw Error('offline');},()=>Response.json({},{status:503})]){
+    const {open,calls,rows}=await setup(reply);
+    assert.equal(await open().run(input),'unknown');
+    t.mock.timers.tick(4*60_000);
+    assert.equal(await open().run(),'unknown');
+    t.mock.timers.tick(60_000);
+    assert.equal(await open().run(input),'unknown');
+    assert.equal(await open().run(),'form');
+    assert.equal(calls.filter(c=>c.path===pay).length,1);
+    assert.equal(await open().run(input),'unknown');
+    rows.push(payment);
+    t.mock.timers.tick(60*60_000);
+    assert.equal(await open().run(),'pending');
+    assert.equal(calls.filter(c=>c.path===pay).length,2);
+  }
+});
+
+test('an answered but unverified request is never released by time',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-15')});
+  for(const patch of [{amount:5000},{consultation:42},{reference:null},{}]){
+    const {open,calls}=await setup(()=>Response.json({...payment,...patch},{status:202}));
+    await open().run(input);
+    t.mock.timers.tick(48*60*60_000);
+    assert.equal(await open().run(),'unknown');
+    assert.equal(calls.filter(c=>c.path===pay).length,1);
+  }
+});
+
+test('a phone clock set back restarts the delay instead of blocking for good',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-15')});
+  const {open,data}=await setup(()=>{throw Error('offline');});
+  data.set('amani.test.payment.v1.4','0:'+(Date.now()+365*86_400_000));
+  assert.equal(await open().run(),'unknown');
+  t.mock.timers.tick(5*60_000);
+  assert.equal(await open().run(),'form');
+});
+
+test('a failed check only mentions an unconfirmed payment when one was sent',async()=>{
+  const {data,history}=await setup();
+  const item={id:4,status:'CONFIRMED',mode:'VIDEO',price:'4000.00',currency:'XOF',paymentRequired:true};
+  const store={getItemAsync:async k=>data.get(k)??null,setItemAsync:assert.fail,deleteItemAsync:assert.fail};
+  const open=()=>createPaymentAttempt(item,createMobileMoney(assert.fail),
+    {detail:async()=>{throw Error('offline');}},{store,history,environment:'test'});
+  assert.equal(await open().run(),'unavailable');
+  assert.equal(await open().run(input),'unavailable');
+  data.set('amani.test.payment.v1.4','0:1');
+  assert.equal(await open().run(),'unknown');
+});

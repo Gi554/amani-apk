@@ -13,6 +13,7 @@ function result(reply:Reply, expected?:string) {
   const status=data.status==='SUCCESS' || data.status==='FAILED' ? data.status : 'PENDING';
   return {reference:data.reference,status} as const;
 }
+const unanswered=()=>new Error('check-payment-history',{cause:'unanswered'});
 export function createMobileMoney(post:Post) {
   const busy=new Set<number>();
   async function initiate(id:number,network:Network,input:string) {
@@ -26,7 +27,10 @@ export function createMobileMoney(post:Post) {
     try {
       const reply=await post('/api/consultations/'+id+'/pay/', {
         payment_network:network,payment_phone:phone,
-      }).catch(()=>{throw new Error('check-payment-history');});
+      }).catch(()=>{throw unanswered();});
+      // The server refuses these before it creates any transaction.
+      if([400,401,403,404].includes(reply.status))throw new Error('payment-refused');
+      if(reply.status===429||reply.status>=500)throw unanswered();
       const parsed=result(reply);
       const data=reply.data as Record<string,unknown>;
       if('consultation' in data&&data.consultation!==id)throw Error('check-payment-history');

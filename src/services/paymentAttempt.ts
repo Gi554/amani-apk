@@ -21,7 +21,10 @@ type Storage={
   deleteItemAsync:(key:string)=>Promise<void>;
 };
 export type Recovery={history:ReturnType<typeof createPaymentHistory>;store:Storage;environment:'test'|'production'};
-export type Stage='form'|'pending'|'paid'|'unknown'|'changed'|'failed';
+/** refused: the server created nothing. unavailable: the check failed and this phone has no open request. */
+export type Stage='form'|'pending'|'paid'|'unknown'|'changed'|'failed'|'refused'|'unavailable';
+/** The server records a payment before contacting the operator: a delayed empty history means none was created. */
+const SETTLED=5*60_000;
 const active=new Set<string>();
 export function createPaymentAttempt(item:Appointment,gateway:Gateway,
   agenda:Pick<ReturnType<typeof createConsultations>,'detail'>,{history,store,environment}:Recovery){
@@ -52,8 +55,11 @@ export function createPaymentAttempt(item:Appointment,gateway:Gateway,
     if(!quote||stage==='paid'||stage==='changed'||stage==='failed'||(input&&stage!=='form'))return stage;
     pending=true;active.add(key);
     let reserved=false;
+    let reading=false;
     try{
       if(reference)return stage=await finish(await gateway.refresh(reference,item.id));
+      const marker=await store.getItemAsync(key);
+      reading=marker===null;
       const live=await agenda.detail(item.id);
       if(live.id!==item.id)return stage='unknown';
       if(live.paymentStatus==='PAID'&&!live.paymentRequired){
@@ -63,13 +69,15 @@ export function createPaymentAttempt(item:Appointment,gateway:Gateway,
       const updated=paymentQuote(live);
       if(!updated||updated.price!==quote.price||updated.currency!==quote.currency||
         live.date!==item.date||live.mode!==item.mode)return stage='changed';
-      const marker=await store.getItemAsync(key);
-      if(marker!==null&&!/^\d+$/.test(marker))return stage='unknown';
+      // "id:time" until the server answers, then "id" alone, which never expires.
+      const [,last,sentAt]=marker===null?[]:/^(\d+)(?::(\d+))?$/.exec(marker)??[];
+      if(marker!==null&&last===undefined)return stage='unknown';
       const rows=await history();
+      reading=false;
       if(rows.some(p=>p.purpose==='CONSULTATION'&&
         (p.consultation===undefined||(p.consultation===null&&p.status!=='FAILED'))))return stage='unknown';
       const payments=rows.filter(p=>p.consultation===item.id);
-      const unresolved=payments.filter(p=>p.status!=='FAILED'||(marker!==null&&p.id>Number(marker)));
+      const unresolved=payments.filter(p=>p.status!=='FAILED'||(last!==undefined&&p.id>Number(last)));
       if(unresolved.length){
         const row=unresolved[0];
         if(unresolved.length!==1||!row||row.purpose!=='CONSULTATION'||
@@ -79,12 +87,25 @@ export function createPaymentAttempt(item:Appointment,gateway:Gateway,
         reference=row.reference;
         return stage=await finish(await gateway.refresh(reference,item.id));
       }
-      if(marker!==null)return stage='unknown';
+      if(marker!==null){
+        const elapsed=sentAt===undefined?0:Date.now()-Number(sentAt);
+        // The phone clock went back: start the delay again instead of blocking for good.
+        if(elapsed<0)await store.setItemAsync(key,last+':'+Date.now());
+        if(input||elapsed<SETTLED)return stage='unknown';
+        await store.deleteItemAsync(key);
+      }
       if(!input)return stage='form';
       // A high-water mark distinguishes older refusals from this attempt. No phone number is saved.
-      await store.setItemAsync(key,String(payments.reduce((max,p)=>Math.max(max,p.id),0)));
+      const mark=String(payments.reduce((max,p)=>Math.max(max,p.id),0));
+      await store.setItemAsync(key,mark+':'+Date.now());
       reserved=true;
-      const result=await gateway.initiate(item.id,input.network,input.phone);
+      const result=await gateway.initiate(item.id,input.network,input.phone).catch(async e=>{
+        const open=e instanceof Error&&
+          (e.cause==='unanswered'||e.message==='invalid-phone'||e.message==='payment-refused');
+        if(!open)await store.setItemAsync(key,mark);
+        throw e;
+      });
+      await store.setItemAsync(key,mark).catch(()=>{});
       const verified=result.quote
         ? matchesQuote(result.quote.amount,result.quote.currency,quote)
         : result.status==='PENDING';
@@ -97,7 +118,10 @@ export function createPaymentAttempt(item:Appointment,gateway:Gateway,
         await store.deleteItemAsync(key);
         throw e;
       }
-      return stage='unknown';
+      if(reserved&&e instanceof Error&&e.message==='payment-refused'){
+        try{await store.deleteItemAsync(key);return stage='refused';}catch{return stage='unknown';}
+      }
+      return stage=reading?'unavailable':'unknown';
     }finally{pending=false;active.delete(key);}
   }
   return {run,recovered:()=>recovered};
