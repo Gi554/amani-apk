@@ -20,6 +20,69 @@ function setup(enabled=false,granted=true){
   const control=pushRegistration(registry,device,s=>states.push(s));
   return {log,states,registry,device,control,rotate:value=>rotate(value)};
 }
+test('resuming ignores an inactive phone and silently updates an active one',async()=>{
+  const {control,device,log,states}=setup();
+  await control.restore();await control.recheck();
+  assert.deepEqual(log,[]);
+  await control.change(true);
+  await control.recheck();
+  device.token=async()=>'replacement';
+  await control.recheck();
+  assert.deepEqual(log.filter(v=>Array.isArray(v)),[
+    ['permission',true],['link','fake'],['permission',false],['permission',false],['link','replacement']
+  ]);
+  assert.equal(states.at(-1),'on');
+});
+
+test('revoked Android permission detaches the listener and clears notifications once',async()=>{
+  const {control,device,log,states,rotate}=setup(true);
+  await control.restore();
+  device.permission=async prompt=>{assert.equal(prompt,false);return false;};
+  await control.recheck();rotate('late');await control.recheck();
+  assert.deepEqual(log.slice(-3),['stop','unlink','clear']);
+  assert.equal(states.at(-1),'denied');
+});
+
+test('return during registration checks permission before processing queued rotations',async()=>{
+  const {control,device,log,states,rotate}=setup(true);
+  const token=Promise.withResolvers(),start=Promise.withResolvers();
+  device.token=()=>{start.resolve();return token.promise;};
+  const pending=control.restore();await start.promise;
+  device.permission=async()=>false;
+  rotate('queued');await control.recheck();token.resolve('first');
+  await pending;await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(log.slice(-3),['stop','unlink','clear']);
+  assert.equal(states.at(-1),'denied');
+  assert.equal(log.some(v=>v[1]==='queued'),false);
+});
+
+test('failed revocation cannot silently register again within the session',async()=>{
+  const {control,registry,device,states,rotate,log}=setup(true);
+  await control.restore();
+  registry.unlink=async()=>{throw Error('offline');};
+  device.permission=async()=>false;
+  await control.recheck();rotate('late');
+  device.permission=async()=>true;
+  await control.restore();await control.recheck();
+  assert.equal(states.at(-1),'unknown');
+  assert.equal(log.at(-1),'clear');
+  assert.equal(log.filter(v=>v[0]==='link').length,1);
+  registry.unlink=async()=>{};
+  await control.change(false);
+  assert.equal(states.at(-1),'off');
+});
+
+test('logout while checking permission does not unlink another account',async()=>{
+  const {control,device,log}=setup(true);
+  await control.restore();
+  const pending=Promise.withResolvers();
+  device.permission=()=>pending.promise;
+  const result=control.recheck();
+  control.dispose();pending.resolve(false);await result;
+  assert.equal(log.at(-1),'stop');
+  assert.equal(log.includes('unlink'),false);
+});
+
 test('no permission prompt or token before opting in',async()=>{
   const {control,log,states}=setup();
   await control.restore();
