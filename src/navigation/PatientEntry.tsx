@@ -30,7 +30,7 @@ import {createCalls} from '../services/calls';
 import type {Ring} from '../services/nativePeer';
 import {Alert} from 'react-native';
 import {createIdentity} from '../services/identity';
-import {IdentityScreen,type IdentityValues} from '../screens/account';
+import {AvatarScreen,IdentityScreen,type IdentityValues} from '../screens/account';
 import {NotificationCenter} from './NotificationCenter';
 import {createNotifications} from '../services/notifications';
 import {createPreferences} from '../services/notificationPreferences';
@@ -43,6 +43,7 @@ import { Modal } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { spacing, useAmaniFonts } from '../theme';
 import { OnboardingFlow } from './OnboardingFlow';
+import {avatarId,AvatarProvider,defaultAvatar,readAvatar,useAvatar,type AvatarChoice} from '../components';
 import { AmaniText, Band, Button, type TabKey, Notice, Screen, TopBar } from '../components';
 import { createOnboardingDirectory } from '../adapters/onboardingDirectory';
 import { createDirectory } from '../services/directory';
@@ -91,7 +92,7 @@ const calls=createCalls(readPatient,write('post'),createCallCancel(readPatient,o
 const history=createPaymentHistory(readPatient);
 const submitClaim=createPaymentClaim(api.post);
 const personalData=createAccountData(readPatient,write('post'));
-type Route = {kind:'language'} | {kind:'after'} | {kind:'reflection'} | {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
+type Route = {kind:'language'} | {kind:'after'} | {kind:'reflection'} | {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'avatar'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
 type EntryProps={pushRegistry?:PushRegistry;support?:SupportAccess;prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean};
@@ -107,6 +108,13 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
   const top = stack.at(-1);
   const locked=useRef(false);
   const [revision,refreshIdentity]=useState(0);
+  const [avatar,setAvatar]=useState(defaultAvatar);
+  // Every profile load refreshes the drawing, so it never needs a request of its own.
+  const loadProfile=useCallback(async(signal?:AbortSignal)=>{
+    const loaded=await profile(signal);
+    if(!signal?.aborted)setAvatar(readAvatar(loaded.avatarId));
+    return loaded;
+  },[]);
   const [target,setTarget]=useState<{key:number;tab:TabKey;groups?:boolean;requests?:boolean}>({key:0,tab:'today'});
   function tab(value:TabKey){
     if(!canResume && value==='talk'){setStack([{kind:'home'}]);return;}
@@ -179,8 +187,8 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
     setCanResume(true);
     setStack(old=>old.at(-2)?.kind==='profile'?old.slice(0,-1):[]);
   }}/>;
-  return <>
-    {canResume?<VoiceBlocked.Provider value={!!top||hidden}><PatientDashboard onInbox={callEvents.onInbox} trackTab={resumeTab.track} deviceLock={prefs.lock} requests={!!target.requests} discreet={prefs.discreet} groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={profile}
+  return <AvatarProvider value={avatar}>
+    {canResume?<VoiceBlocked.Provider value={!!top||hidden}><PatientDashboard onInbox={callEvents.onInbox} trackTab={resumeTab.track} deviceLock={prefs.lock} requests={!!target.requests} discreet={prefs.discreet} groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={loadProfile}
       onAccount={()=>push({kind:'account'})} onTalk={home} onHelp={()=>push({kind:'help'})}/></VoiceBlocked.Provider>:
     <OnboardingFlow language={prefs.language} onLanguage={selectLanguage} skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
       onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
@@ -193,7 +201,7 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
         {stack.some(route=>route.kind==='payments')&&<View style={{flex:1,display:top.kind==='payments'?'flex':'none'}}>
           <Payments back={close} dismiss={paymentBack} help={()=>push({kind:'help'})}/>
         </View>}
-        {top.kind==='room'?<Room session={top.session} api={calls} profile={profile} onBack={callBack}
+        {top.kind==='room'?<Room session={top.session} api={calls} profile={loadProfile} onBack={callBack}
           exit={connected=>{
             setStack(old=>afterRoom(old,'incoming' in top.session,connected));
             refreshIdentity(n=>n+1);
@@ -204,6 +212,8 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
           saved={()=>{refreshIdentity(n=>n+1);close();}}/>:
         top.kind==='identity'?<Identity back={close} lock={value=>{locked.current=value;}}
           done={()=>{refreshIdentity(n=>n+1);setStack(old=>old.slice(0,-1));}}/>:
+        top.kind==='avatar'?<Avatar back={close} lock={value=>{locked.current=value;}}
+          done={chosen=>{setAvatar(chosen);refreshIdentity(n=>n+1);setStack(old=>old.slice(0,-1));}}/>:
         top.kind==='notifications'||top.kind==='settings'?<NotificationCenter visible={!hidden} onNotice={callEvents.onNotice} pushControl={pushControl} discreet={prefs.discreet} key={top.kind}
           settings={top.kind==='settings'} notices={notices} preferences={preferences} back={close}
           lock={value=>{locked.current=value;}} configure={()=>push({kind:'settings'})}
@@ -219,7 +229,7 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
           lock={{value:prefs.lock,onChange:lock=>change({lock})}}
           blockScreenshots={{value:prefs.blockScreenshots,onChange:blockScreenshots=>change({blockScreenshots})}}/>:
         top.kind==='language'?<LanguageSettingsScreen languages={languages} selected={prefs.language} onSelect={selectLanguage} onBack={close}/>:
-        top.kind==='account'?<Account languageName={translation(prefs.language).label} push={push} back={close}/>:
+        top.kind==='account'?<Account load={loadProfile} languageName={translation(prefs.language).label} push={push} back={close}/>:
         top.kind==='help'?access?null:<HelpScreen contacts={[]} onCall={()=>{}} onBack={close}
           onGrounding={()=>push({kind:'grounding'})}/>:
         top.kind==='grounding'?<GroundingScreen onBack={close} onHelp={close}
@@ -235,7 +245,7 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
           finish={confirmed=>{setTarget(t=>({key:t.key+1,tab:'today'}));setStack([{kind:'requested',confirmed}]);}}/>}
       </SafeAreaProvider></PrivateWindow>}
     </Modal>
-  </>;
+  </AvatarProvider>;
 }
 
 function useLoad<T>(fetchData:(signal:AbortSignal)=>Promise<T>) {
@@ -258,8 +268,8 @@ function useLoad<T>(fetchData:(signal:AbortSignal)=>Promise<T>) {
   return {data,status};
 }
 
-function Account({push,back,languageName}:{languageName:string;push:Navigate;back:()=>void}){
-  const {data,status}=useLoad(profile);
+function Account({load,push,back,languageName}:{load:typeof profile;languageName:string;push:Navigate;back:()=>void}){
+  const {data,status}=useLoad(load);
   const notifications=useLoad(notices.list);
   const logout=()=>{void session.logout().catch(()=>{});};
   if(!data)return <Screen><Band top bottom grow style={{gap:spacing.md}}>
@@ -269,8 +279,36 @@ function Account({push,back,languageName}:{languageName:string;push:Navigate;bac
   return <AccountScreen onOpenLanguage={()=>push({kind:'language'})} languageName={languageName} displayName={data.displayName} usesPseudonym={data.usesPseudonym}
     unreadNotifications={notifications.data?.filter(n=>!n.read).length}
     onBack={back} onHelp={()=>push({kind:'help'})} onEditIdentity={()=>push({kind:'identity'})}
+    onEditAvatar={()=>push({kind:'avatar'})}
     onOpenData={()=>push({kind:'data'})} onOpenPayments={()=>push({kind:'payments'})} onOpenNotifications={()=>push({kind:'notifications'})} onOpenPrivacy={()=>push({kind:'privacy'})}
     onLogout={logout}/>;
+}
+
+function Avatar({back,done,lock}:{back:()=>void;done:(chosen:AvatarChoice)=>void;lock:(busy:boolean)=>void}){
+  const current=useAvatar();
+  const [error,setError]=useState<string|null>(null);
+  const [saving,setSaving]=useState(false);
+  const pending=useRef(false);
+  async function save(chosen:AvatarChoice){
+    if(pending.current)return;
+    const id=avatarId(chosen);
+    if(id===avatarId(current))return back();
+    pending.current=true;
+    lock(true);
+    setSaving(true);
+    setError(null);
+    try{
+      await identity.saveAvatar(id);
+      done(chosen);
+    }catch{
+      setError('Votre personnage n’est pas encore enregistré. Vérifiez votre connexion, puis réessayez.');
+    }finally{
+      pending.current=false;
+      lock(false);
+      setSaving(false);
+    }
+  }
+  return <AvatarScreen initial={current} saving={saving} error={error} onBack={back} onSave={chosen=>void save(chosen)}/>;
 }
 
 function Identity({back,done,lock}:{back:()=>void;done:()=>void;lock:(busy:boolean)=>void}){

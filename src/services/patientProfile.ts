@@ -20,6 +20,7 @@ export function createPatientProfile(get: Get, read: Read) {
       displayName: displayName || 'Patient',
       usesPseudonym: p.use_pseudonym,
       avatarUrl: p.use_pseudonym ? null : text(p.avatar_url) || null,
+      avatarId: text(p.avatar_preset_id) || null,
       onboardingComplete: !!p.onboarding_completed_at,
     };
   };

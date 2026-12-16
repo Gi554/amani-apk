@@ -2,7 +2,7 @@ type Page={kind:string};
 
 /** Pages a call may cover without losing anything typed, sent or paid. */
 const interruptible=['help','grounding','calm','agenda','appointment','home','profile','requested',
-  'account','notifications','settings','privacy','language','after'];
+  'account','avatar','notifications','settings','privacy','language','after'];
 
 export function acceptsCalls(stack:readonly Page[]){
   const top=stack.at(-1);

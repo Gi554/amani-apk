@@ -1,4 +1,5 @@
 export * from './AccountScreen';
+export * from './AvatarScreen';
 export * from './ClaimScreen';
 export * from './DataScreen';
 export * from './IdentityScreen';

@@ -5,9 +5,10 @@ const read = request => request('access');
 test('pseudonym mode never falls back to the legal name or photo',async()=>{
   const profile=createPatientProfile(async(path,options)=>{
     assert.equal(path,'/api/patients/me/');assert.equal(options.token,'access');
-    return {status:200,data:{id:1,use_pseudonym:true,full_name:'Private',avatar_url:'hidden',email:'private'}};
+    return {status:200,data:{id:1,use_pseudonym:true,full_name:'Private',avatar_url:'hidden',avatar_preset_id:'amani_sun_violet_none',email:'private'}};
   },read);
-  assert.deepEqual(await profile(),{id:'1',displayName:'Patient',usesPseudonym:true,avatarUrl:null,onboardingComplete:false});
+  assert.deepEqual(await profile(),{id:'1',displayName:'Patient',usesPseudonym:true,avatarUrl:null,
+    avatarId:'amani_sun_violet_none',onboardingComplete:false});
 });
 test('maps display name and onboarding status',async()=>{
   const load=createPatientProfile(async()=>({status:200,data:{id:2,use_pseudonym:false,
