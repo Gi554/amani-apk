@@ -14,7 +14,7 @@ export function WelcomeScreen({ onStart, onLogin }: WelcomeScreenProps) {
   return (
     <Screen>
       <Band
-        color="rose"
+        color="lavender"
         top
         grow
         style={{ paddingHorizontal: 0, paddingBottom: 0 }}

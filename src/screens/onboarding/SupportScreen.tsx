@@ -48,7 +48,7 @@ export function SupportScreen({
 }: SupportScreenProps) {
   return (
     <Screen>
-      <Band color="sky" top bottom grow>
+      <Band top bottom grow>
         <TopBar onBack={onBack} right={<TextLink label="Plus tard" onPress={onSkip} />} />
         <AmaniText variant="title" style={{ marginBottom: spacing.md }}>
           Et comment vous aider ?

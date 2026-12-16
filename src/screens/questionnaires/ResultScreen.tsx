@@ -45,9 +45,9 @@ export function ResultScreen({
   const shared = visibility !== 'PRIVATE';
   return (
     <Screen>
-      <Band color="sky" top grow>
+      <Band top>
         <TopBar onBack={onBack} right={<HelpButton onPress={onHelp} />} />
-        <AmaniText style={{ marginTop: 'auto' }}>{resultDate(date)}</AmaniText>
+        <AmaniText>{resultDate(date)}</AmaniText>
         <AmaniText variant="title">{title}</AmaniText>
       </Band>
       <Band style={{ gap: spacing.md }}>
@@ -82,7 +82,7 @@ export function ResultScreen({
         <Button label="En parler avec quelqu’un" onPress={onFindProfessional} />
         <TextLink align="center" label="Écrire une page" onPress={onWritePage} />
       </Band>
-      <Band color="palm" bottom>
+      <Band bottom>
         <AmaniText variant="heading">C’est difficile en ce moment ?</AmaniText>
         <AmaniText>Vous n’avez pas besoin d’attendre un rendez-vous.</AmaniText>
         <TextLink label="Ouvrir l’aide" onPress={onHelp} />

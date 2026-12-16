@@ -11,7 +11,7 @@ import {
   StoolIllustration,
   TextLink,
 } from '../../components';
-import { spacing, type BandColor } from '../../theme';
+import { spacing } from '../../theme';
 import { EmergencyCalls } from './EmergencyCalls';
 import { MAX_ESCALATIONS, type AlertState, type EmergencyContact } from './types';
 
@@ -44,14 +44,6 @@ export interface AlertStatusScreenProps {
  * Passé ce délai, les appels d'urgence passent devant sans attendre le compteur.
  */
 const LONG_WAIT = 180_000;
-
-const bands: Record<AlertState, BandColor> = {
-  sending: 'lilac',
-  waiting: 'lilac',
-  acknowledged: 'rose',
-  unavailable: 'sky',
-  unconfirmed: 'orchid',
-};
 
 /** Chaque phrase correspond à ce que le serveur fait vraiment. Rien n'est promis de plus. */
 export function AlertStatusScreen({
@@ -86,7 +78,7 @@ export function AlertStatusScreen({
 
   return (
     <Screen animated={false}>
-      <Band color={bands[state]} top grow>
+      <Band top grow>
         <View
           style={{
             flexGrow: 1,

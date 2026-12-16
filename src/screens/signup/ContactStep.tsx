@@ -54,9 +54,8 @@ export function ContactStep({
 
   return (
     <Screen>
-      <Band color="sky" top grow>
+      <Band top>
         <TopBar onBack={onBack} caption={`3 sur ${STEP_COUNT}`} />
-        <View style={{ flexGrow: 1, minHeight: spacing.md }} />
         <AmaniText variant="title">De quoi vous retrouver</AmaniText>
         <AmaniText style={{ marginTop: spacing.sm }}>
           Pour vous connecter et récupérer votre compte.

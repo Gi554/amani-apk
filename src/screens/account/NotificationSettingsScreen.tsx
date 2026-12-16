@@ -63,7 +63,7 @@ export function NotificationSettingsScreen({
 }: NotificationSettingsScreenProps) {
   return (
     <Screen>
-      <Band color="mango" top>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} />
         <AmaniText variant="title" style={{ marginTop: spacing.xl }}>
           Seulement ce qui vous est utile

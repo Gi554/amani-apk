@@ -24,7 +24,7 @@ export interface StringsScreenProps {
 
 /** Sept cordes qui vibrent sous le doigt. */
 export function StringsScreen({ onDone, onPluck, sound }: StringsScreenProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const reduced = useReducedMotion();
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const [offsets, setOffsets] = useState<number[]>(() => indexes.map(() => 0));
@@ -93,10 +93,14 @@ export function StringsScreen({ onDone, onPluck, sound }: StringsScreenProps) {
     [],
   );
 
-  const tints = [colors.ink, colors.paper, brandColors.mango];
+  const tints = [
+    scheme === 'dark' ? brandColors.mango : colors.ink,
+    brandColors.white,
+    colors.accent,
+  ];
   return (
     <Screen scroll={false}>
-      <Band color="lilac" top bottom style={{ flex: 1 }}>
+      <Band color="mango" top bottom style={{ flex: 1 }}>
         <TopBar
           onBack={onDone}
           right={

@@ -14,7 +14,7 @@ import {
   TopBar,
   type IconName,
 } from '../../components';
-import { spacing, type BandColor } from '../../theme';
+import { spacing } from '../../theme';
 
 export interface AccountScreenProps {
   /** Nom visible par les autres. */
@@ -42,7 +42,6 @@ interface Entry {
   title: string;
   subtitle: string;
   icon: IconName;
-  color: BandColor;
   onPress?: () => void;
 }
 
@@ -68,7 +67,6 @@ export function AccountScreen({
       title: 'Discrétion',
       subtitle: 'Accueil, verrouillage, apparence',
       icon: 'eye',
-      color: 'lilac',
       onPress: onOpenPrivacy,
     },
     {
@@ -78,34 +76,30 @@ export function AccountScreen({
           ? `${unreadNotifications} à lire`
           : 'Ce que vous recevez, et quand',
       icon: 'bell',
-      color: 'mango',
       onPress: onOpenNotifications,
     },
     {
       title: 'Langue',
       subtitle: languageName ?? 'Celle de l’application',
       icon: 'talk',
-      color: 'rose',
       onPress: onOpenLanguage,
     },
     {
       title: 'Paiements',
       subtitle: 'Historique et reçus',
       icon: 'calendar',
-      color: 'sky',
       onPress: onOpenPayments,
     },
     {
       title: 'Mes données',
       subtitle: 'Emporter ou tout effacer',
       icon: 'lock',
-      color: 'palm',
       onPress: onOpenData,
     },
   ];
   return (
     <Screen>
-      <Band color="orchid" top>
+      <Band top>
         <TopBar onBack={onBack} right={<HelpButton onPress={onHelp} />} />
         <View
           style={{
@@ -132,14 +126,14 @@ export function AccountScreen({
       <Band bottom grow>
         {error ? <Notice message={error} /> : null}
         <Divided>
-          {entries.map(({ title, subtitle, icon, color, onPress }) =>
+          {entries.map(({ title, subtitle, icon, onPress }) =>
             onPress ? (
               <ListRow
                 key={title}
                 title={title}
                 subtitle={subtitle}
                 leading={
-                  <Thumb color={color}>
+                  <Thumb>
                     <Icon name={icon} />
                   </Thumb>
                 }

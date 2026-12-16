@@ -3,7 +3,7 @@ import { PanResponder, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useReducedMotion } from '../../animations';
 import { AmaniText, Band, Screen, TextLink, TopBar } from '../../components';
-import { brandColors, spacing, useTheme } from '../../theme';
+import { spacing, useTheme } from '../../theme';
 import { countCrossings, heartPath, heartTargets, tangle, toPath, type Point } from './untangle';
 
 export interface UntangleScreenProps {
@@ -100,7 +100,7 @@ export function UntangleScreen({ onDone }: UntangleScreenProps) {
   const done = stage !== 'tangled';
   return (
     <Screen scroll={false}>
-      <Band color="rose" top bottom style={{ flex: 1 }}>
+      <Band color="mango" top bottom style={{ flex: 1 }}>
         <TopBar
           onBack={onDone}
           right={<TextLink label="Autre nœud" onPress={() => restart()} />}
@@ -125,7 +125,7 @@ export function UntangleScreen({ onDone }: UntangleScreenProps) {
                 <Path
                   d={stage === 'heart' ? heartPath(width, height) : toPath(points)}
                   fill="none"
-                  stroke={brandColors.violet}
+                  stroke={colors.accent}
                   strokeWidth={stage === 'heart' ? 20 : 13}
                   strokeLinecap="round"
                   strokeLinejoin="round"

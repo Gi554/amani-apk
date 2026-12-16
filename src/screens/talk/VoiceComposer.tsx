@@ -94,7 +94,7 @@ export function VoiceComposer({ recording, sendingPaused = false }: VoiceCompose
                   width: 4,
                   height: Math.max(4, Math.min(1, level) * BAR_HEIGHT),
                   borderRadius: radii.round,
-                  backgroundColor: colors.ink,
+                  backgroundColor: colors.accent,
                 }}
               />
             ))}

@@ -56,7 +56,7 @@ export function ReceiptScreen({ payment, onExport, onReportProblem, onBack }: Re
 
   return (
     <Screen>
-      <Band color="linen" top grow>
+      <Band color="lavender" top grow>
         <TopBar onBack={onBack} />
         <View style={{ flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.lg }}>
           <View

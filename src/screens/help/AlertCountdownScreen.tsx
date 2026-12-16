@@ -62,7 +62,7 @@ export function AlertCountdownScreen({
 
   return (
     <Screen animated={false}>
-      <Band color="rose" top bottom grow>
+      <Band top bottom grow>
         <AmaniText variant="title" align="center" style={{ marginTop: spacing.lg }}>
           On prévient quelqu’un
         </AmaniText>
@@ -86,7 +86,7 @@ export function AlertCountdownScreen({
                 cy={SIZE / 2}
                 r={RADIUS}
                 fill="none"
-                stroke={colors.paper}
+                stroke={colors.lavender}
                 strokeWidth={14}
               />
               <Circle
@@ -94,7 +94,7 @@ export function AlertCountdownScreen({
                 cy={SIZE / 2}
                 r={RADIUS}
                 fill="none"
-                stroke={colors.ink}
+                stroke={colors.accent}
                 strokeWidth={14}
                 strokeLinecap="round"
                 strokeDasharray={[CIRCUMFERENCE, CIRCUMFERENCE]}

@@ -22,9 +22,8 @@ export function PseudonymStep({ draft, onChange, onNext, onBack }: StepProps) {
 
   return (
     <Screen>
-      <Band color="mango" top grow>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} caption={`1 sur ${STEP_COUNT}`} />
-        <View style={{ flexGrow: 1, minHeight: spacing.lg }} />
         <AmaniText variant="title">Ici, vous choisissez votre nom.</AmaniText>
         <View
           accessible
@@ -38,7 +37,7 @@ export function PseudonymStep({ draft, onChange, onNext, onBack }: StepProps) {
             backgroundColor: colors.paper,
           }}
         >
-          <Thumb color="sky">
+          <Thumb>
             <Icon name="eye" />
           </Thumb>
           <View style={{ flex: 1 }}>

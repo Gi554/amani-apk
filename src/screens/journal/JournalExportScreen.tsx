@@ -61,7 +61,7 @@ export function JournalExportScreen({
 
   return (
     <Screen>
-      <Band color="palm" top>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} />
         <AmaniText variant="title" style={{ marginTop: spacing.xl }}>
           Emporter mon carnet

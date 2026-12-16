@@ -18,7 +18,7 @@ export interface WeaveProps {
   onDrawToday: () => void;
 }
 
-/** Cinq semaines tissées : une bande par jour, un lé par semaine. Un jour vide garde le fil écru. */
+/** Cinq semaines tissées : une bande par jour, un lé par semaine. Un jour vide garde son fil. */
 export function Weave({ entries, today, onOpenDay, onDrawToday }: WeaveProps) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
@@ -46,7 +46,7 @@ export function Weave({ entries, today, onOpenDay, onDrawToday }: WeaveProps) {
             if (date > today) return <View key={date} style={{ height: CELL_HEIGHT }} />;
             const entry = byDate.get(date);
             const frame = isToday
-              ? ({ borderWidth: 4, borderColor: colors.ink } as const)
+              ? ({ borderWidth: 3, borderColor: colors.ink } as const)
               : undefined;
             if (!entry) {
               return (
@@ -62,7 +62,7 @@ export function Weave({ entries, today, onOpenDay, onDrawToday }: WeaveProps) {
                       height: CELL_HEIGHT,
                       overflow: 'hidden',
                       justifyContent: 'space-evenly',
-                      backgroundColor: isToday ? colors.paper : colors.ecru,
+                      backgroundColor: isToday ? colors.paper : colors.lavender,
                     },
                     frame,
                   ]}
@@ -87,11 +87,17 @@ export function Weave({ entries, today, onOpenDay, onDrawToday }: WeaveProps) {
                 accessibilityLabel={`${isToday ? 'Aujourd’hui' : longDate(date)}, ${describeVoice(entry)}`}
                 onPress={() => onOpenDay(date)}
                 style={[
-                  { height: CELL_HEIGHT, overflow: 'hidden', backgroundColor: background },
-                  frame,
+                  { height: CELL_HEIGHT, overflow: 'hidden', backgroundColor: colors.paper },
+                  // L'écart laisse voir le cadre, même autour d'une journée foncée.
+                  frame && { ...frame, padding: 2 },
                 ]}
               >
-                <Svg width="100%" height="100%" viewBox={`0 0 80 ${CELL_HEIGHT}`}>
+                <Svg
+                  width="100%"
+                  height="100%"
+                  viewBox={`0 0 80 ${CELL_HEIGHT}`}
+                  style={{ backgroundColor: background }}
+                >
                   <Path
                     d={voicePath(entry, 80, CELL_HEIGHT, 0, strokeWidth)}
                     fill="none"

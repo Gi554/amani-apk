@@ -81,9 +81,9 @@ export function PaymentScreen({
 
   return (
     <Screen>
-      <Band color="mango" top grow>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} />
-        <AmaniText style={{ marginTop: 'auto' }}>
+        <AmaniText>
           {[professionalName, date ? moment(date) : null].filter(Boolean).join('. ')}
         </AmaniText>
         <AmaniText variant="figure" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>

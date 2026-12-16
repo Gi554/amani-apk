@@ -21,7 +21,7 @@ export interface HelpScreenProps {
 export function HelpScreen({ contacts, onCall, onAlert, onGrounding, onBack }: HelpScreenProps) {
   return (
     <Screen animated={false}>
-      <Band color="rose" top grow style={{ paddingBottom: 0 }}>
+      <Band color="lavender" top grow style={{ paddingBottom: 0 }}>
         <TopBar onBack={onBack} />
         <AmaniText variant="title" style={{ marginTop: 'auto' }}>
           On va chercher de l’aide.

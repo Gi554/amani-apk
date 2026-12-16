@@ -79,7 +79,7 @@ export function ReaderScreen({
     const stopped = Boolean(error) || empty;
     return (
       <Screen>
-        <Band color="palm" top bottom grow>
+        <Band color="lavender" top bottom grow>
           <TopBar onBack={onBack} />
           <AmaniText variant="title">{title}</AmaniText>
           <View style={{ flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.lg }}>
@@ -96,7 +96,7 @@ export function ReaderScreen({
   }
 
   const head = (
-    <Band color="palm" top>
+    <Band color="lavender" top>
       <TopBar onBack={onBack} />
       <AmaniText variant="title" style={{ marginBottom: spacing.md }}>
         {title}

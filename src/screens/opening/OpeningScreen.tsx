@@ -8,15 +8,15 @@ export interface OpeningScreenProps {
   onFinish: () => void;
 }
 
-/** Ouverture au lancement à froid. Le fond rose prolonge l'écran natif d'Android. */
+/** Ouverture au lancement à froid, sur le fond clair de l'app (sombre la nuit). */
 export function OpeningScreen({ onFinish }: OpeningScreenProps) {
   return (
     <Screen>
-      <Band color="rose" top bottom grow>
+      <Band top bottom grow>
         <View
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.xl }}
         >
-          <AmaniMarkIntro tone="onRose" onFinish={onFinish} />
+          <AmaniMarkIntro onFinish={onFinish} />
           <AmaniText variant="title" importantForAccessibility="no">
             Amani
           </AmaniText>

@@ -17,10 +17,10 @@ export function PhoneIllustration({ width = 260 }: { width?: number }) {
         strokeLinejoin="round"
       />
       <G fill="none" strokeLinecap="round" strokeWidth={10}>
-        <Path stroke={c.violet} d="M54 78C46 94 46 110 54 126" />
+        <Path stroke={colors.accent} d="M54 78C46 94 46 110 54 126" />
         <Path stroke={c.orchid} d="M32 88C28 98 28 106 32 116" />
-        <Path stroke={c.white} d="M190 78C198 94 198 110 190 126" />
-        <Path stroke={c.sky} d="M212 88C216 98 216 106 212 116" />
+        <Path stroke={colors.accent} d="M190 78C198 94 198 110 190 126" />
+        <Path stroke={c.orchid} d="M212 88C216 98 216 106 212 116" />
       </G>
     </Svg>
   );

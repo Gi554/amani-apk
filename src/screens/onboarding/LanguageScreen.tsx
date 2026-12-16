@@ -27,7 +27,7 @@ export function LanguageScreen({
 }: LanguageScreenProps) {
   return (
     <Screen>
-      <Band color="sky" top bottom grow style={{ justifyContent: 'space-between' }}>
+      <Band top bottom grow>
         <TopBar onBack={onBack} />
         <View>
           <AmaniText variant="title" style={{ marginBottom: spacing.sm }}>

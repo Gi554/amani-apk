@@ -37,7 +37,7 @@ export function PagesScreen({
 }: PagesScreenProps) {
   return (
     <Screen>
-      <Band color="orchid" top>
+      <Band top>
         <TopBar onBack={onBack} />
         <View style={{ minHeight: spacing.xxl }} />
         <AmaniText variant="title">Vos pages</AmaniText>

@@ -40,7 +40,7 @@ export function WaitingRoomScreen({
 }: WaitingRoomScreenProps) {
   return (
     <Screen darkTop>
-      <Band color="night" top bottom grow>
+      <Band color="night" tone="call" top bottom grow>
         <TopBar onBack={onBack} right={<HelpButton onPress={onHelp} />} />
         <View
           style={{

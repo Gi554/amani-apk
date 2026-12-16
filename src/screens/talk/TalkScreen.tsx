@@ -51,7 +51,7 @@ export function TalkScreen({
 }: TalkScreenProps) {
   return (
     <Screen footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}>
-      <Band color="sky" top>
+      <Band top>
         <TopBar right={<IconButton icon="calendar" label="Agenda" onPress={onOpenAgenda} />} />
         <View style={{ minHeight: spacing.xl }} />
         <AmaniText variant="title" style={{ marginBottom: spacing.md }}>
@@ -85,7 +85,7 @@ export function TalkScreen({
               title="Groupes de parole"
               subtitle="Écouter d’autres, sans montrer son visage"
               leading={
-                <Thumb color="lilac">
+                <Thumb>
                   <Icon name="group" />
                 </Thumb>
               }

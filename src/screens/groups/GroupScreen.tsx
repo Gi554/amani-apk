@@ -65,7 +65,7 @@ export function GroupScreen({
   if (!group) {
     return (
       <Screen>
-        <Band color="lilac" top bottom grow>
+        <Band top bottom grow>
           {topBar}
           <View style={{ flexGrow: 1, justifyContent: 'center' }}>
             {loading ? (
@@ -85,7 +85,7 @@ export function GroupScreen({
   const { title, schedule, languages, members, capacity, live } = group;
   return (
     <Screen>
-      <Band color="lilac" top grow>
+      <Band top grow>
         {topBar}
         <View
           style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', marginTop: -20 }}

@@ -49,7 +49,7 @@ export function PaymentsScreen({
   const open = payments.find(({ id }) => id === openId);
   return (
     <Screen>
-      <Band color="palm" top>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} />
         <AmaniText variant="title" style={{ marginTop: spacing.xl }}>
           Paiements

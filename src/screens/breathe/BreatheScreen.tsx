@@ -61,7 +61,7 @@ export function BreatheScreen({
           onPress={onUntangle}
           style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.8 : 1 })}
         >
-          <Band color="rose" grow style={{ justifyContent: 'space-between', gap: spacing.md }}>
+          <Band grow style={{ justifyContent: 'space-between', gap: spacing.md }}>
             <KnotIllustration width={130} />
             <AmaniText variant="heading">Démêler</AmaniText>
           </Band>
@@ -72,7 +72,7 @@ export function BreatheScreen({
           onPress={onStrings}
           style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.8 : 1 })}
         >
-          <Band color="lilac" grow style={{ justifyContent: 'space-between', gap: spacing.md }}>
+          <Band grow style={{ justifyContent: 'space-between', gap: spacing.md }}>
             <Svg width="100%" height={81} viewBox="0 0 160 80" accessible={false}>
               {[0, 1, 2, 3, 4, 5].map((index) => {
                 const x = 14 + index * 26;
@@ -97,7 +97,7 @@ export function BreatheScreen({
           title="Lire et écouter"
           subtitle="Articles, audios et vidéos"
           leading={
-            <Thumb color="palm">
+            <Thumb>
               <Icon name="play" />
             </Thumb>
           }

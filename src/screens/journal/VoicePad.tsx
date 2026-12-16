@@ -6,7 +6,7 @@ import {
   type AccessibilityActionEvent,
 } from 'react-native';
 import { AmaniText, describeVoice, VoiceLine, type Voice } from '../../components';
-import { borders, radii, spacing, useTheme, type MoodScore } from '../../theme';
+import { borders, brandColors, radii, spacing, useTheme, type MoodScore } from '../../theme';
 
 const HEIGHT = 250;
 const HANDLE = 58;
@@ -125,7 +125,7 @@ export function VoicePad({ voice, onChange }: VoicePadProps) {
             borderRadius: radii.round,
             borderWidth: drag ? borders.focus * 3 : borders.focus + 1,
             borderColor: colors.ink,
-            backgroundColor: colors.paper,
+            backgroundColor: brandColors.mango,
           }}
         />
       </View>

@@ -42,7 +42,7 @@ export function NewPasswordScreen({
 
   return (
     <Screen>
-      <Band color="palm" top bottom grow>
+      <Band color="lavender" top bottom grow>
         <TopBar onBack={onBack} />
         <AmaniText variant="title">Un nouveau mot de passe</AmaniText>
         <AmaniText style={{ marginTop: spacing.sm, marginBottom: spacing.lg }}>

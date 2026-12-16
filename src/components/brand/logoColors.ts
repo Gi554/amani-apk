@@ -1,10 +1,9 @@
-import { brandColors } from '../../theme';
+import { logoPalette } from '../../theme';
 
 /**
- * `original` : couleurs du logo. `onRose` : détails blancs, pour rester visibles sur un aplat rose.
- * `onNight` : trait rose, sur une bande sombre.
+ * `original` : couleurs du logo. `onNight` : trait rose, sur une bande sombre.
  */
-export type LogoTone = 'original' | 'onRose' | 'onNight';
+export type LogoTone = 'original' | 'onNight';
 
 export interface LogoColors {
   stroke: string;
@@ -15,31 +14,24 @@ export interface LogoColors {
 }
 
 const waves = {
-  leftInner: brandColors.lilac,
-  leftOuter: brandColors.orchid,
-  right: brandColors.sky,
+  leftInner: logoPalette.lilac,
+  leftOuter: logoPalette.orchid,
+  right: logoPalette.sky,
 };
 
 export const logoColors: Record<LogoTone, LogoColors> = {
   original: {
-    stroke: brandColors.violet,
-    drop: brandColors.roseDrop,
-    dot: brandColors.roseDot,
-    brush: brandColors.rose,
-    waves,
-  },
-  onRose: {
-    stroke: brandColors.violet,
-    drop: brandColors.white,
-    dot: brandColors.white,
-    brush: brandColors.white,
+    stroke: logoPalette.violet,
+    drop: logoPalette.roseDrop,
+    dot: logoPalette.roseDot,
+    brush: logoPalette.rose,
     waves,
   },
   onNight: {
-    stroke: brandColors.rose,
-    drop: brandColors.roseDrop,
-    dot: brandColors.roseDot,
-    brush: brandColors.white,
+    stroke: logoPalette.rose,
+    drop: logoPalette.roseDrop,
+    dot: logoPalette.roseDot,
+    brush: logoPalette.white,
     waves,
   },
 };

@@ -9,7 +9,7 @@ import {
   VoiceLine,
   type Voice,
 } from '../../components';
-import { moodBands, spacing } from '../../theme';
+import { spacing } from '../../theme';
 
 export interface CheckInSavedScreenProps {
   voice: Voice;
@@ -39,7 +39,7 @@ export function CheckInSavedScreen({
   ) : null;
   return (
     <Screen>
-      <Band color={moodBands[voice.mood]} top grow>
+      <Band top grow>
         <View
           style={{
             flexGrow: 1,

@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Pressable, View } from 'react-native';
 import {
   AmaniText,
@@ -11,7 +12,7 @@ import {
   type AudioPlayback,
   type IconName,
 } from '../../components';
-import { radii, sizes, spacing, useTheme } from '../../theme';
+import { ActionSurface, radii, sizes, spacing, useTheme } from '../../theme';
 import type { ChatMessage } from './types';
 
 const attachments: Partial<Record<string, { icon: IconName; label: string; action: string }>> = {
@@ -60,8 +61,11 @@ export function MessageBubble({
     borderRadius: radii.bubble,
     borderBottomLeftRadius: mine ? radii.bubble : 6,
     borderBottomRightRadius: mine ? 6 : radii.bubble,
-    backgroundColor: mine ? colors.sky : colors.linen,
+    backgroundColor: mine ? colors.action : colors.lavender,
   };
+
+  // Sur la bulle violette, textes, icônes et lecteur passent en clair.
+  const Surface = mine ? ActionSurface : Fragment;
 
   if (playback) {
     const { status: listening, position, duration, onToggle, onSeek, error } = playback;
@@ -82,35 +86,37 @@ export function MessageBubble({
             {author}
           </AmaniText>
         ) : null}
-        <View style={{ ...shape, paddingVertical: spacing.xs }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <PlayButton
-              status={listening}
-              subject={`le message vocal. ${mine ? 'Vous' : author}, ${timeOf(date)}${status}`}
-              onPress={onToggle}
-              onLongPress={report}
-              accessibilityActions={
-                report ? [{ name: 'report', label: 'Signaler ce message' }] : undefined
-              }
-              onAccessibilityAction={report}
-            />
-            <View style={{ flex: 1 }}>
-              <AudioTrack
-                seed={id}
-                position={position}
-                duration={duration}
-                onSeek={onSeek}
+        <Surface>
+          <View style={{ ...shape, paddingVertical: spacing.xs }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <PlayButton
+                status={listening}
+                subject={`le message vocal. ${mine ? 'Vous' : author}, ${timeOf(date)}${status}`}
+                onPress={onToggle}
                 onLongPress={report}
+                accessibilityActions={
+                  report ? [{ name: 'report', label: 'Signaler ce message' }] : undefined
+                }
+                onAccessibilityAction={report}
               />
+              <View style={{ flex: 1 }}>
+                <AudioTrack
+                  seed={id}
+                  position={position}
+                  duration={duration}
+                  onSeek={onSeek}
+                  onLongPress={report}
+                />
+              </View>
+              {clock === null ? null : (
+                <AmaniText variant="captionStrong" accessibilityLabel={spokenClock(clock)}>
+                  {audioClock(clock)}
+                </AmaniText>
+              )}
             </View>
-            {clock === null ? null : (
-              <AmaniText variant="captionStrong" accessibilityLabel={spokenClock(clock)}>
-                {audioClock(clock)}
-              </AmaniText>
-            )}
+            {error ? <Notice message={error} /> : null}
           </View>
-          {error ? <Notice message={error} /> : null}
-        </View>
+        </Surface>
         <AmaniText
           variant="caption"
           color="inkMuted"
@@ -146,21 +152,23 @@ export function MessageBubble({
           {author}
         </AmaniText>
       ) : null}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          alignSelf: mine ? 'flex-end' : 'flex-start',
-          gap: spacing.xs,
-          paddingVertical: spacing.sm,
-          ...shape,
-        }}
-      >
-        {attachment ? <Icon name={attachment.icon} /> : null}
-        <AmaniText variant={text === null ? 'bodyStrong' : 'body'} style={{ flexShrink: 1 }}>
-          {text ?? attachment?.label}
-        </AmaniText>
-      </View>
+      <Surface>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            alignSelf: mine ? 'flex-end' : 'flex-start',
+            gap: spacing.xs,
+            paddingVertical: spacing.sm,
+            ...shape,
+          }}
+        >
+          {attachment ? <Icon name={attachment.icon} /> : null}
+          <AmaniText variant={text === null ? 'bodyStrong' : 'body'} style={{ flexShrink: 1 }}>
+            {text ?? attachment?.label}
+          </AmaniText>
+        </View>
+      </Surface>
       <AmaniText
         variant="caption"
         color="inkMuted"

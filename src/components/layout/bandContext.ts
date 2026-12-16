@@ -1,12 +1,16 @@
 import { createContext, useContext } from 'react';
-import type { BandColor } from '../../theme';
+import type { SurfaceColor } from '../../theme';
 
-const BandContext = createContext<BandColor>('paper');
+const BandContext = createContext<SurfaceColor>('paper');
 
 export const BandColorProvider = BandContext.Provider;
 
 /** Couleur de la bande qui contient le composant. */
-export const useBandColor = (): BandColor => useContext(BandContext);
+export const useBandColor = (): SurfaceColor => useContext(BandContext);
 
 /** Bandes sur lesquelles le texte secondaire reste assez contrasté. */
-export const mutedTextBands: ReadonlySet<BandColor> = new Set(['paper', 'linen', 'night']);
+export const mutedTextBands: ReadonlySet<SurfaceColor> = new Set([
+  'paper',
+  'lavender',
+  'night',
+]);

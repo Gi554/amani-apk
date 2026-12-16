@@ -34,7 +34,7 @@ export function PersonPhoto({ name, uri, size = sizes.avatar }: PersonPhotoProps
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: band === 'paper' ? colors.linen : colors.paper,
+        backgroundColor: band === 'paper' ? colors.lavender : colors.paper,
       }}
     >
       {uri && uri !== failedUri ? (

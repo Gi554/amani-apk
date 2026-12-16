@@ -26,7 +26,7 @@ export function BookingDoneScreen({
 }: BookingDoneScreenProps) {
   return (
     <Screen>
-      <Band color="rose" top grow>
+      <Band top grow>
         <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}>
           <PersonPhoto name={professionalName} uri={photoUrl} size={180} />
         </View>

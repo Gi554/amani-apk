@@ -18,7 +18,7 @@ export function AfterCallScreen({
 }: AfterCallScreenProps) {
   return (
     <Screen>
-      <Band color="orchid" top grow>
+      <Band top grow>
         <View
           style={{ flexGrow: 1, justifyContent: 'center', marginHorizontal: -spacing.gutter }}
         >

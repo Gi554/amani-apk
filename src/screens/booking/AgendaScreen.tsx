@@ -71,7 +71,7 @@ export function AgendaScreen({
 
   return (
     <Screen footer={<TabBar active="talk" onSelect={onSelectTab} onHelp={onHelp} />}>
-      <Band color="sky" top>
+      <Band top>
         <TopBar onBack={onBack} />
         {idle || next ? null : <StoolIllustration />}
         <AmaniText variant="title" style={{ marginTop: spacing.md }}>

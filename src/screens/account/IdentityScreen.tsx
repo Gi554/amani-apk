@@ -46,9 +46,9 @@ export function IdentityScreen({
 
   return (
     <Screen>
-      <Band color="mango" top grow>
+      <Band color="lavender" top>
         <TopBar onBack={onBack} />
-        <AmaniText variant="title" style={{ marginTop: 'auto' }}>
+        <AmaniText variant="title">
           Votre nom, vu par les autres
         </AmaniText>
       </Band>

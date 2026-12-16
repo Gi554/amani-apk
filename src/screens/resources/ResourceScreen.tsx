@@ -50,7 +50,7 @@ export function ResourceScreen({
   if (!resource) {
     return (
       <Screen>
-        <Band color="palm" top bottom grow>
+        <Band color="lavender" top bottom grow>
           <TopBar onBack={onBack} />
           <View style={{ flexGrow: 1, justifyContent: 'center' }}>
             {loading ? (
@@ -70,7 +70,7 @@ export function ResourceScreen({
   const look = lookOf(resource.kind);
   return (
     <Screen>
-      <Band color={look.color} top>
+      <Band color="lavender" top>
         <TopBar
           onBack={onBack}
           right={

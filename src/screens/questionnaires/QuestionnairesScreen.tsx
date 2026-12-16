@@ -48,7 +48,7 @@ export function QuestionnairesScreen({
 }: QuestionnairesScreenProps) {
   return (
     <Screen footer={<TabBar active="journal" onSelect={onSelectTab} onHelp={onHelp} />}>
-      <Band color="lilac" top>
+      <Band top>
         <TopBar onBack={onBack} />
         <View style={{ marginHorizontal: -spacing.gutter }}>
           <VoiceLine voice={{ mood: 3, energy: 4, anxiety: 2, sleep: 5 }} height={120} animated />
