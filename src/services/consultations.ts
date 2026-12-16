@@ -38,6 +38,36 @@ export function createConsultations(get:Get) {
   return {list,detail};
 }
 
+type Visit=ReturnType<typeof parse>;
+type Post=(path:string,payload:unknown)=>Promise<Reply>;
+
+export function canChangeVisit(item:Visit){
+  return Number.isSafeInteger(item.id)&&item.id>0&&
+    ['REQUESTED','SCHEDULED','CONFIRMED'].includes(item.status);
+}
+
+export function createVisitChanges(agenda:Pick<ReturnType<typeof createConsultations>,'detail'>,post:Post){
+  const pending=new Set<number>();
+  async function cancel(item:Visit){
+    if(!canChangeVisit(item))throw Error('invalid-visit');
+    if(pending.has(item.id))throw Error('visit-in-progress');
+    pending.add(item.id);
+    try{
+      // The patient confirmed the appointment they saw, not a later change of time or format.
+      const live=await agenda.detail(item.id);
+      if(live.id!==item.id||live.status!==item.status||live.date!==item.date||
+        live.mode!==item.mode||live.minutes!==item.minutes||live.paymentStatus!==item.paymentStatus||
+        live.paymentRequired!==item.paymentRequired)throw Error('visit-changed');
+      const {status,data}=await post(root+item.id+'/cancel/',{});
+      if(status!==200)throw Error('visit-unconfirmed');
+      const saved=parse(data);
+      if(saved.id!==item.id||saved.status!=='CANCELLED')throw Error('visit-unconfirmed');
+      return saved;
+    }finally{pending.delete(item.id);}
+  }
+  return {cancel};
+}
+
 export function canJoin(item:ReturnType<typeof parse>,now=Date.now()){
   if(!item.receiver||item.paymentRequired||!item.date||!item.minutes||
     !['CONFIRMED','IN_PROGRESS'].includes(item.status)||!['AUDIO','VIDEO'].includes(item.mode))return false;

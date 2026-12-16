@@ -3,8 +3,8 @@ import {PaymentFlow} from './PaymentFlow';
 import {paymentQuote} from '../services/paymentAttempt';
 import type {createMobileMoney} from '../services/mobileMoney';
 import type {Appointment} from './Room';
-import {canJoin} from '../services/consultations';
-import {useEffect, useState} from 'react';
+import {canJoin,canChangeVisit,createVisitChanges} from '../services/consultations';
+import {useEffect, useRef, useState} from 'react';
 import {Alert} from 'react-native';
 import {DirectoryScreen, ProfessionalScreen, type DirectoryProfile} from '../screens/directory';
 import {AgendaScreen, AppointmentScreen, SlotScreen, type BookingErrorReason, type Consultation,
@@ -39,6 +39,7 @@ export function createVisits(directory:ReturnType<typeof createDirectory>,agenda
   return {
     list:async(s:AbortSignal)=>(await directory.list(s)).map(adapt),
     detail:async(slug:string,s:AbortSignal)=>adapt(await directory.detail(slug,s)),
+    changes:createVisitChanges(agenda,write),
     slots:createAvailability(read),book:createBooking(write),agenda,gateway,history:createPaymentHistory(read)
   };
 }
@@ -46,6 +47,7 @@ type Props={
   request:(slug:string)=>void;
   join:(appointment:Appointment)=>void;route:Visit; visits:ReturnType<typeof createVisits>;signedIn:boolean;
   push:(route:Visit)=>void;back:()=>void;help:()=>void;login:()=>void;tab:(key:TabKey)=>void;
+  returnToAgenda:(id:number)=>void;
   finish:(confirmed:boolean)=>void;busy:(value:boolean)=>void;
 };
 
@@ -68,6 +70,25 @@ export function VisitFlow(props:Props){
   const {route,visits,push,tab,help,back}=props;
   const [reason,setReason]=useState<BookingErrorReason|null>(null);
   const [sending,setSending]=useState(false);
+  const savingVisit=useRef(false);
+  async function cancelVisit(item:Appointment){
+    if(savingVisit.current||!props.signedIn)return;
+    savingVisit.current=true;
+    props.busy(true);
+    setSending(true);
+    try{
+      await visits.changes.cancel(item);
+      Alert.alert('Rendez-vous annulé');
+    }catch(e){
+      Alert.alert(e instanceof Error&&e.message==='visit-changed'?'Le rendez-vous a changé':'Annulation non confirmée',
+        'Vérifiez votre agenda avant de recommencer.');
+    }finally{
+      savingVisit.current=false;
+      props.busy(false);
+      setSending(false);
+      props.returnToAgenda(item.id);
+    }
+  }
   const request=useRequest(async signal=>{
     switch(route.kind){
       case 'home':return {people:await visits.list(signal)};
@@ -107,7 +128,10 @@ export function VisitFlow(props:Props){
   }
   if(route.kind==='appointment'){
     const enabled=props.signedIn&&!!visits.gateway&&!!paymentQuote(route.item);
-    return <AppointmentScreen onPay={enabled?()=>push({kind:'payment',item:route.item}):undefined} onJoin={canJoin(route.item)?()=>props.join(route.item):undefined} consultation={route.item} onBack={back} onHelp={help}
+    return <AppointmentScreen consultation={route.item} onBack={back} onHelp={help} busy={sending}
+      onCancel={props.signedIn&&canChangeVisit(route.item)?()=>void cancelVisit(route.item):undefined}
+      onPay={!sending&&enabled?()=>push({kind:'payment',item:route.item}):undefined}
+      onJoin={!sending&&canJoin(route.item)?()=>props.join(route.item):undefined}
     error={route.item.paymentRequired&&!enabled?'Paiement indisponible dans cette version de test.':null}/>;
   }
   if(route.kind==='slots'){
