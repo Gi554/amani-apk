@@ -6,7 +6,7 @@ import {useVoiceRecorder} from './useVoiceRecorder';
 export const VoiceBlocked=createContext(false);
 const initial={seconds:0,levels:[] as number[],position:0,playing:false,error:false};
 
-export function useChatVoice(send:(file:SelectedFile)=>Promise<boolean>,enabled:boolean):VoiceRecording|undefined{
+export function useChatVoice(send:(file:SelectedFile)=>Promise<boolean>,enabled:boolean,ticket:()=>()=>boolean):VoiceRecording|undefined{
   const blocked=useContext(VoiceBlocked);
   const recorder=useVoiceRecorder();
   const [meter,setMeter]=useState(initial);
@@ -53,7 +53,11 @@ export function useChatVoice(send:(file:SelectedFile)=>Promise<boolean>,enabled:
     onStart:()=>{if(enabled&&!blocked)void recorder.start();},
     onStop:()=>void recorder.finish(),
     onDiscard:()=>void recorder.cancel(),
-    onSend:()=>enabled?recorder.sendConfirmed(send):Promise.resolve(false),
+    onSend:()=>{
+      if(!enabled||blocked)return Promise.resolve(false);
+      const valid=ticket();
+      return recorder.sendConfirmed(file=>valid()?send(file):Promise.resolve(false));
+    },
     playback:clip?{
       status:meter.playing?'playing':'paused',position:meter.position,duration:clip.durationMs/1000,
       onToggle:()=>void sample('toggle'),onSeek:seconds=>void sample('seek',seconds),

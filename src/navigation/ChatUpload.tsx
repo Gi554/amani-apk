@@ -6,7 +6,7 @@ import {attachmentTypes,attachmentSummary,type SelectedFile} from '../services/m
 
 type Selection={file:File;snapshot:SelectedFile;preview:PendingAttachment};
 
-export function useChatUpload(disabled:boolean,send:(file:SelectedFile)=>Promise<boolean>):AttachmentPicker{
+export function useChatUpload(disabled:boolean,send:(file:SelectedFile,available:()=>boolean)=>Promise<boolean>):AttachmentPicker{
   const [choice,select]=useState<Selection>();
   const [error,warn]=useState<string|null>(null);
   const active=useRef(false);
@@ -40,12 +40,18 @@ export function useChatUpload(disabled:boolean,send:(file:SelectedFile)=>Promise
     busy.current=true;
     const {file,snapshot}=choice;
     try{
-      if(file.size!==snapshot.size||file.type!==snapshot.type||file.uri!==snapshot.uri)throw Error();
-      const sent=await send(snapshot);
+      const available=()=>{
+        try{
+          if(file.size===snapshot.size&&file.type===snapshot.type&&file.uri===snapshot.uri)return true;
+        }catch{/* Android may revoke access while the confirmation is open. */}
+        if(active.current){select(undefined);warn('Fichier indisponible ou modifié. Sélectionnez-le à nouveau.');}
+        return false;
+      };
+      const sent=await send(snapshot,available);
       if(sent&&active.current)select(undefined);
       return sent;
     }catch{
-      if(active.current){select(undefined);warn('Fichier indisponible. Sélectionnez-le à nouveau.');}
+      if(active.current)warn('Envoi non confirmé. Vérifiez la discussion.');
       return false;
     }finally{busy.current=false;}
   }
