@@ -224,7 +224,7 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
           push={push} back={close} tab={tab} login={login} help={()=>push({kind:'help'})}
           busy={value=>{locked.current=value;}}
           returnToAgenda={id=>{
-            setStack(old=>old.filter(r=>r.kind!=='appointment'||r.item.id!==id));
+            setStack(old=>old.filter(r=>(r.kind!=='appointment'&&r.kind!=='move')||r.item.id!==id));
             refreshIdentity(n=>n+1);
           }}
           finish={confirmed=>{setTarget(t=>({key:t.key+1,tab:'today'}));setStack([{kind:'requested',confirmed}]);}}/>}

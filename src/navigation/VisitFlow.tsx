@@ -3,13 +3,14 @@ import {PaymentFlow} from './PaymentFlow';
 import {paymentQuote} from '../services/paymentAttempt';
 import type {createMobileMoney} from '../services/mobileMoney';
 import type {Appointment} from './Room';
-import {canJoin,canChangeVisit,createVisitChanges} from '../services/consultations';
+import {canJoin,canChangeVisit,canMoveVisit,isAlternative,createVisitChanges} from '../services/consultations';
 import {useEffect, useRef, useState} from 'react';
 import {Alert} from 'react-native';
 import {DirectoryScreen, ProfessionalScreen, type DirectoryProfile} from '../screens/directory';
 import {AgendaScreen, AppointmentScreen, SlotScreen, type BookingErrorReason, type Consultation,
   type ConsultationMode} from '../screens/booking';
 import {AmaniText,Band,Button,Notice,Screen,TopBar,type TabKey} from '../components';
+import {moment} from '../screens/booking/format';
 import {spacing} from '../theme';
 import {createAvailability} from '../services/availability';
 import {createBooking} from '../services/booking';
@@ -21,6 +22,7 @@ export type Visit =
   | {kind:'profile';slug:string}
   | {kind:'slots';person:DirectoryProfile}
   | {kind:'appointment';item:Appointment}
+  | {kind:'move';item:Appointment}
   | {kind:'payment';item:Appointment}
   | {kind:'requested';confirmed:boolean};
 
@@ -71,22 +73,36 @@ export function VisitFlow(props:Props){
   const [reason,setReason]=useState<BookingErrorReason|null>(null);
   const [sending,setSending]=useState(false);
   const savingVisit=useRef(false);
-  async function cancelVisit(item:Appointment){
+  async function changeVisit(item:Appointment,slot?:Parameters<typeof visits.changes.reschedule>[1]){
     if(savingVisit.current||!props.signedIn)return;
     savingVisit.current=true;
     props.busy(true);
     setSending(true);
+    let refreshSlots=false;
     try{
-      await visits.changes.cancel(item);
-      Alert.alert('Rendez-vous annulé');
+      if(slot){
+        const changed=await visits.changes.reschedule(item,slot);
+        if(changed.status==='CONFIRMED')Alert.alert('Rendez-vous déplacé');
+        else Alert.alert('Demande envoyée','Le nouvel horaire attend la confirmation du spécialiste.');
+      }else{
+        await visits.changes.cancel(item);
+        Alert.alert('Rendez-vous annulé');
+      }
     }catch(e){
-      Alert.alert(e instanceof Error&&e.message==='visit-changed'?'Le rendez-vous a changé':'Annulation non confirmée',
+      if(slot&&e instanceof Error&&['slot-conflict','invalid-slot'].includes(e.message)){
+        refreshSlots=true;
+        setReason('slot-conflict');
+        onRetry();
+        return;
+      }
+      const message=slot?'Déplacement non confirmé':'Annulation non confirmée';
+      Alert.alert(e instanceof Error&&e.message==='visit-changed'?'Le rendez-vous a changé':message,
         'Vérifiez votre agenda avant de recommencer.');
     }finally{
       savingVisit.current=false;
       props.busy(false);
       setSending(false);
-      props.returnToAgenda(item.id);
+      if(!refreshSlots)props.returnToAgenda(item.id);
     }
   }
   const request=useRequest(async signal=>{
@@ -94,6 +110,12 @@ export function VisitFlow(props:Props){
       case 'home':return {people:await visits.list(signal)};
       case 'profile':return {person:await visits.detail(route.slug,signal)};
       case 'slots':return {slots:await visits.slots(route.person.slug,signal)};
+      case 'move':{
+        const item=route.item;
+        if(!props.signedIn||!canMoveVisit(item))throw Error('invalid-visit');
+        const slots=await visits.slots(String(item.professionalId),signal);
+        return {slots:slots.filter(slot=>isAlternative(item,slot))};
+      }
       case 'agenda':return {agenda:await visits.agenda.list(signal)};
       default:return {};
     }
@@ -129,10 +151,28 @@ export function VisitFlow(props:Props){
   if(route.kind==='appointment'){
     const enabled=props.signedIn&&!!visits.gateway&&!!paymentQuote(route.item);
     return <AppointmentScreen consultation={route.item} onBack={back} onHelp={help} busy={sending}
-      onCancel={props.signedIn&&canChangeVisit(route.item)?()=>void cancelVisit(route.item):undefined}
+      onCancel={props.signedIn&&canChangeVisit(route.item)?()=>void changeVisit(route.item):undefined}
+      onReschedule={props.signedIn&&canMoveVisit(route.item)?()=>push({kind:'move',item:route.item}):undefined}
       onPay={!sending&&enabled?()=>push({kind:'payment',item:route.item}):undefined}
       onJoin={!sending&&canJoin(route.item)?()=>props.join(route.item):undefined}
     error={route.item.paymentRequired&&!enabled?'Paiement indisponible dans cette version de test.':null}/>;
+  }
+  if(route.kind==='move'){
+    const item=route.item;
+    if(!canMoveVisit(item))return <Screen><Band top bottom grow><Button label="Retour" onPress={back}/></Band></Screen>;
+    return <SlotScreen professionalName={item.professionalName||'votre spécialiste'} price={item.price}
+      currency={item.currency} rescheduleMode={item.mode} slots={data?.slots??[]} loading={loading}
+      loadError={error} onRetry={onRetry} error={reason} submitting={sending} onBack={back}
+      onSubmit={({slot})=>{
+        const picked=data?.slots?.find(s=>s.id===slot.id);
+        if(!picked||savingVisit.current)return;
+        const from=item.date?moment(item.date)+'\n→ ':'';
+        Alert.alert('Déplacer ce rendez-vous ?',from+moment(picked.start)+
+          '\nLe créneau précédent sera libéré. Le nouvel horaire devra être confirmé par le spécialiste.',[
+          {text:'Ne rien changer',style:'cancel'},
+          {text:'Déplacer',onPress:()=>void changeVisit(item,picked)}
+        ]);
+      }}/>;
   }
   if(route.kind==='slots'){
     async function submit(id:number,mode:ConsultationMode){
