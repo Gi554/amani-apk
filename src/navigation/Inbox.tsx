@@ -162,8 +162,12 @@ function Chat({specialist,connections,drafts,live,thread,user,api,back,help,dire
             authorName:thread.participants.find(p=>p.id===m.senderId)?.name||undefined})));
           setQuota(limit);
           setError(null);
+          return !professional||limit!==null;
         }catch{
-          if(!c.signal.aborted&&version===revision.current)setError('Actualisation impossible. Vérifiez votre connexion.');
+          if(!c.signal.aborted&&version===revision.current){
+            setError('Actualisation impossible. Vérifiez votre connexion.');
+            return false;
+          }
         }finally{
           if(!c.signal.aborted)setLoading(false);
         }
