@@ -4,12 +4,20 @@ import {previewMobileMoney} from '../src/services/mobileMoney.ts';
 import {createPatientSession} from '../src/services/patientSession.ts';
 
 const testApi='https://api-test.amanibj.com';
-test('preview needs both the explicit switch and the exact test API origin',()=>{
-  for(const flag of [undefined,'','true','1','live','production','SANDBOX']){
-    assert.equal(previewMobileMoney(testApi,flag,assert.fail),undefined);
+const preview='com.gi554.amani.preview';
+test('test preview enables the sandbox by default with an explicit off switch',()=>{
+  assert.ok(previewMobileMoney(testApi,preview,assert.fail));
+  assert.ok(previewMobileMoney(testApi,preview,assert.fail,'sandbox'));
+  for(const flag of ['off','','true','1','live','production','SANDBOX']){
+    assert.equal(previewMobileMoney(testApi,preview,assert.fail,flag),undefined);
+  }
+});
+test('a different Android package or API origin never enables the preview',()=>{
+  for(const pkg of ['com.gi554.amani','',preview+'.other',undefined]){
+    assert.equal(previewMobileMoney(testApi,pkg,assert.fail,'sandbox'),undefined);
   }
   for(const origin of ['https://example.invalid',testApi+'.invalid',testApi+'/other']){
-    assert.equal(previewMobileMoney(origin,'sandbox',assert.fail),undefined);
+    assert.equal(previewMobileMoney(origin,preview,assert.fail,'sandbox'),undefined);
   }
 });
 test('preview uses the current patient session and existing backend routes only',async()=>{
@@ -19,7 +27,7 @@ test('preview uses the current patient session and existing backend routes only'
     read:async()=>tokens,write:async value=>{tokens=value;},clear:async()=>{tokens=null;}
   },assert.fail);
   await session.login({access:'demo',refresh:'test'});
-  const gateway=previewMobileMoney(testApi,'sandbox',(path,body)=>session.write(async token=>{
+  const gateway=previewMobileMoney(testApi,preview,(path,body)=>session.write(async token=>{
     calls.push([token,path,body]);
     return {status:202,data:{reference:'DEMO',gateway:'FEEXPAY',status:'PENDING',consultation:3}};
   }));
