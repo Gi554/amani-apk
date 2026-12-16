@@ -1,3 +1,5 @@
+import {AppState} from 'react-native';
+import {paymentResume} from '../services/paymentResume';
 import * as store from 'expo-secure-store';
 import {useEffect,useRef,useState} from 'react';
 import {PaymentPendingScreen,PaymentScreen,type PaymentNetwork} from '../screens/booking';
@@ -7,10 +9,10 @@ import type {createMobileMoney} from '../services/mobileMoney';
 import type {createConsultations} from '../services/consultations';
 import type {Appointment} from './Room';
 
-type Props={history:Recovery['history'];item:Appointment;gateway:ReturnType<typeof createMobileMoney>;
+type Props={visible:boolean;history:Recovery['history'];item:Appointment;gateway:ReturnType<typeof createMobileMoney>;
   agenda:ReturnType<typeof createConsultations>;back:()=>void;busy:(value:boolean)=>void};
 
-export function PaymentFlow({history,item,gateway,agenda,back,busy}:Props){
+export function PaymentFlow({visible,history,item,gateway,agenda,back,busy}:Props){
   const [attempt]=useState(()=>createPaymentAttempt(item,gateway,agenda,{history,store,environment:'test'}));
   const [stage,show]=useState<Stage|'checking'>('checking');
   const [working,setWorking]=useState(false);
@@ -18,6 +20,23 @@ export function PaymentFlow({history,item,gateway,agenda,back,busy}:Props){
   const pending=useRef(false);
   const [resumed,setResumed]=useState(false);
   const quote=paymentQuote(item);
+  const [resume]=useState(paymentResume);
+  const [foreground,setForeground]=useState(AppState.currentState==='active');
+  useEffect(()=>{
+    const sub=AppState.addEventListener('change',state=>{
+      if(state!=='active')resume.away();
+      setForeground(state==='active');
+    });
+    setForeground(AppState.currentState==='active');
+    return ()=>sub.remove();
+  },[resume]);
+  useEffect(()=>{
+    if(!visible||!foreground){resume.away();return;}
+    if(AppState.currentState==='active'&&resume.ready(stage,working||pending.current)){
+      // Deliberately omit the payment input. Only reconcile the existing attempt.
+      void run();
+    }
+  },[visible,foreground,stage,working,resume]);
   useEffect(()=>{
     let live=true;
     let timer:ReturnType<typeof setTimeout>|undefined;

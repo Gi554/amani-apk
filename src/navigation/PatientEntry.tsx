@@ -221,7 +221,7 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
         top.kind==='grounding'?<GroundingScreen onBack={close} onHelp={close}
           onBreathe={()=>push({kind:'calm'})}/>:
         top.kind==='calm'?<BreathingScreen onDone={close}/>:
-        <VisitFlow request={request} join={appointment=>push({kind:'room',session:{appointment}})} key={top.kind+'-'+stack.length} route={top} visits={visits} signedIn={canResume}
+        <VisitFlow visible={!hidden} request={request} join={appointment=>push({kind:'room',session:{appointment}})} key={top.kind+'-'+stack.length} route={top} visits={visits} signedIn={canResume}
           push={push} back={close} tab={tab} login={login} help={()=>push({kind:'help'})}
           busy={value=>{locked.current=value;}}
           returnToAgenda={id=>{
