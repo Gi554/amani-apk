@@ -1,20 +1,26 @@
-import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useWindowDimensions, View } from 'react-native';
 import {
   AmaniText,
   Band,
   Button,
-  ChipGroup,
+  ClockIllustration,
   formatPrice,
   isFree,
   LoadingMark,
+  MoonIllustration,
   Notice,
+  PageProblem,
+  PersonBust,
   Screen,
-  SummaryList,
   TopBar,
 } from '../../components';
 import { spacing } from '../../theme';
 import { dayKey, hour, minutesBetween, modeLabel, moment, shortDay } from './format';
+import { DayStrip } from './slots/DayStrip';
+import { HourPicker } from './slots/HourPicker';
+import { ModePicker } from './slots/ModePicker';
+import { nearestSlot } from './slots/moments';
 import type { BookingSlot, ConsultationMode } from './types';
 
 /** Motifs d'échec du service de réservation. Toute autre valeur donne un message général. */
@@ -26,21 +32,16 @@ export type BookingErrorReason =
   | 'check-agenda';
 
 const messages: Partial<Record<string, string>> = {
-  'slot-conflict': 'Ce créneau n’est plus disponible. Choisissez un autre horaire.',
   'booking-forbidden': 'Votre compte ne permet pas de réserver. Contactez l’équipe Amani.',
   'booking-in-progress': 'Votre demande est déjà en cours d’envoi.',
   'check-agenda':
     'Nous n’avons pas reçu la confirmation. Regardez votre agenda avant de recommencer.',
 };
 
-const modes: readonly { value: ConsultationMode; label: string; hint: string }[] = [
-  { value: 'VIDEO', label: 'Vidéo', hint: 'Vous pourrez couper votre caméra à tout moment.' },
-  { value: 'AUDIO', label: 'Audio', hint: 'L’appel passe par l’application.' },
-  { value: 'CHAT', label: 'Messagerie', hint: 'Vous écrivez, à votre vitesse.' },
-];
-
 export interface SlotScreenProps {
   professionalName: string;
+  /** Adresse complète de la photo. Absente ou `null` : un dessin la remplace. */
+  photoUrl?: string | null;
   rescheduleMode?: ConsultationMode;
   price: string | null;
   currency: string | null;
@@ -58,6 +59,7 @@ export interface SlotScreenProps {
 
 export function SlotScreen({
   professionalName,
+  photoUrl = null,
   rescheduleMode,
   price,
   currency,
@@ -72,134 +74,208 @@ export function SlotScreen({
 }: SlotScreenProps) {
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [pickedSlot, setPickedSlot] = useState<string | null>(null);
+  const [refused, setRefused] = useState<BookingSlot | null>(null);
+  const asked = useRef<BookingSlot | null>(null);
   const [chosenMode, setMode] = useState<ConsultationMode>('VIDEO');
   const mode = rescheduleMode ?? chosenMode;
+  const conflict = error === 'slot-conflict';
+  /** Le créneau refusé reste écarté, même si la liste affichée date d'avant le refus. */
+  const taken = conflict ? refused : null;
 
+  /**
+   * Un créneau n'est dit « pris » qu'après un envoi refusé. Le demander ne suffit pas : une
+   * confirmation peut encore s'ouvrir et être annulée, l'ancien refus toujours affiché.
+   */
+  useLayoutEffect(() => {
+    if (conflict && !submitting && asked.current) setRefused(asked.current);
+  }, [conflict, submitting]);
+
+  const free = useMemo(() => slots.filter(({ id }) => id !== taken?.id), [slots, taken]);
   const days = useMemo(() => {
     const groups = new Map<string, BookingSlot[]>();
-    for (const slot of slots) {
+    for (const slot of free) {
       const key = dayKey(slot.start);
       groups.set(key, [...(groups.get(key) ?? []), slot]);
     }
-    return [...groups].map(([value, list]) => ({
-      value,
-      label: shortDay(list[0]?.start ?? ''),
-      slots: list,
-    }));
-  }, [slots]);
+    return [...groups].map(([value, list]) => ({ value, slots: list }));
+  }, [free]);
 
   const day = days.find(({ value }) => value === pickedDay) ?? days[0];
   const slot = day?.slots.find(({ id }) => String(id) === pickedSlot);
+  const nearest = taken ? nearestSlot(free, taken.start) : undefined;
   const ready = !loading && !loadError && day;
+
+  const { width, fontScale } = useWindowDimensions();
+  /** Petit écran ou texte agrandi : le titre prend toute la largeur, le dessin passe dessous. */
+  const narrow = width / fontScale < 340;
+
+  const choose = ({ id, start }: BookingSlot) => {
+    setPickedDay(dayKey(start));
+    setPickedSlot(String(id));
+  };
+
+  const title = (
+    <AmaniText variant="title" style={{ marginBottom: spacing.xs }}>
+      {rescheduleMode ? 'Choisir un autre horaire' : 'Quand, et comment ?'}
+    </AmaniText>
+  );
+  const takenTitle = (
+    <AmaniText variant="title">
+      {taken ? `${hour(taken.start)} vient d’être pris.` : 'Ce moment vient d’être pris.'}
+    </AmaniText>
+  );
+  const takenText = (
+    <AmaniText>
+      {rescheduleMode
+        ? 'Votre rendez-vous reste inchangé. D’autres moments sont libres.'
+        : `Rien n’a été réservé. ${professionalName} a d’autres moments libres.`}
+    </AmaniText>
+  );
+
+  if (!ready) {
+    return (
+      <Screen>
+        <Band color="lavender" top bottom grow>
+          <TopBar onBack={onBack} />
+          {title}
+          <AmaniText style={{ marginBottom: spacing.md }}>avec {professionalName}</AmaniText>
+          {loading ? (
+            <LoadingMark label="Chargement des créneaux" />
+          ) : loadError ? (
+            <PageProblem message={loadError} onRetry={onRetry} />
+          ) : (
+            <View style={{ gap: spacing.lg, marginTop: spacing.lg }}>
+              <MoonIllustration />
+              <AmaniText variant="reading">
+                {rescheduleMode
+                  ? 'Aucun autre créneau disponible. Votre rendez-vous reste inchangé.'
+                  : 'Aucun créneau n’est ouvert pour le moment. Revenez dans quelques jours, ou choisissez une autre personne.'}
+              </AmaniText>
+            </View>
+          )}
+        </Band>
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
-      <Band top grow={!ready}>
+      <Band color="lavender" top style={conflict ? undefined : { paddingBottom: 0 }}>
         <TopBar onBack={onBack} />
-        <AmaniText variant="title" style={{ marginBottom: spacing.xs }}>
-          {rescheduleMode ? 'Choisir un autre horaire' : 'Quand, et comment ?'}
-        </AmaniText>
-        <AmaniText style={{ marginBottom: spacing.md }}>avec {professionalName}</AmaniText>
-        {loading ? (
-          <LoadingMark label="Chargement des créneaux" />
-        ) : loadError ? (
-          <Notice
-            message={loadError}
-            action={onRetry ? { label: 'Réessayer', onPress: onRetry } : undefined}
-          />
-        ) : day ? (
-          <ChipGroup
-            accessibilityLabel="Jour"
-            options={days}
-            selected={[day.value]}
-            onToggle={(value) => {
-              setPickedDay(value);
-              setPickedSlot(null);
-            }}
-          />
+        {conflict ? (
+          <View accessibilityLiveRegion="polite" style={{ gap: spacing.md }}>
+            {narrow ? takenTitle : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <View style={{ flex: 1 }}>{narrow ? takenText : takenTitle}</View>
+              <ClockIllustration
+                width={narrow ? 96 : 116}
+                time={taken ? new Date(taken.start) : null}
+              />
+            </View>
+            {narrow ? null : takenText}
+            {taken && nearest ? (
+              <Button
+                variant="outline"
+                label={
+                  dayKey(nearest.start) === dayKey(taken.start)
+                    ? `Prendre plutôt ${hour(nearest.start)}`
+                    : `Prendre plutôt ${shortDay(nearest.start)} à ${hour(nearest.start)}`
+                }
+                onPress={() => choose(nearest)}
+              />
+            ) : null}
+          </View>
         ) : (
-          <AmaniText variant="reading">
-            {rescheduleMode
-              ? 'Aucun autre créneau disponible. Votre rendez-vous reste inchangé.'
-              : 'Aucun créneau n’est ouvert pour le moment. Revenez dans quelques jours, ou choisissez une autre personne.'}
-          </AmaniText>
+          <>
+            {narrow ? title : null}
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm }}>
+              <View style={{ flex: 1, paddingBottom: spacing.lg }}>
+                {narrow ? null : title}
+                <AmaniText>avec {professionalName}</AmaniText>
+              </View>
+              <PersonBust name={professionalName} uri={photoUrl} size={narrow ? 112 : 132} />
+            </View>
+          </>
         )}
       </Band>
-      {ready ? (
-        <Band bottom grow>
-          <AmaniText variant="label" style={{ marginBottom: spacing.xs }}>
-            Heure de début
-          </AmaniText>
-          <ChipGroup
-            accessibilityLabel="Heure de début"
-            options={day.slots.map(({ id, start }) => ({ value: String(id), label: hour(start) }))}
-            selected={slot ? [String(slot.id)] : []}
-            onToggle={setPickedSlot}
+      <Band style={{ gap: spacing.lg }}>
+        <DayStrip
+          days={days}
+          selected={day.value}
+          onSelect={(value) => {
+            setPickedDay(value);
+            setPickedSlot(null);
+          }}
+        />
+        <View>
+          <HourPicker
+            slots={day.slots}
+            selected={slot ? String(slot.id) : null}
+            onSelect={setPickedSlot}
+            taken={taken && dayKey(taken.start) === day.value ? taken : null}
           />
           <AmaniText variant="caption" color="inkMuted" style={{ marginTop: spacing.xs }}>
             À l’heure de votre téléphone.
           </AmaniText>
-          {rescheduleMode ? (
-            <AmaniText style={{ marginTop: spacing.lg }}>
-              Format inchangé · {modeLabel(rescheduleMode)}
+        </View>
+        {rescheduleMode ? (
+          <AmaniText>Format inchangé · {modeLabel(rescheduleMode)}</AmaniText>
+        ) : (
+          <View>
+            <AmaniText variant="label" style={{ marginBottom: spacing.xs }}>
+              Façon de se parler
             </AmaniText>
-          ) : (
-            <>
-              <AmaniText variant="label" style={{ marginTop: spacing.lg, marginBottom: spacing.xs }}>
-                Façon de se parler
-              </AmaniText>
-              <ChipGroup
-                accessibilityLabel="Façon de se parler"
-                options={modes}
-                selected={[mode]}
-                onToggle={setMode}
-              />
-              <AmaniText variant="caption" color="inkMuted" style={{ marginTop: spacing.xs }}>
-                {modes.find(({ value }) => value === mode)?.hint}
-              </AmaniText>
-            </>
-          )}
-          <View style={{ flexGrow: 1, minHeight: spacing.lg }} />
+            <ModePicker selected={mode} onSelect={setMode} />
+          </View>
+        )}
+      </Band>
+      <Band color="lavender" bottom grow>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <ClockIllustration width={96} time={slot ? new Date(slot.start) : null} />
           {slot ? (
-            <View style={{ marginBottom: spacing.md }}>
-              <SummaryList
-                items={[
-                  { label: 'Moment', value: moment(slot.start) },
-                  {
-                    label: modeLabel(mode),
-                    value: `${minutesBetween(slot.start, slot.end)} min`,
-                  },
-                  ...(rescheduleMode ? [] : [{
-                    label: 'Prix',
-                    value: price && !isFree(price) ? formatPrice(price, currency) : 'Gratuit',
-                  }]),
-                ]}
-              />
+            <View accessible style={{ flex: 1 }}>
+              <AmaniText variant="heading">{moment(slot.start)}</AmaniText>
+              <AmaniText style={{ marginTop: spacing.xxs }}>
+                {modeLabel(mode)}, {minutesBetween(slot.start, slot.end)} min
+              </AmaniText>
+              {rescheduleMode ? null : (
+                <AmaniText variant="bodyStrong">
+                  {price && !isFree(price) ? formatPrice(price, currency) : 'Gratuit'}
+                </AmaniText>
+              )}
             </View>
-          ) : null}
-          {error ? (
+          ) : (
+            <AmaniText variant="label" style={{ flex: 1 }}>
+              Choisissez une heure, le réveil se réglera dessus.
+            </AmaniText>
+          )}
+        </View>
+        {error && !conflict ? (
+          <View style={{ marginTop: spacing.md }}>
             <Notice
               message={
-                messages[error] ?? 'La demande n’a pas pu partir. Vérifiez votre réseau, puis réessayez.'
+                messages[error] ??
+                'La demande n’a pas pu partir. Vérifiez votre réseau, puis réessayez.'
               }
             />
-          ) : null}
-          <Button
-            label={!slot ? 'Choisissez une heure' : rescheduleMode ? 'Déplacer le rendez-vous' : 'Demander ce moment'}
-            disabled={!slot}
-            loading={submitting}
-            onPress={() => slot && onSubmit({ slot, mode })}
-          />
-          <AmaniText
-            variant="caption"
-            color="inkMuted"
-            align="center"
-            style={{ marginTop: spacing.sm }}
-          >
-            Le rendez-vous devient définitif quand {professionalName} l’a confirmé.
-          </AmaniText>
-        </Band>
-      ) : null}
+          </View>
+        ) : null}
+        {slot ? (
+          <View style={{ marginTop: spacing.md }}>
+            <Button
+              label={rescheduleMode ? 'Déplacer le rendez-vous' : 'Demander ce moment'}
+              loading={submitting}
+              onPress={() => {
+                asked.current = slot;
+                onSubmit({ slot, mode });
+              }}
+            />
+            <AmaniText variant="caption" align="center" style={{ marginTop: spacing.sm }}>
+              Le rendez-vous devient définitif quand {professionalName} l’a confirmé.
+            </AmaniText>
+          </View>
+        ) : null}
+      </Band>
     </Screen>
   );
 }
