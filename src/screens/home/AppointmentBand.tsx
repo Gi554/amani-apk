@@ -14,8 +14,7 @@ export interface NextAppointment {
   day: string;
   /** Jour sans la date, seul visible en mode discret, par exemple « Jeudi ». */
   weekday: string;
-  /** Par exemple « 14 h 30 ». */
-  /** Heure mise en forme par `frenchTime`. */
+  /** Heure mise en forme par `frenchTime`, par exemple « 14 h 30 ». */
   time: string;
   /** Par exemple « Vidéo, 45 minutes ». */
   details: string;
@@ -84,7 +83,15 @@ export function AppointmentBand({ appointment, discreet, onOpen, onFind }: Appoi
           <Cue label="Voir l’agenda" />
         </View>
         {person ? (
-          <PersonBust name={person} uri={photoUrl} size={narrow ? 112 : 156} />
+          <View
+            style={{
+              overflow: 'hidden',
+              borderTopLeftRadius: radii.round,
+              borderTopRightRadius: radii.round,
+            }}
+          >
+            <PersonBust name={person} uri={photoUrl} size={narrow ? 112 : 156} />
+          </View>
         ) : (
           <View style={{ alignSelf: 'center', paddingBottom: spacing.lg }}>
             <ClockIllustration width={narrow ? 96 : 124} time={null} />

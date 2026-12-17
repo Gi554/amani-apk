@@ -15,7 +15,8 @@ import { createMessaging } from '../services/messaging';
 import { QuestionnaireFlow } from './QuestionnaireFlow';
 import { useState, useEffect, useRef } from 'react';
 import { BackHandler } from 'react-native';
-import { AmaniText, Band, HelpButton, Screen, TopBar, type TabKey } from '../components';
+import { AmaniText, Band, capitalize, HelpButton, Screen, TopBar, type TabKey } from '../components';
+import { hour, longDay, modeLabel } from '../screens/booking/format';
 import { HomeScreen, type NextAppointment } from '../screens/home';
 import { CheckInSavedScreen, CheckInScreen, DayScreen, JournalScreen, PageEditorScreen,
   PagesScreen, type JournalDay, type JournalPage, type CheckInValues, type PageValues } from '../screens/journal';
@@ -58,11 +59,11 @@ function nextAppointment(rows:Awaited<ReturnType<Props['data']['consultations'][
   const row=rows.filter(r=>r.date && Date.parse(r.date)>Date.now() && r.status==='CONFIRMED')
     .sort((a,b)=>Date.parse(a.date!)-Date.parse(b.date!))[0];
   if(!row?.date)return null;
-  const when=new Date(row.date);
-  const day=when.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
-  const time=when.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  return {day,time,weekday:when.toLocaleDateString('fr-FR',{weekday:'long'}),
-    details:[row.mode==='VIDEO'?'Vidéo':row.mode==='AUDIO'?'Audio':'Chat',row.minutes && row.minutes+' min'].filter(Boolean).join(' · ')};
+  // The home screen hides the person, the photo and the time itself in discreet mode.
+  return {day:capitalize(longDay(row.date)),time:hour(row.date),
+    weekday:capitalize(new Date(row.date).toLocaleDateString('fr-FR',{weekday:'long'})),
+    details:[modeLabel(row.mode),row.minutes && row.minutes+' minutes'].filter(Boolean).join(', '),
+    professionalName:row.professionalName,photoUrl:row.photoUrl};
 }
 
 export function PatientDashboard({onSpecialist,onInbox,trackTab,deviceLock,requests,discreet,groups,revision,edit,data,profile,onAccount,onHelp,onTalk,start,onAgenda}:Props){
