@@ -99,6 +99,18 @@ for (const [status, data, reason] of [[400, { error: 'Invalid mode' }, /booking-
   });
 }
 
+test('a missing booking reply is followed only by a read of the agenda',async t=>{
+  const visit={...payload,id:26,status:'CONFIRMED',scheduled_for:slot.starts_at};
+  const {submit,visits}=await journey(t,[...start,
+    ['POST',agenda,'first',payload,502,{}],
+    ['GET',agenda,'first',undefined,200,[visit]],
+  ]);
+  await assert.rejects(submit(),/check-agenda/);
+  const [saved]=await visits.list();
+  assert.equal(saved.slotId,slot.id);
+  assert.equal(saved.status,'CONFIRMED');
+});
+
 test('a 401 renews the session for a manual retry without resubmitting the appointment', async t => {
   const { submit, visits } = await journey(t, [...start,
     ['POST', agenda, 'first', payload, 401, {}],

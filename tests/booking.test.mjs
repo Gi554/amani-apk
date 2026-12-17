@@ -10,6 +10,23 @@ test('sends no client-side price or time, keeps requested separate from confirme
   });
   assert.equal((await book(slot,'VIDEO')).confirmed,false);
 });
+test('a 201 must identify a valid matching reservation before showing success',async()=>{
+  const result={id:7,availability_slot:4,status:'CONFIRMED',mode:'VIDEO',professional:2};
+  for(const patch of [{id:0},{id:2.5},{mode:'CHAT'},{professional:9},{connection_detail:{professional_id:3}},
+    {status:'CANCELLED'},{status:'UNKNOWN'},{availability_slot:12}]){
+    const book=createBooking(async()=>({status:201,data:{...result,...patch}}));
+    await assert.rejects(book(slot,'VIDEO'),/check-agenda/);
+  }
+  assert.equal((await createBooking(async()=>({status:201,data:result}))(slot,'VIDEO')).confirmed,true);
+});
+test('gateway errors and unexpected success codes require agenda verification',async()=>{
+  for(const status of [200,202,204,408,500,502,503]){
+    let requests=0;
+    const book=createBooking(async()=>{requests++;return {status,data:null};});
+    await assert.rejects(book(slot,'CHAT'),/check-agenda/);
+    assert.equal(requests,1);
+  }
+});
 test('blocks double taps and releases the lock after conflict',async()=>{
   const book=createBooking(async()=>({status:409}));
   const first=book(slot,'CHAT');

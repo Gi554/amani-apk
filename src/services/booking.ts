@@ -22,10 +22,17 @@ export function createBooking(post:Post) {
         throw new Error('slot-conflict');
       }
       if (status===403) throw new Error('booking-forbidden');
-      if (status!==201) throw new Error('booking-failed');
+      if (status!==201) throw new Error([400,401,404,422,429].includes(status)?'booking-failed':'check-agenda');
       const result = data as Record<string,unknown> | null;
+      const linked=(result?.connection_detail as {professional_id?:unknown}|null)?.professional_id;
       if (!result || result.availability_slot!==id || typeof result.id!=='number' ||
-          typeof result.status!=='string') throw new Error('check-agenda');
+          !Number.isSafeInteger(result.id)||result.id<=0||
+          (result.mode!==undefined&&result.mode!==mode)||
+          (result.professional!==undefined&&result.professional!==professional)||
+          (linked!==undefined&&linked!==professional)||
+          typeof result.status!=='string'||!['REQUESTED','SCHEDULED','CONFIRMED'].includes(result.status)){
+        throw new Error('check-agenda');
+      }
       return {id:result.id,status:result.status,confirmed:result.status==='CONFIRMED'};
     } finally {
       pending.delete(id);
