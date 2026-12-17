@@ -87,9 +87,20 @@ export function createPatientSession(vault: Vault, post: Post, onClearFailure?: 
     return pair.access;
   }
 
+  // Share only a pending secure-store read, never retain credentials between requests.
+  let lookup: {epoch:number;promise:Promise<Tokens|null>} | undefined;
+  function readOnce(epoch:number){
+    if(lookup?.epoch===epoch)return lookup.promise;
+    const promise=serialize(()=>{check(epoch);return vault.read();}).finally(()=>{
+      if(lookup?.promise===promise)lookup=undefined;
+    });
+    lookup={epoch,promise};
+    return promise;
+  }
+
   async function credentials(epoch: number) {
     check(epoch);
-    const tokens = await serialize(() => vault.read());
+    const tokens = await readOnce(epoch);
     check(epoch);
     if (!tokens) {
       await logout();
