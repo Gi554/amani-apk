@@ -36,7 +36,7 @@ const messages: Partial<Record<string, string>> = {
 };
 /** L'état du paiement est inconnu : il ne faut surtout pas inciter à payer une deuxième fois. */
 const UNKNOWN =
-  'Nous ne savons pas si la demande est partie. Regardez vos messages Mobile Money et votre agenda avant de recommencer.';
+  'Nous ne savons pas si la demande est partie. Ne payez pas une deuxième fois. Regardez d’abord vos messages Mobile Money et vos paiements.';
 
 export interface PaymentScreenProps {
   professionalName: string;
@@ -47,6 +47,8 @@ export interface PaymentScreenProps {
   onSubmit: (payment: { network: PaymentNetwork; phone: string }) => void;
   /** La demande de rendez-vous existe déjà : on peut régler plus tard depuis l'agenda. */
   onLater: () => void;
+  /** Ouvre « Vos paiements » quand on ne sait pas si la demande est partie. */
+  onHistory?: () => void;
   onBack: () => void;
   submitting?: boolean;
   error?: PaymentErrorReason | null;
@@ -59,6 +61,7 @@ export function PaymentScreen({
   currency,
   onSubmit,
   onLater,
+  onHistory,
   onBack,
   submitting = false,
   error,
@@ -143,7 +146,20 @@ export function PaymentScreen({
           <Notice message={messages[error] ?? UNKNOWN} />
         ) : null}
         {blocked ? (
-          <Button label="Voir mon agenda" onPress={onLater} />
+          <>
+            {unknown && onHistory ? (
+              <Button
+                label="Voir mes paiements"
+                onPress={onHistory}
+                style={{ marginBottom: spacing.sm }}
+              />
+            ) : null}
+            <Button
+              label="Voir mon agenda"
+              variant={unknown && onHistory ? 'outline' : 'primary'}
+              onPress={onLater}
+            />
+          </>
         ) : (
           <>
             <Button label={`Payer ${amount}`} onPress={submit} loading={submitting} />

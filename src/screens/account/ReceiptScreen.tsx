@@ -5,7 +5,7 @@ import {
   Band,
   Button,
   CoinIllustration,
-  formatPrice,
+  formatRecordedPrice,
   Notice,
   Screen,
   SummaryList,
@@ -45,7 +45,7 @@ export function ReceiptScreen({ payment, onExport, onReportProblem, onBack }: Re
   const saving = state === 'saving';
   const receipt: ReceiptContent = {
     title: 'Reçu de paiement',
-    amount: formatPrice(payment.amount, payment.currency),
+    amount: formatRecordedPrice(payment.amount, payment.currency),
     lines: paymentLines(payment, discreet),
     discreet,
   };

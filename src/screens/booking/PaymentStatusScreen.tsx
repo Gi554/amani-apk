@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import {
   AmaniText,
   Band,
@@ -7,6 +7,7 @@ import {
   LoadingMark,
   PurseIllustration,
   Screen,
+  TextLink,
 } from '../../components';
 import { spacing } from '../../theme';
 
@@ -26,18 +27,20 @@ export type PaymentStatus =
 
 const contents: Record<
   Exclude<PaymentStatus, 'checking'>,
-  { title: string; text: string; retry?: string }
+  { title: string; text: string; retry?: string; history?: boolean }
 > = {
   paid: { title: 'C’est réglé.', text: 'Le paiement est confirmé dans votre agenda.' },
   waiting: {
     title: 'Un paiement est déjà en attente',
     text: 'Ne payez pas une deuxième fois. Vous pouvez vérifier le résultat ici ou revenir plus tard.',
     retry: 'Vérifier le paiement',
+    history: true,
   },
   unknown: {
     title: 'Paiement non confirmé',
-    text: 'Ne payez pas une deuxième fois. Consultez vos paiements ou vérifiez à nouveau dans quelques minutes.',
+    text: 'Ne payez pas une deuxième fois. Regardez vos paiements ou vérifiez à nouveau plus tard.',
     retry: 'Vérifier à nouveau',
+    history: true,
   },
   refused: {
     title: 'La demande n’a pas été acceptée',
@@ -46,8 +49,9 @@ const contents: Record<
   },
   unavailable: {
     title: 'Impossible de vérifier le paiement',
-    text: 'Vérifiez votre connexion, puis réessayez.',
-    retry: 'Réessayer',
+    text: 'Vérifiez votre connexion. Aucun paiement ne sera lancé par cette vérification.',
+    retry: 'Vérifier à nouveau',
+    history: true,
   },
   changed: {
     title: 'Le rendez-vous a changé',
@@ -56,6 +60,7 @@ const contents: Record<
   failed: {
     title: 'Le paiement a été refusé',
     text: 'Vérifiez votre historique avant de réessayer.',
+    history: true,
   },
 };
 
@@ -64,6 +69,10 @@ export interface PaymentStatusScreenProps {
   /** Relit l'état. Ne relance jamais un paiement. */
   onRetry?: () => void;
   onAgenda: () => void;
+  /** Ouvre « Vos paiements ». Absent : le texte suffit, aucun bouton mort. */
+  onHistory?: () => void;
+  /** Montant déjà mis en forme, par exemple « 10 000 F CFA ». */
+  amount?: string | null;
   busy?: boolean;
 }
 
@@ -72,15 +81,36 @@ export function PaymentStatusScreen({
   status,
   onRetry,
   onAgenda,
+  onHistory,
+  amount,
   busy = false,
 }: PaymentStatusScreenProps) {
+  const { height, fontScale } = useWindowDimensions();
+  /** Petit écran ou texte agrandi : le message et les boutons passent avant le dessin. */
+  const short = height / fontScale < 700;
   const content = status === 'checking' ? null : contents[status];
   const paid = status === 'paid';
+  const history = content?.history ? onHistory : undefined;
+  const retry = content?.retry ? onRetry : undefined;
+  // Résultat incertain ou refus : l'historique d'abord, sans rien qui ressemble à « payer ».
+  const historyFirst = status === 'unknown' || status === 'failed';
+  const historyButton = history ? (
+    <Button
+      label="Voir mes paiements"
+      variant={historyFirst ? 'primary' : 'outline'}
+      onPress={history}
+      disabled={busy}
+    />
+  ) : null;
   return (
     <Screen>
       <Band color={paid ? 'mango' : 'lavender'} top grow>
         <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}>
-          {paid ? <PurseIllustration width={280} /> : <ClockIllustration width={220} time={null} />}
+          {paid ? (
+            <PurseIllustration width={short ? 150 : 280} />
+          ) : (
+            <ClockIllustration width={short ? 110 : 220} time={null} />
+          )}
         </View>
       </Band>
       <Band bottom>
@@ -89,30 +119,48 @@ export function PaymentStatusScreen({
             <AmaniText variant="title" accessibilityLiveRegion="polite">
               {content.title}
             </AmaniText>
+            {amount ? (
+              <AmaniText variant="heading" style={{ marginTop: spacing.xs }}>
+                {amount}
+              </AmaniText>
+            ) : null}
             <AmaniText
               variant="reading"
               style={{ marginTop: spacing.xs, marginBottom: spacing.lg }}
             >
               {content.text}
             </AmaniText>
-            {content.retry && onRetry ? (
-              <Button
-                label={content.retry}
-                onPress={onRetry}
-                loading={busy}
-                style={{ marginBottom: spacing.sm }}
-              />
-            ) : null}
+            <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
+              {historyFirst ? historyButton : null}
+              {content.retry && retry ? (
+                <Button
+                  label={content.retry}
+                  variant={historyFirst && history ? 'outline' : 'primary'}
+                  onPress={retry}
+                  loading={busy}
+                />
+              ) : null}
+              {historyFirst ? null : historyButton}
+            </View>
           </>
         ) : (
           <LoadingMark label="Vérification du paiement" />
         )}
-        <Button
-          label={paid ? 'Voir mon agenda' : 'Retour à l’agenda'}
-          variant={content?.retry && onRetry ? 'outline' : 'primary'}
-          onPress={onAgenda}
-          disabled={busy}
-        />
+        {history ? (
+          <TextLink
+            align="center"
+            label="Retour à l’agenda"
+            onPress={onAgenda}
+            disabled={busy}
+          />
+        ) : (
+          <Button
+            label={paid ? 'Voir mon agenda' : 'Retour à l’agenda'}
+            variant={retry ? 'outline' : 'primary'}
+            onPress={onAgenda}
+            disabled={busy}
+          />
+        )}
       </Band>
     </Screen>
   );

@@ -22,6 +22,10 @@ const statuses: Partial<Record<string, string>> = {
   REFUNDED: 'Remboursé',
   CREDITED: 'Transformé en avoir',
 };
+/** Ces états ne disent pas si l'argent est parti : l'écran demande de ne pas payer à nouveau. */
+export const isUnsettled = (status: string): boolean =>
+  status === 'PENDING' || !(status in statuses);
+
 const purposes: Partial<Record<string, string>> = {
   CONSULTATION: 'Séance',
   CHAT_UNLOCK: 'Messagerie',
@@ -48,9 +52,10 @@ export const hasReceipt = ({ status }: PaymentRecord): boolean =>
  * En version discrète, ni la nature du service ni la personne consultée n'apparaissent.
  */
 export function paymentLines(payment: PaymentRecord, discreet = false): SummaryItem[] {
-  const { status, date, purpose, professionalName, reference } = payment;
+  const { status, currency, date, purpose, professionalName, reference } = payment;
   return [
     { label: 'État', value: statusLabel(status) },
+    ...(currency ? [] : [{ label: 'Devise', value: 'Non précisée' }]),
     { label: 'Date', value: paymentDay(date) },
     { label: 'Objet', value: discreet ? 'Service numérique' : (purposes[purpose] ?? 'Service') },
     ...(professionalName && !discreet ? [{ label: 'Avec', value: professionalName }] : []),

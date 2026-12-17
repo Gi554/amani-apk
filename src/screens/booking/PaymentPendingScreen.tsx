@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import {
   AmaniText,
   Band,
@@ -16,6 +16,8 @@ export interface PaymentPendingScreenProps {
   /** Relit l'état du paiement. Ne relance jamais un paiement. */
   onCheck: () => void;
   onLater: () => void;
+  /** Ouvre « Vos paiements », si la demande n'arrive pas ou si l'état n'a pas pu être lu. */
+  onHistory?: () => void;
   checking?: boolean;
   /** Vérification automatique terminée sans réponse. */
   stillPending?: boolean;
@@ -27,10 +29,14 @@ export function PaymentPendingScreen({
   amount,
   onCheck,
   onLater,
+  onHistory,
   checking = false,
   stillPending = false,
   error,
 }: PaymentPendingScreenProps) {
+  const { height, fontScale } = useWindowDimensions();
+  /** Petit écran ou texte agrandi : les étapes passent avant le dessin. */
+  const short = height / fontScale < 700;
   return (
     <Screen>
       <Band color="mango" top grow>
@@ -42,7 +48,7 @@ export function PaymentPendingScreen({
             paddingVertical: spacing.md,
           }}
         >
-          <PhoneIllustration width={280} />
+          <PhoneIllustration width={short ? 160 : 280} />
         </View>
         <AmaniText variant="title">Regardez votre téléphone</AmaniText>
       </Band>
@@ -57,11 +63,25 @@ export function PaymentPendingScreen({
         ) : stillPending ? (
           <Notice
             icon="bell"
-            message="Pas encore de réponse. Cela peut prendre quelques minutes : ne payez pas une deuxième fois."
+            message="Pas encore de réponse. Ne payez pas une deuxième fois."
           />
         ) : null}
         <Button label="J’ai validé" onPress={onCheck} loading={checking} />
-        <TextLink align="center" label="Voir plus tard dans mon agenda" onPress={onLater} />
+        {onHistory && (stillPending || error) ? (
+          <Button
+            label="Voir mes paiements"
+            variant="outline"
+            onPress={onHistory}
+            disabled={checking}
+            style={{ marginTop: spacing.sm }}
+          />
+        ) : null}
+        <TextLink
+          align="center"
+          label="Voir plus tard dans mon agenda"
+          onPress={onLater}
+          disabled={checking}
+        />
       </Band>
     </Screen>
   );

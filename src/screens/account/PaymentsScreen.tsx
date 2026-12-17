@@ -5,7 +5,7 @@ import {
   Band,
   Button,
   Divided,
-  formatPrice,
+  formatRecordedPrice,
   Icon,
   ListRow,
   LoadingMark,
@@ -20,6 +20,7 @@ import {
 import { spacing } from '../../theme';
 import {
   hasReceipt,
+  isUnsettled,
   paymentDay,
   paymentLines,
   statusIcon,
@@ -51,7 +52,7 @@ export function PaymentsScreen({
 }: PaymentsScreenProps) {
   const { width, fontScale } = useWindowDimensions();
   /** Petit écran ou texte agrandi : le dessin passe au-dessus du titre. */
-  const narrow = width / fontScale < 340;
+  const narrow = width / fontScale < 380;
   const [openId, setOpenId] = useState<number | null>(null);
   const open = payments.find(({ id }) => id === openId);
   return (
@@ -92,7 +93,7 @@ export function PaymentsScreen({
           {payments.map(({ id, amount, currency, date, status: state }) => (
             <ListRow
               key={id}
-              title={formatPrice(amount, currency)}
+              title={formatRecordedPrice(amount, currency)}
               subtitle={`${paymentDay(date)}. ${statusLabel(state)}`}
               leading={
                 <Thumb color={state === 'PENDING' ? 'mango' : 'lavender'}>
@@ -106,13 +107,16 @@ export function PaymentsScreen({
       </Band>
       <Sheet
         visible={open !== undefined}
-        title={open ? formatPrice(open.amount, open.currency) : ''}
+        title={open ? formatRecordedPrice(open.amount, open.currency) : ''}
         onClose={() => setOpenId(null)}
       >
         {open ? (
           <>
             <SummaryList items={paymentLines(open)} />
             <View style={{ height: spacing.lg }} />
+            {isUnsettled(open.status) ? (
+              <Notice message="Ce paiement n’est pas confirmé. Ne payez pas une deuxième fois." />
+            ) : null}
             {onOpenReceipt && hasReceipt(open) ? (
               <Button
                 label="Voir le reçu"
