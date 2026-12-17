@@ -182,6 +182,12 @@ export function VisitFlow(props:Props){
       }}/>;
   }
   if(route.kind==='slots'){
+    if(reason==='check-agenda')return <Screen><Band top bottom grow style={{gap:spacing.lg}}>
+      <TopBar onBack={back}/>
+      <AmaniText variant="heading">Votre demande est-elle arrivée ?</AmaniText>
+      <AmaniText>Nous n’avons pas reçu de confirmation fiable. Vérifiez votre agenda avant de demander un autre créneau.</AmaniText>
+      <Button label="Vérifier mon agenda" onPress={()=>push({kind:'agenda'})}/>
+    </Band></Screen>;
     async function submit(id:number,mode:ConsultationMode){
       const slot=data?.slots?.find(s=>s.id===id);
       if(!slot||sending||!request.current())return;
@@ -192,7 +198,7 @@ export function VisitFlow(props:Props){
       }catch(e){
         const code=e instanceof Error?e.message:'';
         if(code==='slot-conflict')onRetry();
-        setReason(code==='slot-conflict'||code==='booking-forbidden'?code:'check-agenda');
+        setReason(code==='slot-conflict'||code==='booking-forbidden'||code==='booking-failed'?code:'check-agenda');
       }finally{props.busy(false);setSending(false);}
     }
     return <SlotScreen professionalName={route.person.name} photoUrl={route.person.photoUrl} price={route.person.price} currency={route.person.currency}
