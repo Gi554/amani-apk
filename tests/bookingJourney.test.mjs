@@ -46,6 +46,19 @@ const start = [
   ['GET', slots, 'first', undefined, 200, { results: [slot] }],
 ];
 
+test('a new appointment on page two survives session renewal without repeating booking',async t=>{
+  const visit={...payload,id:26,status:'CONFIRMED',scheduled_for:slot.starts_at,duration_minutes:30};
+  const {submit,visits}=await journey(t,[...start,
+    ['POST',agenda,'first',payload,201,visit],
+    ['GET',agenda,'first',undefined,200,{count:2,results:[{...visit,id:19}],next:'more'}],
+    ['GET',agenda+'?page=2','first',undefined,401,{}],
+    ['POST','/api/pro/token/refresh/',undefined,{refresh:'renew'},200,{access:'next'}],
+    ['GET',agenda+'?page=2','next',undefined,200,{count:2,results:[visit]}],
+  ]);
+  const saved=await submit();
+  assert.equal((await visits.list())[1].id,saved.id);
+});
+
 test('OTP to agenda: refresh a read without repeating the appointment request', async t => {
   const visit = { ...payload, id: 26, status: 'REQUESTED', scheduled_for: slot.starts_at,
     duration_minutes: 30, payment_required: false, connection_detail: { professional_detail: { user_id: 55 } } };
