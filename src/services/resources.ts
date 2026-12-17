@@ -7,10 +7,15 @@ function rows({status,data}:Reply):unknown[] {
   return list;
 }
 const root='/api/contents/';
+function published(value:unknown){
+  const row=value as Record<string,unknown>|null;
+  return row?.is_active===true&&row.is_published===true;
+}
 function resource(value:unknown){
   const row=value as Record<string,unknown>|null;
   if(!row || typeof row.id!=='number' || typeof row.title!=='string' ||
     typeof row.content_type!=='string') throw new Error('invalid-resource');
+  valid(row.id);
   return {id:row.id,title:row.title,kind:row.content_type,
     description:typeof row.description==='string'?row.description:'',
     url:typeof row.url==='string' && row.url.startsWith('https://')?row.url:null,
@@ -21,30 +26,47 @@ function valid(id:number){
 }
 export function createResources(get:Get,post:Post){
   const busy=new Set<number>();
-  async function list(signal?:AbortSignal){return rows(await get(root,signal)).map(resource);}
+  async function list(signal?:AbortSignal){
+    const result=rows(await get(root,signal));
+    if(signal?.aborted)throw Error('cancelled');
+    const hidden=new Set(result.filter(row=>!published(row)).map(row=>(row as {id?:unknown}|null)?.id));
+    const visible=new Map<number,ReturnType<typeof resource>>();
+    for(const row of result){
+      if(!published(row))continue;
+      const item=resource(row);
+      if(!hidden.has(item.id))visible.set(item.id,item);
+    }
+    return [...visible.values()];
+  }
   async function detail(id:number,signal?:AbortSignal){
     valid(id);
     const reply=await get(root+id+'/',signal);
-    if(reply.status!==200) throw new Error('resource-unavailable');
+    if(signal?.aborted||reply.status!==200||!published(reply.data)) throw new Error('resource-unavailable');
     const item=resource(reply.data);
     if(item.id!==id) throw new Error('wrong-resource');
     return item;
   }
-  async function favorites(signal?:AbortSignal){
+  async function favorites(visible:readonly number[],signal?:AbortSignal){
     const items=rows(await get('/api/favorites/',signal));
-    return items.map(value=>{
+    if(signal?.aborted)throw Error('cancelled');
+    const allowed=new Set(visible);
+    const matches=new Set<number>();
+    for(const value of items){
       const content=(value as {content?:unknown}|null)?.content;
       const id=typeof content==='number'?content:(content as {id?:unknown}|null)?.id;
-      if(typeof id!=='number') throw new Error('invalid-favorite');
-      valid(id);
-      return id;
-    });
+      if(typeof id!=='number'||!allowed.has(id))continue;
+      if(content&&typeof content==='object'&&('is_active' in content||'is_published' in content)&&!published(content))continue;
+      matches.add(id);
+    }
+    return [...matches];
   }
-  async function toggle(id:number){
+  async function toggle(id:number,signal?:AbortSignal){
     valid(id);
     if(busy.has(id)) throw new Error('favorite-in-progress');
     busy.add(id);
     try{
+      await detail(id,signal);
+      if(signal?.aborted)throw Error('cancelled');
       const reply=await post('/api/favorites/toggle/',{content_id:id});
       const flag=(reply.data as {is_favorite?:unknown}|null)?.is_favorite;
       if(![200,201].includes(reply.status)||typeof flag!=='boolean') throw new Error('refresh-favorites');

@@ -37,7 +37,7 @@ export function BreatheFlow({library,tab,help,write}:Props){
   const done=()=>open(undefined);
   function back(){
     if(reading){read(false);return;}
-    if(!busy)open(typeof activity==='number'?'library':undefined);
+    if(!busy){setItem(undefined);setList([]);setLoading(true);open(typeof activity==='number'?'library':undefined);}
   }
   useEffect(()=>{
     if(activity===undefined)return;
@@ -50,14 +50,24 @@ export function BreatheFlow({library,tab,help,write}:Props){
     setLoading(true);
     setError(null);
     setIds(undefined);
+    setList([]);setItem(undefined);read(false);
     const content=activity==='library'?library.list(c.signal):library.detail(activity,c.signal);
-    Promise.allSettled([content,library.favorites(c.signal)]).then(([data,favorites])=>{
+    void content.then(async value=>{
       if(c.signal.aborted)return;
-      if(favorites.status==='fulfilled')setIds(favorites.value);
-      else setError('Favoris indisponibles. Revenez à la liste pour actualiser.');
-      if(data.status==='rejected')setError('Contenu indisponible.');
-      else if(Array.isArray(data.value))setList(data.value);
-      else setItem(data.value);
+      if(Array.isArray(value))setList(value);
+      else setItem(value);
+      setLoading(false);
+      const visible=Array.isArray(value)?value.map(row=>row.id):[value.id];
+      if(!visible.length){setIds([]);return;}
+      try{
+        const favorites=await library.favorites(visible,c.signal);
+        if(!c.signal.aborted)setIds(favorites);
+      }catch{
+        if(!c.signal.aborted)setError('Favoris indisponibles. Revenez à la liste pour actualiser.');
+      }
+    }).catch(()=>{
+      if(c.signal.aborted)return;
+      setError('Contenu indisponible.');
       setLoading(false);
     });
     return ()=>c.abort();
@@ -71,7 +81,10 @@ export function BreatheFlow({library,tab,help,write}:Props){
       const active=await library.toggle(item.id);
       const rest=ids.filter(id=>id!==item.id);
       setIds(active?[...rest,item.id]:rest);
-    }catch{
+    }catch(reason){
+      if(reason instanceof Error&&['resource-unavailable','wrong-resource'].includes(reason.message)){
+        setItem(undefined);setIds(undefined);setError('Contenu indisponible.');return;
+      }
       setError('Modification non confirmée. Revenez à la liste pour vérifier vos favoris.');
       setIds(undefined);
     }finally{setBusy(false);}

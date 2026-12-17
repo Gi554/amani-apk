@@ -1,0 +1,27 @@
+name: Ressources Patient
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/services/resources.ts'
+      - 'src/navigation/BreatheFlow.tsx'
+      - 'tests/resources.test.mjs'
+      - 'tests/resource-access.test.mjs'
+      - '.github/workflows/resource-visibility.yml'
+permissions:
+  contents: read
+jobs:
+  visibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: node --test tests/*.test.mjs
