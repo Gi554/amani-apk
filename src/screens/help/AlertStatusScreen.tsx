@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import {
   AmaniText,
   Band,
@@ -12,6 +12,8 @@ import {
   TextLink,
 } from '../../components';
 import { spacing } from '../../theme';
+import { AlertBadge } from './AlertBadge';
+import { alertCopy } from './alertCopy';
 import { EmergencyCalls } from './EmergencyCalls';
 import { MAX_ESCALATIONS, type AlertState, type EmergencyContact } from './types';
 
@@ -26,6 +28,11 @@ export interface AlertStatusScreenProps {
   sentAt?: number;
   /** Après l'échec d'une seconde alerte : la première attend toujours une réponse. */
   earlier?: boolean;
+  /**
+   * L'alerte est reçue, mais son suivi ne répond plus : une prise en charge peut ne pas s'afficher.
+   * Sans effet sur les autres états.
+   */
+  followLost?: boolean;
   contacts: readonly EmergencyContact[];
   onCall: (number: string) => void;
   /** Envoie une nouvelle alerte, après un échec, un état inconnu ou une longue attente. */
@@ -45,7 +52,6 @@ export interface AlertStatusScreenProps {
  */
 const LONG_WAIT = 180_000;
 
-/** Chaque phrase correspond à ce que le serveur fait vraiment. Rien n'est promis de plus. */
 export function AlertStatusScreen({
   state,
   name,
@@ -53,6 +59,7 @@ export function AlertStatusScreen({
   escalations = 0,
   sentAt,
   earlier = false,
+  followLost = false,
   contacts,
   onCall,
   onRetry,
@@ -60,6 +67,9 @@ export function AlertStatusScreen({
   onMessage,
   onClose,
 }: AlertStatusScreenProps) {
+  const { height, fontScale } = useWindowDimensions();
+  /** Petit écran ou texte agrandi : l'état et les appels passent avant le dessin. */
+  const short = height / fontScale < 700;
   const [late, setLate] = useState(false);
 
   useEffect(() => {
@@ -73,7 +83,12 @@ export function AlertStatusScreen({
   const exhausted = state === 'waiting' && (late || escalations >= MAX_ESCALATIONS);
   const urgentFirst = state === 'unavailable' || state === 'unconfirmed' || exhausted;
   const person = name ?? 'Une personne d’Amani';
-  const { title, text } = copy(state, person, escalations, Boolean(onMessage), late);
+  const { title, text } = alertCopy(state, {
+    person,
+    escalations,
+    canWrite: Boolean(onMessage),
+    late,
+  });
   const calls = <EmergencyCalls contacts={contacts} onCall={onCall} />;
 
   return (
@@ -84,21 +99,24 @@ export function AlertStatusScreen({
             flexGrow: 1,
             alignItems: 'center',
             justifyContent: 'center',
-            paddingVertical: spacing.lg,
+            paddingTop: short ? 0 : spacing.lg,
+            paddingBottom: short ? spacing.md : spacing.lg,
           }}
         >
           {state === 'acknowledged' ? (
-            <PersonPhoto name={person} uri={photoUrl} size={180} />
+            <PersonPhoto name={person} uri={photoUrl} size={short ? 96 : 180} />
           ) : state === 'unavailable' || state === 'unconfirmed' ? (
-            <StoolIllustration />
+            // Sur un petit écran, l'appel d'urgence compte plus que le dessin.
+            short ? null : <StoolIllustration />
           ) : (
             <LoadingMark
               label={state === 'sending' ? 'Envoi en cours' : 'En attente d’une réponse'}
-              width={180}
+              width={short ? 96 : 180}
             />
           )}
         </View>
         <View accessibilityLiveRegion="assertive">
+          <AlertBadge state={state} />
           <AmaniText variant="title">{title}</AmaniText>
           <AmaniText variant="reading" style={{ marginTop: spacing.xs }}>
             {text}
@@ -106,11 +124,14 @@ export function AlertStatusScreen({
         </View>
       </Band>
       <Band bottom style={{ gap: spacing.sm }}>
+        {state === 'waiting' && followLost ? (
+          <Notice message="La connexion a coupé. Votre alerte reste reçue, mais une réponse peut ne pas s’afficher ici." />
+        ) : null}
         {exhausted ? (
           <Notice message="Pas encore de réponse. Si c’est grave, n’attendez pas." />
         ) : null}
         {earlier && (state === 'unavailable' || state === 'unconfirmed') ? (
-          <Notice message="Votre première alerte est bien partie. Elle attend toujours une réponse." />
+          <Notice message="Votre première alerte a bien été reçue. Elle attend toujours une réponse." />
         ) : null}
         {urgentFirst ? calls : null}
         {state === 'acknowledged' && onMessage ? (
@@ -137,44 +158,4 @@ export function AlertStatusScreen({
       </Band>
     </Screen>
   );
-}
-
-function copy(
-  state: AlertState,
-  person: string,
-  escalations: number,
-  canWrite: boolean,
-  late: boolean,
-) {
-  switch (state) {
-    case 'sending':
-      return { title: 'On envoie l’alerte.', text: 'Encore un instant.' };
-    case 'waiting':
-      return {
-        title: 'L’alerte est partie.',
-        text:
-          escalations === 0
-            ? `Message envoyé à ${person}.${
-                late ? '' : ' Sans réponse en deux minutes, nous cherchons quelqu’un d’autre.'
-              }`
-            : `Une autre personne a été prévenue : ${person}.`,
-      };
-    case 'acknowledged':
-      return {
-        title: `${person} a répondu.`,
-        text: `Vous allez recevoir un message ou un appel.${
-          canWrite ? ' Vous pouvez aussi écrire, même un seul mot.' : ''
-        }`,
-      };
-    case 'unavailable':
-      return {
-        title: 'Personne n’est libre à cette minute.',
-        text: 'Ce n’est pas de votre faute. Appelez, ou tournez-vous vers quelqu’un en qui vous avez confiance.',
-      };
-    case 'unconfirmed':
-      return {
-        title: 'Nous ne savons pas si l’alerte est partie.',
-        text: 'La connexion a coupé. Appelez si c’est urgent, ou réessayez : prévenir deux fois n’est pas un problème.',
-      };
-  }
 }
