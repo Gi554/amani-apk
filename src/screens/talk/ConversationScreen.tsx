@@ -23,6 +23,7 @@ import {
   type AttachmentPicker,
 } from './AttachmentSheets';
 import { MessageBubble } from './MessageBubble';
+import { quotaText } from './quotaText';
 import { ReportSheet, type ReportReason } from './ReportSheet';
 import type { ChatMessage, ChatQuota } from './types';
 import { VoiceComposer, type VoiceRecording } from './VoiceComposer';
@@ -68,11 +69,6 @@ const dayOf = (iso: string) =>
   capitalize(
     frenchDate(new Date(iso), { weekday: 'long', day: 'numeric', month: 'long' }),
   );
-
-const quotaText = ({ limit, remaining }: ChatQuota) =>
-  remaining > 0
-    ? `Encore ${remaining} message${remaining > 1 ? 's' : ''} gratuit${remaining > 1 ? 's' : ''} sur ${limit}. Un appel compte pour un.`
-    : `Vos ${limit} messages gratuits sont utilisés.`;
 
 export function ConversationScreen({
   name,
@@ -164,8 +160,13 @@ export function ConversationScreen({
       backdrop="quotidien"
       footer={
         <Band bottom style={{ paddingTop: spacing.xs }}>
-          {sendingPaused ? (
-            <Notice message={sendingPaused} action={error ? undefined : retry} />
+          {sendingPaused && error ? (
+            // L'erreur et « Réessayer » sont déjà en haut : garder la place pour les messages.
+            <AmaniText variant="caption" style={{ marginBottom: spacing.xs }}>
+              {sendingPaused}
+            </AmaniText>
+          ) : sendingPaused ? (
+            <Notice message={sendingPaused} action={retry} />
           ) : failed ? (
             // Sans réponse du serveur, le message est peut-être arrivé : ne pas affirmer le contraire.
             <Notice
@@ -194,9 +195,16 @@ export function ConversationScreen({
             <Notice message={voice.error} />
           ) : null}
           {exhausted ? (
-            onUnlock ? (
-              <Button label="Voir comment continuer" onPress={onUnlock} />
-            ) : null
+            <>
+              {draft.trim() ? (
+                <AmaniText style={{ marginBottom: spacing.sm }}>
+                  Votre texte reste dans cette conversation.
+                </AmaniText>
+              ) : null}
+              {onUnlock ? <Button label="Voir comment continuer" onPress={onUnlock} /> : null}
+              {/* Une limite de messages ne doit jamais ressembler à une porte fermée. */}
+              <TextLink align="center" label="Besoin d’aide maintenant" onPress={onHelp} />
+            </>
           ) : voiceActive ? null : (
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs }}>
               {attachments && attachments.sources.length > 0 ? (

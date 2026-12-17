@@ -13,9 +13,10 @@ import { spacing } from '../../theme';
 
 export interface UnlockScreenProps {
   name: string;
-  /** Prix déjà mis en forme. Sans lui, seule la séance est proposée. */
+  /** Prix déjà mis en forme. Sans lui ou sans `days`, seule la séance est proposée. */
   price: string | null;
-  days?: number;
+  /** Durée confirmée par le serveur. Absente : l'écran n'en annonce aucune. */
+  days?: number | null;
   onBook: () => void;
   onPay?: () => void;
   onHelp: () => void;
@@ -26,7 +27,7 @@ export interface UnlockScreenProps {
 export function UnlockScreen({
   name,
   price,
-  days = 30,
+  days = null,
   onBook,
   onPay,
   onHelp,
@@ -35,7 +36,7 @@ export function UnlockScreen({
 }: UnlockScreenProps) {
   const { width, fontScale } = useWindowDimensions();
   const narrow = width / fontScale < 340;
-  const payable = price && onPay;
+  const payable = price && days && onPay;
   return (
     <Screen>
       <Band color="lavender" top>
@@ -51,7 +52,7 @@ export function UnlockScreen({
             <AmaniText variant="heading">Réserver une séance</AmaniText>
             <AmaniText>
               Une fois la séance réglée et confirmée, les messages et les appels sont inclus
-              pendant {String(days)} jours.
+              {days ? ` pendant ${days} jours` : ''}.
             </AmaniText>
           </View>
           {narrow ? null : <ClockIllustration width={104} time={null} />}
