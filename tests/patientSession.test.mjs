@@ -10,6 +10,51 @@ function setup(post){
   return {session,stored:()=>pair};
 }
 const get = async token=>({status:token==='old'?401:200,data:null});
+test('simultaneous foreground reads share one vault operation without caching the token',async()=>{
+  const tokens=[],responses=[];
+  let reads=0;
+  const session=createPatientSession({
+    read:async()=>({access:'demo'+ ++reads,refresh:'r'})
+  },assert.fail);
+  const send=async token=>{tokens.push(token);return {status:200,data:responses.push(token)};};
+  const result=await Promise.all(Array.from({length:8},()=>session.read(send)));
+  assert.equal(reads,1);
+  assert.deepEqual(tokens,Array(8).fill('demo1'));
+  assert.equal(new Set(result.map(r=>r.data)).size,8);
+  await session.read(send);
+  assert.equal(tokens.at(-1),'demo2');
+});
+
+test('a failed shared lookup is released and the next attempt can recover',async()=>{
+  let reads=0;
+  const session=createPatientSession({read:async()=>{
+    if(++reads===1)throw Error('storage-unavailable');
+    return {access:'next',refresh:'r'};
+  }},assert.fail);
+  const result=await Promise.allSettled([session.read(assert.fail),session.read(assert.fail)]);
+  assert.ok(result.every(r=>r.reason.message==='storage-unavailable'));
+  assert.equal((await session.read(get)).status,200);
+  assert.equal(reads,2);
+});
+
+test('logout invalidates all waiters and cannot leak a pending lookup into the next login',async()=>{
+  const gate=Promise.withResolvers(),started=Promise.withResolvers();
+  let pair;
+  const session=createPatientSession({
+    read:async()=>{started.resolve();return pair??gate.promise;},
+    clear:async()=>{pair=null;},write:async next=>{pair=next;}
+  },assert.fail);
+  const old=Promise.allSettled([session.read(assert.fail),session.write(assert.fail)]);
+  await started.promise;
+  const logout=session.logout();
+  const login=session.login({access:'other',refresh:'other-r'});
+  gate.resolve({access:'old',refresh:'old-r'});
+  await Promise.all([login,logout]);
+  assert.ok((await old).every(r=>r.reason.message==='session-ended'));
+  const result=await session.read(async token=>({status:200,data:token}));
+  assert.equal(result.data,'other');
+});
+
 test('concurrent reads refresh once and preserve refresh token',async()=>{
   let calls=0;
   const {session,stored}=setup(async (url,body)=>{
