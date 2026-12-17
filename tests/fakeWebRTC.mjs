@@ -3,6 +3,8 @@ export function setRequest(handler){request=handler;}
 export class RTCPeerConnection {
   connectionState='new';
   handlers={};
+  receivers=['audio','video'].map(kind=>({track:{kind,enabled:true}}));
+  getReceivers(){return this.receivers;}
   constructor(){pc=this;}
   addEventListener(name,fn){this.handlers[name]=fn;}
   change(state){this.connectionState=state;this.handlers.connectionstatechange();}
