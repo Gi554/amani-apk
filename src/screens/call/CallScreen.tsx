@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AmaniText,
@@ -13,6 +13,7 @@ import {
 } from '../../components';
 import { radii, sizes, spacing, useTheme } from '../../theme';
 import { MediaButtons, type MediaState } from './MediaButtons';
+import { PermissionNotice, type BlockedMedia } from './PermissionNotice';
 
 export type CallStatus = 'waiting' | 'connecting' | 'active' | 'reconnecting';
 
@@ -31,6 +32,9 @@ export interface CallScreenProps extends MediaState {
   onHelp: () => void;
   /** Par exemple un micro refusé. L'appel continue. */
   error?: string | null;
+  /** Autorisations refusées par le téléphone. L'appel continue. */
+  blocked?: BlockedMedia | null;
+  onOpenSettings?: () => void;
 }
 
 /** En dessous, la photo rapetisse pour laisser la place au nom et aux boutons. */
@@ -65,11 +69,17 @@ export function CallScreen({
   onEnd,
   onHelp,
   error,
+  blocked = null,
+  onOpenSettings,
   ...media
 }: CallScreenProps) {
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
-  const short = useWindowDimensions().height < SHORT_SCREEN;
+  const { height, fontScale } = useWindowDimensions();
+  const short = height < SHORT_SCREEN;
+  const warned = Boolean(error) || blocked !== null;
+  /** Petit écran ou texte agrandi : un avertissement prend la place du dessin. */
+  const cramped = warned && height / fontScale < 700;
   const [longWait, setLongWait] = useState(false);
 
   useEffect(() => {
@@ -87,7 +97,7 @@ export function CallScreen({
       <View style={{ flex: 1, overflow: 'hidden' }}>
         {remoteVideo ? (
           <View style={StyleSheet.absoluteFill}>{remoteVideo}</View>
-        ) : (
+        ) : cramped ? null : (
           <View
             style={{
               flex: 1,
@@ -169,7 +179,15 @@ export function CallScreen({
                 : 'La connexion prend du temps. Vous pouvez attendre ici, ou terminer.'
               : statusText[status]}
         </AmaniText>
-        {error ? <Notice message={error} /> : null}
+        {warned ? (
+          // L'écran ne défile pas : seul l'avertissement défile, « Terminer » reste visible.
+          <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.22 }}>
+            {error ? <Notice message={error} /> : null}
+            {blocked ? (
+              <PermissionNotice blocked={blocked} onOpenSettings={onOpenSettings} />
+            ) : null}
+          </ScrollView>
+        ) : null}
         <MediaButtons {...media} />
         <Button label="Terminer" icon="phone" onPress={onEnd} />
       </Band>
