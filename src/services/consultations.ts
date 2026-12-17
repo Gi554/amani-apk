@@ -5,7 +5,7 @@ type Photo = (source:unknown) => string|null;
 const root = '/api/consultations/';
 function parse(value:unknown,photo:Photo=()=>null) {
   const row=value as Record<string,unknown> | null;
-  if (!row || typeof row.id!=='number' || !Number.isSafeInteger(row.id) ||
+  if (!row || typeof row.id!=='number' || !Number.isSafeInteger(row.id) || row.id<1 ||
       typeof row.status!=='string' || typeof row.mode!=='string') throw new Error('invalid-consultation');
   const connection=row.connection_detail as {professional_id?:unknown;professional_detail?:{user_id?:number;display_name?:string;avatar_url?:unknown;current_price?:unknown;price_currency?:unknown}}|null;
   const pro=connection?.professional_detail;
@@ -28,10 +28,27 @@ function parse(value:unknown,photo:Photo=()=>null) {
 /** Sans `photo`, aucune photo n'est retenue. */
 export function createConsultations(get:Get,photo?:Photo) {
   async function list(signal?:AbortSignal) {
-    const {status,data} = await get(root,signal);
-    const rows=Array.isArray(data) ? data : (data as {results?:unknown}|null)?.results;
-    if (status!==200 || !Array.isArray(rows)) throw new Error('agenda-unavailable');
-    return rows.map(row=>parse(row,photo));
+    const visits=new Map<number,ReturnType<typeof parse>>();
+    for(let page=1;page<=100;page++){
+      if(signal?.aborted)throw Error('cancelled');
+      // Keep authenticated requests on our own API even when next is an absolute URL.
+      const {status,data}=await get(page===1?root:root+'?page='+page,signal);
+      if(signal?.aborted)throw Error('cancelled');
+      const result=data as {results?:unknown;next?:unknown;count?:unknown}|null;
+      const rows=Array.isArray(data)?data:result?.results;
+      if(status!==200||!Array.isArray(rows))throw Error('agenda-unavailable');
+      const previous=visits.size;
+      for(const row of rows){
+        const item=parse(row,photo);
+        visits.set(item.id,item);
+      }
+      if(!result?.next){
+        if(typeof result?.count==='number'&&visits.size<result.count)throw Error('agenda-incomplete');
+        return [...visits.values()];
+      }
+      if(visits.size===previous)break;
+    }
+    throw Error('agenda-incomplete');
   }
   async function detail(id:number,signal?:AbortSignal) {
     if (!Number.isSafeInteger(id) || id<=0) throw new Error('invalid-id');
