@@ -1,3 +1,5 @@
+import {useReadWindow} from './useReadWindow';
+import {onWindowEnd} from '../services/whileActive';
 import {createPaymentHistory} from '../services/paymentHistory';
 import {PaymentFlow} from './PaymentFlow';
 import {paymentQuote} from '../services/paymentAttempt';
@@ -45,19 +47,25 @@ type Props={
   finish:(confirmed:boolean)=>void;busy:(value:boolean)=>void;
 };
 
-function useRequest<T>(fetcher:(s:AbortSignal)=>Promise<T>){
+function useRequest<T>(visible:boolean,fetcher:(s:AbortSignal)=>Promise<T>){
+  const window=useReadWindow(visible);
   const [data,setData]=useState<T>();
+  const fetched=useRef<AbortSignal|undefined>(undefined);
   const [error,setError]=useState<string|null>(null);
   const [index,retry]=useState(0);
   useEffect(()=>{
+    if(!window||window.aborted)return;
+    fetched.current=window;
     const c=new AbortController();
     setData(undefined);setError(null);
     fetcher(c.signal).then(value=>{if(!c.signal.aborted)setData(value);}).catch(()=>{
       if(!c.signal.aborted)setError('Chargement impossible. Vérifiez votre connexion.');
     });
-    return ()=>c.abort();
-  },[index]);
-  return {data,error,loading:data===undefined&&!error,onRetry:()=>retry(n=>n+1)};
+    return onWindowEnd(window,()=>c.abort());
+  },[index,window]);
+  const current=()=>!!window&&!window.aborted&&window===fetched.current;
+  return {data:current()?data:undefined,error:current()?error:null,current,
+    loading:!current()||(data===undefined&&!error),onRetry:()=>retry(n=>n+1)};
 }
 
 export function VisitFlow(props:Props){
@@ -66,7 +74,7 @@ export function VisitFlow(props:Props){
   const [sending,setSending]=useState(false);
   const savingVisit=useRef(false);
   async function changeVisit(item:Appointment,slot?:Parameters<typeof visits.changes.reschedule>[1]){
-    if(savingVisit.current||!props.signedIn)return;
+    if(savingVisit.current||!props.signedIn||!request.current())return;
     savingVisit.current=true;
     props.busy(true);
     setSending(true);
@@ -97,7 +105,7 @@ export function VisitFlow(props:Props){
       if(!refreshSlots)props.returnToAgenda(item.id);
     }
   }
-  const request=useRequest(async signal=>{
+  const request=useRequest(props.visible,async signal=>{
     switch(route.kind){
       case 'home':return {people:await visits.list(signal)};
       case 'profile':return {person:await visits.detail(route.slug,signal)};
@@ -108,6 +116,7 @@ export function VisitFlow(props:Props){
         const slots=await visits.slots(String(item.professionalId),signal);
         return {slots:slots.filter(slot=>isAlternative(item,slot))};
       }
+      case 'appointment':return {appointment:await visits.agenda.detail(route.item.id,signal)};
       case 'agenda':return {agenda:await visits.agenda.list(signal)};
       default:return {};
     }
@@ -121,7 +130,7 @@ export function VisitFlow(props:Props){
       if(!props.signedIn)return props.login();
       if(!data?.person||data.person.slug!==slug)return;
       Alert.alert('Écrire à '+data.person.name+' ?', 'Si vous n’êtes pas déjà en lien, une demande sera envoyée sur le serveur de test. Vous pourrez écrire après acceptation.',[
-        {text:'Annuler',style:'cancel'},{text:'Continuer',onPress:()=>props.request(slug)}
+        {text:'Annuler',style:'cancel'},{text:'Continuer',onPress:()=>{if(request.current())props.request(slug);}}
       ]);
     }}
     onBook={()=>{
@@ -141,13 +150,19 @@ export function VisitFlow(props:Props){
     return <PaymentFlow visible={props.visible} history={visits.history} item={route.item} gateway={visits.gateway} agenda={visits.agenda} back={back} busy={props.busy}/>;
   }
   if(route.kind==='appointment'){
-    const enabled=props.signedIn&&!!visits.gateway&&!!paymentQuote(route.item);
-    return <AppointmentScreen consultation={route.item} onBack={back} onHelp={help} busy={sending}
-      onCancel={props.signedIn&&canChangeVisit(route.item)?()=>void changeVisit(route.item):undefined}
-      onReschedule={props.signedIn&&canMoveVisit(route.item)?()=>push({kind:'move',item:route.item}):undefined}
-      onPay={!sending&&enabled?()=>push({kind:'payment',item:route.item}):undefined}
-      onJoin={!sending&&canJoin(route.item)?()=>props.join(route.item):undefined}
-    error={route.item.paymentRequired&&!enabled?'Paiement indisponible dans cette version de test.':null}/>;
+    const item=data?.appointment;
+    if(!item)return <Screen><Band top bottom grow>
+      <TopBar onBack={back}/>
+      {loading?<AmaniText>Vérification du rendez-vous…</AmaniText>:
+        <Notice message={error??'Rendez-vous indisponible.'} action={{label:'Réessayer',onPress:onRetry}}/>}
+    </Band></Screen>;
+    const enabled=props.signedIn&&!!visits.gateway&&!!paymentQuote(item);
+    return <AppointmentScreen consultation={item} onBack={back} onHelp={help} busy={sending}
+      onCancel={props.signedIn&&canChangeVisit(item)?()=>void changeVisit(item):undefined}
+      onReschedule={props.signedIn&&canMoveVisit(item)?()=>{if(request.current())push({kind:'move',item});}:undefined}
+      onPay={!sending&&enabled?()=>{if(request.current())push({kind:'payment',item});}:undefined}
+      onJoin={!sending&&canJoin(item)?()=>{if(request.current()&&canJoin(item))props.join(item);}:undefined}
+    error={item.paymentRequired&&!enabled?'Paiement indisponible dans cette version de test.':null}/>;
   }
   if(route.kind==='move'){
     const item=route.item;
@@ -169,7 +184,7 @@ export function VisitFlow(props:Props){
   if(route.kind==='slots'){
     async function submit(id:number,mode:ConsultationMode){
       const slot=data?.slots?.find(s=>s.id===id);
-      if(!slot||sending)return;
+      if(!slot||sending||!request.current())return;
       props.busy(true);setSending(true);setReason(null);
       try{
         const saved=await visits.book(slot,mode);

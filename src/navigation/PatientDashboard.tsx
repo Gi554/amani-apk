@@ -1,3 +1,7 @@
+import {useReadWindow} from './useReadWindow';
+import {onWindowEnd} from '../services/whileActive';
+import {useContext} from 'react';
+import {VoiceBlocked} from './useChatVoice';
 import type {createMobileMoney} from '../services/mobileMoney';
 import {createPaymentHistory} from '../services/paymentHistory';
 import {needsOverview,pageLoad,loadPages} from '../services/dashboardLoad';
@@ -67,6 +71,7 @@ function nextAppointment(rows:Awaited<ReturnType<Props['data']['consultations'][
 }
 
 export function PatientDashboard({onSpecialist,onInbox,trackTab,deviceLock,requests,discreet,groups,revision,edit,data,profile,onAccount,onHelp,onTalk,start,onAgenda}:Props){
+  const window=useReadWindow(!useContext(VoiceBlocked));
   const [route,setRoute]=useState<Route>(start);
   const [remember]=useState(trackTab);
   useEffect(()=>{remember(route,deviceLock);},[remember,route,deviceLock]);
@@ -76,19 +81,22 @@ export function PatientDashboard({onSpecialist,onInbox,trackTab,deviceLock,reque
   const savedPage=useRef<JournalPage|undefined>(undefined);
   const [pageFailed,setPageFailed]=useState(false);
   const [pageAttempt,retryPages]=useState(0);
-  const pageAction=pageLoad(route,pages!==undefined);
+  const pageWindow=useRef<AbortSignal|undefined>(undefined);
+  const pageAction=pageLoad(route,pages!==undefined&&pageWindow.current===window);
   useEffect(()=>{
     if(pageAction==='release'){
       savedPage.current=undefined;setPages(undefined);setPage(undefined);setPageFailed(false);
     }
     if(pageAction!=='fetch')return;
-    setPageFailed(false);
-    return loadPages(data.pages.list,items=>{
+    if(!window||window.aborted)return;
+    setPageFailed(false);setPages(undefined);
+    return onWindowEnd(window,loadPages(data.pages.list,items=>{
+      pageWindow.current=window;
       const saved=savedPage.current;
       setPages(saved?[saved,...items.filter(item=>item.id!==saved.id)]:items);
       savedPage.current=undefined;
-    },()=>setPageFailed(true));
-  },[pageAction,data,pageAttempt]);
+    },()=>setPageFailed(true)));
+  },[pageAction,data,pageAttempt,window]);
   const [appointment,setAppointment]=useState<NextAppointment|null>(null);
   const [name,setName]=useState('Bonjour');
   const [date,setDate]=useState(today);
@@ -101,33 +109,35 @@ export function PatientDashboard({onSpecialist,onInbox,trackTab,deviceLock,reque
   const writing=useRef(false);
   const day=days.find(d=>d.date===date);
   const current=days.find(d=>d.date===today());
-  const overview=needsOverview(route);
-  const loaded=useRef<{revision:number;refresh:number}|null>(null);
+  const overview=needsOverview(route)&&!saving;
+  const loaded=useRef<{revision:number;refresh:number;window:AbortSignal}|null>(null);
   useEffect(()=>{
-    if(!overview||loaded.current?.revision===revision&&loaded.current.refresh===refresh)return;
+    if(!overview||!window||window.aborted)return;
+    if(loaded.current?.window===window&&loaded.current.revision===revision&&loaded.current.refresh===refresh)return;
     const controller=new AbortController();
     const {signal}=controller;
-    setLoading(true);setFailed(false);
+    setLoading(!loaded.current);setFailed(false);
     void Promise.allSettled([
       profile(signal).then(p=>{if(!signal.aborted)setName(p.displayName);}),
       data.journal.history(signal).then(d=>{if(!signal.aborted)setDays(d);}),
       data.consultations.list(signal).then(a=>{if(!signal.aborted)setAppointment(nextAppointment(a));}),
     ]).then(results=>{
       if(signal.aborted)return;
-      loaded.current={revision,refresh};
+      if(results[2].status==='rejected')setAppointment(null);
+      loaded.current={revision,refresh,window};
       setLoading(false);setFailed(results.some(r=>r.status==='rejected'));
     });
-    return ()=>controller.abort();
-  },[data,profile,refresh,revision,overview]);
+    return onWindowEnd(window,()=>controller.abort());
+  },[data,profile,refresh,revision,overview,window]);
   useEffect(()=>{
     setCanShare(false);
-    if(route!=='check')return;
+    if(route!=='check'||!window||window.aborted)return;
     const c=new AbortController();
     data.connections.hasActiveLink(c.signal).then(linked=>{
       if(!c.signal.aborted)setCanShare(linked);
     }).catch(()=>{ /* The private journal remains available. */ });
-    return ()=>c.abort();
-  },[route,data,revision]);
+    return onWindowEnd(window,()=>c.abort());
+  },[route,data,revision,window]);
   function go(next:Route){
     if(writing.current)return;
     setError(null);setRoute(next);

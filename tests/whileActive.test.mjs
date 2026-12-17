@@ -1,7 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {whileActive} from '../src/services/whileActive.ts';
+import {whileActive,readWindows,onWindowEnd} from '../src/services/whileActive.ts';
 
+test('only the current foreground window can publish late dashboard results',async()=>{
+  const app=lifecycle('background');
+  const requests=[],updates=[];
+  const close=readWindows(app,window=>{
+    const result=Promise.withResolvers();
+    const c=new AbortController();
+    onWindowEnd(window,()=>c.abort());
+    result.promise.then(value=>{if(!c.signal.aborted)updates.push(value);});
+    requests.push(result);
+  });
+  assert.equal(requests.length,0);
+  app.emit('active');app.emit('active');
+  app.emit('background');app.emit('active');
+  assert.equal(requests.length,2);
+  requests[1].resolve('new');
+  requests[0].resolve('old');
+  await Promise.resolve();
+  assert.deepEqual(updates,['new']);
+  app.emit('inactive');app.emit('active');
+  close();
+  requests[2].resolve('hidden');
+  await Promise.resolve();
+  assert.deepEqual(updates,['new']);
+});
+test('leaving a screen releases its read once and stale windows stop immediately',()=>{
+  const app=lifecycle('active');
+  let stops=0,window;
+  const close=readWindows(app,s=>{window=s;});
+  const leave=onWindowEnd(window,()=>stops++);
+  leave();
+  close();
+  assert.equal(stops,1);
+  onWindowEnd(window,()=>stops++);
+  assert.equal(stops,2);
+});
 function lifecycle(currentState){
   return {currentState,removed:0,addEventListener(type,listener){
     assert.equal(type,'change');
