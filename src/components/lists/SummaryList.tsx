@@ -11,7 +11,7 @@ export interface SummaryListProps {
   items: readonly SummaryItem[];
 }
 
-/** Récapitulatif : libellé à gauche, valeur à droite. */
+/** Récapitulatif : libellé à gauche, valeur à droite, ou dessous quand la place manque. */
 export function SummaryList({ items }: SummaryListProps) {
   return (
     <View style={{ gap: spacing.xs }}>
@@ -20,10 +20,19 @@ export function SummaryList({ items }: SummaryListProps) {
           key={label}
           accessible
           accessibilityLabel={`${label} : ${value}`}
-          style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            columnGap: spacing.md,
+          }}
         >
           <AmaniText style={{ flexShrink: 1 }}>{label}</AmaniText>
-          <AmaniText variant="bodyStrong" align="right" style={{ flexShrink: 1 }}>
+          <AmaniText
+            variant="bodyStrong"
+            align="right"
+            style={{ flexShrink: 1, marginLeft: 'auto' }}
+          >
             {value}
           </AmaniText>
         </View>
