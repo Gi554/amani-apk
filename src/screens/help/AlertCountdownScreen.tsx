@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { AmaniText, Band, Button, Screen } from '../../components';
 import { spacing, useTheme } from '../../theme';
+import { countdownLabel } from './alertCopy';
 import { EmergencyCalls } from './EmergencyCalls';
 import type { EmergencyContact } from './types';
 
@@ -28,6 +29,8 @@ export function AlertCountdownScreen({
   seconds = 5,
 }: AlertCountdownScreenProps) {
   const { colors } = useTheme();
+  const { height, fontScale } = useWindowDimensions();
+  const short = height / fontScale < 700;
   const [remaining, setRemaining] = useState(seconds);
   // Une alerte envoyée ou annulée ne peut plus changer d'état.
   const settled = useRef(false);
@@ -39,6 +42,13 @@ export function AlertCountdownScreen({
     settled.current = true;
     callbacks.current[action]();
   };
+
+  // Le lecteur d'écran n'a pas le temps de parcourir la page avant l'envoi.
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(
+      `${countdownLabel(seconds)}. Pour annuler, revenez en arrière.`,
+    );
+  }, [seconds]);
 
   useEffect(() => {
     const end = Date.now() + seconds * 1000;
@@ -63,20 +73,20 @@ export function AlertCountdownScreen({
   return (
     <Screen animated={false}>
       <Band top bottom grow>
-        <AmaniText variant="title" align="center" style={{ marginTop: spacing.lg }}>
+        <AmaniText variant="title" align="center" style={{ marginTop: short ? 0 : spacing.lg }}>
           On prévient quelqu’un
         </AmaniText>
         <View
           accessible
           accessibilityRole="timer"
-          accessibilityLabel={`Envoi dans ${remaining} secondes`}
+          accessibilityLabel={countdownLabel(remaining)}
           style={{
             width: SIZE,
             height: SIZE,
             alignSelf: 'center',
             alignItems: 'center',
             justifyContent: 'center',
-            marginVertical: spacing.md,
+            marginVertical: short ? spacing.xs : spacing.md,
           }}
         >
           <View style={{ position: 'absolute', top: 0, left: 0 }}>

@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { AmaniText, Band, Button, Screen, TextLink, TopBar } from '../../components';
+import { AmaniText, Band, Button, Notice, Screen, TextLink, TopBar } from '../../components';
 import { spacing } from '../../theme';
 import { EmergencyCalls } from './EmergencyCalls';
 import { HandsIllustration } from './HandsIllustration';
@@ -13,12 +13,21 @@ export interface HelpScreenProps {
    * personne connectée et serveur de production. Sans elle, l'alerte n'est pas proposée.
    */
   onAlert?: () => void;
+  /** Le décompte s'est arrêté parce que l'application a quitté l'écran : aucune alerte n'est partie. */
+  interrupted?: boolean;
   onGrounding: () => void;
   onBack: () => void;
 }
 
 /** Le rouge ne sert qu'à l'appel. L'écran reste doux : tout en rouge, il ajouterait de la panique. */
-export function HelpScreen({ contacts, onCall, onAlert, onGrounding, onBack }: HelpScreenProps) {
+export function HelpScreen({
+  contacts,
+  onCall,
+  onAlert,
+  interrupted = false,
+  onGrounding,
+  onBack,
+}: HelpScreenProps) {
   return (
     <Screen animated={false}>
       <Band color="lavender" top grow style={{ paddingBottom: 0 }}>
@@ -31,6 +40,9 @@ export function HelpScreen({ contacts, onCall, onAlert, onGrounding, onBack }: H
         </View>
       </Band>
       <Band bottom>
+        {interrupted && onAlert ? (
+          <Notice message="Le décompte s’est arrêté quand vous avez quitté l’écran. Aucune alerte n’est partie." />
+        ) : null}
         <AmaniText variant="label" style={{ marginBottom: spacing.xs }}>
           En danger immédiat
         </AmaniText>
@@ -41,7 +53,7 @@ export function HelpScreen({ contacts, onCall, onAlert, onGrounding, onBack }: H
               Besoin d’une personne d’Amani
             </AmaniText>
             <AmaniText style={{ marginTop: spacing.xxs, marginBottom: spacing.sm }}>
-              Une personne disponible est prévenue et vous contacte.
+              Nous prévenons une personne disponible. Elle peut vous écrire ou vous appeler.
             </AmaniText>
             <Button label="Prévenir quelqu’un" onPress={onAlert} />
           </>
