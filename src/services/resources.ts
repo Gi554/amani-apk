@@ -1,11 +1,8 @@
+import {listPages} from './listPages.ts';
 type Reply = {status:number; data:unknown};
 type Get = (path:string, signal?:AbortSignal) => Promise<Reply>;
 type Post = (path:string,body:unknown)=>Promise<Reply>;
-function rows({status,data}:Reply):unknown[] {
-  const list=Array.isArray(data)?data:(data as {results?:unknown}|null)?.results;
-  if(status!==200 || !Array.isArray(list)) throw new Error('list-unavailable');
-  return list;
-}
+
 const root='/api/contents/';
 function published(value:unknown){
   const row=value as Record<string,unknown>|null;
@@ -27,7 +24,7 @@ function valid(id:number){
 export function createResources(get:Get,post:Post){
   const busy=new Set<number>();
   async function list(signal?:AbortSignal){
-    const result=rows(await get(root,signal));
+    const result=await listPages(get,root,signal);
     if(signal?.aborted)throw Error('cancelled');
     const hidden=new Set(result.filter(row=>!published(row)).map(row=>(row as {id?:unknown}|null)?.id));
     const visible=new Map<number,ReturnType<typeof resource>>();
@@ -54,7 +51,7 @@ export function createResources(get:Get,post:Post){
       current.title!==item.title||current.description!==item.description)throw Error('resource-changed');
   }
   async function favorites(visible:readonly number[],signal?:AbortSignal){
-    const items=rows(await get('/api/favorites/',signal));
+    const items=await listPages(get,'/api/favorites/',signal);
     if(signal?.aborted)throw Error('cancelled');
     const allowed=new Set(visible);
     const matches=new Set<number>();

@@ -1,11 +1,8 @@
+import {listPages} from './listPages.ts';
 type Reply = {status:number; data:unknown};
 type Get = (path:string, signal?:AbortSignal) => Promise<Reply>;
 type Post = (path:string,body:unknown)=>Promise<Reply>;
-function rows({status,data}:Reply):unknown[] {
-  const list=Array.isArray(data)?data:(data as {results?:unknown}|null)?.results;
-  if(status!==200 || !Array.isArray(list)) throw new Error('list-unavailable');
-  return list;
-}
+
 const root='/api/notifications/';
 function parse(value:unknown) {
   const n=value as Record<string,unknown>|null;
@@ -20,7 +17,12 @@ function parse(value:unknown) {
 }
 export function createNotifications(get:Get,post:Post){
   async function list(signal?:AbortSignal){
-    return rows(await get(root,signal)).map(parse);
+    const unique=new Map<number,ReturnType<typeof parse>>();
+    for(const row of await listPages(get,root,signal)){
+      const item=parse(row);
+      if(!unique.has(item.id))unique.set(item.id,item);
+    }
+    return [...unique.values()];
   }
   async function markRead(id:number){
     if(!Number.isSafeInteger(id)||id<=0) throw new Error('invalid-id');
