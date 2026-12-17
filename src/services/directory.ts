@@ -11,6 +11,8 @@ function parse(value:unknown) {
     slug: text(p.slug), name: text(p.full_name), specialty: text(p.specialty), role: text(p.role),
     bio: text(p.bio), available: p.is_available === true,
     languages: Array.isArray(p.languages) ? p.languages.map(text).filter(Boolean) : [],
+    // Titles only. The server never sends the documents.
+    certifications: Array.isArray(p.certifications) ? [...new Set(p.certifications.map(text).filter(Boolean))] : [],
     price: (typeof price === 'number' && Number.isFinite(price)) ? String(price) : text(price) || null,
     currency: text(p.price_currency) || null,
     avatarUrl: text(p.avatar_url) || null,

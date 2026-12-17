@@ -20,3 +20,9 @@ test('distinguishes empty directory from missing profile',async()=>{
   assert.deepEqual(await createDirectory(async()=>({status:200,data:[]})).list(),[]);
   await assert.rejects(createDirectory(async()=>({status:404})).detail('gone'),/professional-not-found/);
 });
+test('keeps certification titles once and ignores anything that is not a title',async()=>{
+  const read=async certifications=>(await createDirectory(async()=>({status:200,data:{...row,certifications}})).detail('demo-1')).certifications;
+  assert.deepEqual(await read([' Diplôme fictif ','','Diplôme fictif','Autre titre',null,{document:'private'}]),['Diplôme fictif','Autre titre']);
+  assert.deepEqual(await read(undefined),[]);
+  assert.deepEqual(await read('Diplôme fictif'),[]);
+});
