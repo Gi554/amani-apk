@@ -14,6 +14,7 @@ import {
 } from '../../components';
 import { radii, spacing, useTheme } from '../../theme';
 import { MediaButtons, type MediaState } from './MediaButtons';
+import { PermissionNotice, type BlockedMedia } from './PermissionNotice';
 
 export interface WaitingRoomScreenProps extends MediaState {
   professionalName: string;
@@ -29,8 +30,9 @@ export interface WaitingRoomScreenProps extends MediaState {
   onBack: () => void;
   onHelp: () => void;
   connecting?: boolean;
-  /** Par exemple une autorisation refusée. */
   error?: string | null;
+  /** Autorisations refusées par le téléphone. On peut entrer quand même. */
+  blocked?: BlockedMedia | null;
   /** Réglages du téléphone, si une autorisation est bloquée. */
   onOpenSettings?: () => void;
 }
@@ -50,6 +52,7 @@ export function WaitingRoomScreen({
   onHelp,
   connecting = false,
   error,
+  blocked = null,
   onOpenSettings,
   ...media
 }: WaitingRoomScreenProps) {
@@ -79,12 +82,13 @@ export function WaitingRoomScreen({
           <Notice
             message={error}
             action={
-              onOpenSettings
+              onOpenSettings && !blocked
                 ? { label: 'Ouvrir les réglages', onPress: onOpenSettings }
                 : undefined
             }
           />
         ) : null}
+        {blocked ? <PermissionNotice blocked={blocked} onOpenSettings={onOpenSettings} /> : null}
         <View style={{ gap: spacing.md }}>
           {/* Le choix du haut-parleur ne sert qu'une fois l'appel commencé. */}
           <MediaButtons {...media} onToggleSpeaker={undefined} />
