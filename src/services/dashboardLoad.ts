@@ -1,5 +1,5 @@
 export function needsOverview(route:string){
-  return route==='today'||route==='journal'||route==='day'||route==='check'||route==='saved';
+  return route==='today'||route==='journal'||route==='day';
 }
 
 // Keep the list while editing a page, but never fetch the whole notebook for a blank editor.

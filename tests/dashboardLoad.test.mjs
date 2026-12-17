@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {needsOverview,pageLoad,loadPages} from '../src/services/dashboardLoad.ts';
 test('restoring talk or breathe skips the overview and personal pages',()=>{
-  for(const tab of ['talk','breathe']){
+  for(const tab of ['talk','breathe','check','saved','tests']){
     assert.equal(needsOverview(tab),false);
     assert.equal(pageLoad(tab,false),'release');
   }

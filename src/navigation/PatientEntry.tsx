@@ -1,3 +1,5 @@
+import {useReadWindow} from './useReadWindow';
+import {onWindowEnd} from '../services/whileActive';
 import {usePrivateExport} from './usePrivateExport';
 import {usePush} from './usePush';
 import type {PushRegistry} from '../services/pushRegistration';
@@ -199,7 +201,7 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
             alerting={alerting} close={close} ground={()=>push({kind:'grounding'})}/>
         </View>}
         {stack.some(route=>route.kind==='payments')&&<View style={{flex:1,display:top.kind==='payments'?'flex':'none'}}>
-          <Payments back={close} dismiss={paymentBack} help={()=>push({kind:'help'})}/>
+          <Payments visible={!hidden&&top.kind==='payments'} back={close} dismiss={paymentBack} help={()=>push({kind:'help'})}/>
         </View>}
         {top.kind==='room'?<Room hidden={hidden} session={top.session} api={calls} profile={loadProfile} onBack={callBack}
           exit={connected=>{
@@ -344,23 +346,25 @@ function Identity({back,done,lock}:{back:()=>void;done:()=>void;lock:(busy:boole
     }}/>;
 }
 
-function Payments({back,dismiss,help}:{back:()=>void;dismiss:{current:()=>void};help:()=>void}){
+function Payments({back,dismiss,help,visible}:{visible:boolean;back:()=>void;dismiss:{current:()=>void};help:()=>void}){
   const [claim,contact]=useState<string>();
   const sending=useRef(false);
   const recorded=useRef(false);
   useEffect(()=>{recorded.current=false;},[claim]);
   const [selected,open]=useState<number>();
+  const window=useReadWindow(visible&&!claim&&!selected);
   const exportFile=usePrivateExport(selected);
   const [rows,setRows]=useState<Awaited<ReturnType<typeof history>>>();
   const [failed,setFailed]=useState(false);
   const [attempt,retry]=useState(0);
   useEffect(()=>{
+    if(!window||window.aborted)return;
     const c=new AbortController();
     setFailed(false);
     history(c.signal).then(items=>{if(!c.signal.aborted)setRows(items);})
       .catch(()=>{if(!c.signal.aborted)setFailed(true);});
-    return ()=>c.abort();
-  },[attempt]);
+    return onWindowEnd(window,()=>c.abort());
+  },[attempt,window]);
   useEffect(()=>{
     dismiss.current=()=>{
       if(sending.current)return;
