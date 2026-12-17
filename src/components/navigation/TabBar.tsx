@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radii, spacing, useTheme } from '../../theme';
 import { PressableScale } from '../actions/PressableScale';
@@ -41,6 +41,8 @@ export interface TabBarProps {
 export function TabBar({ active, onSelect, onHelp }: TabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  /** À 320 dp, « Souffler » et « Aujourd'hui » remplissent déjà leur onglet. */
+  const largest = useWindowDimensions().width < 360 ? 1 : 1.1;
   return (
     <View
       style={{
@@ -70,7 +72,7 @@ export function TabBar({ active, onSelect, onHelp }: TabBarProps) {
                 variant={selected ? 'captionStrong' : 'caption'}
                 color={selected ? 'accent' : 'ink'}
                 numberOfLines={1}
-                maxFontSizeMultiplier={1.1}
+                maxFontSizeMultiplier={largest}
               >
                 {label}
               </AmaniText>
@@ -80,7 +82,7 @@ export function TabBar({ active, onSelect, onHelp }: TabBarProps) {
       </View>
       <PressableScale
         accessibilityLabel="Aide"
-        accessibilityHint="Ouvre les numéros d’urgence et l’alerte"
+        accessibilityHint="Ouvre la page d’aide"
         onPress={onHelp}
         containerStyle={{ flex: 0.95 }}
         style={item(colors.help)}
@@ -90,7 +92,7 @@ export function TabBar({ active, onSelect, onHelp }: TabBarProps) {
           variant="captionStrong"
           color="onHelp"
           numberOfLines={1}
-          maxFontSizeMultiplier={1.1}
+          maxFontSizeMultiplier={largest}
         >
           Aide
         </AmaniText>

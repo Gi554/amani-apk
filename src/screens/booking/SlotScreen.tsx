@@ -107,7 +107,7 @@ export function SlotScreen({
 
   const { width, fontScale } = useWindowDimensions();
   /** Petit écran ou texte agrandi : le titre prend toute la largeur, le dessin passe dessous. */
-  const narrow = width / fontScale < 340;
+  const narrow = width / fontScale < 380;
 
   const choose = ({ id, start }: BookingSlot) => {
     setPickedDay(dayKey(start));
