@@ -20,10 +20,12 @@ export function useIncoming(api:Calls,listen:ReturnType<typeof createCallEvents>
   },[api,listen,enabled,accept]);
 }
 
-type Props={session:Session;api:Calls;exit:(connected:boolean)=>void;onBack:MutableRefObject<()=>void>;
+type Props={hidden:boolean;session:Session;api:Calls;exit:(connected:boolean)=>void;onBack:MutableRefObject<()=>void>;
   profile:(signal?:AbortSignal)=>Promise<{displayName:string}>};
 
-export function Room({session,api,exit,onBack,profile}:Props){
+export function Room({session,api,exit,onBack,profile,hidden}:Props){
+  const locked=useRef(hidden);
+  locked.current=hidden;
   const ring='incoming' in session?session.incoming:null;
   const visit='appointment' in session?session.appointment:null;
   const video=ring?ring.media==='video':visit?.mode==='VIDEO';
@@ -32,6 +34,8 @@ export function Room({session,api,exit,onBack,profile}:Props){
   const [status,setStatus]=useState<CallStatus>('connecting');
   const [busy,setBusy]=useState(false);
   const [interrupted,setInterrupted]=useState(false);
+  const [resumable,setResumable]=useState(false);
+  const attempt=useRef(0);
   const [joined,setJoined]=useState(false);
   const [media,setMedia]=useState<{audio:boolean;video?:string}>({audio:false});
   const [remote,setRemote]=useState<string>();
@@ -45,6 +49,12 @@ export function Room({session,api,exit,onBack,profile}:Props){
   const alive=useRef(true);
   const ending=useRef(false);
   const stopRinging=useRef<(()=>void)|undefined>(undefined);
+  useEffect(()=>{
+    if(hidden){
+      peer.current?.pause();
+      setMedia({audio:false});
+    }
+  },[hidden]);
   function leave(){
     if(!alive.current)return;
     alive.current=false;
@@ -93,6 +103,8 @@ export function Room({session,api,exit,onBack,profile}:Props){
   useEffect(()=>{onBack.current=back;});
   function fail(){
     if(!alive.current)return;
+    attempt.current++;
+    setResumable(false);
     peer.current?.stop();
     setMedia({audio:false});
     setRemote(undefined);
@@ -107,6 +119,15 @@ export function Room({session,api,exit,onBack,profile}:Props){
       remote:setRemote,failed:fail,
       state:value=>{
         if(!alive.current)return;
+        if(value==='paused'){
+          pending.current=false;
+          attempt.current++;
+          setMedia({audio:false});
+          setBusy(false);
+          setResumable(true);
+          setInterrupted(true);
+          return;
+        }
         if(value==='ended'){leave();return;}
         if(value==='failed'){fail();return;}
         if(value==='answered'){
@@ -115,7 +136,11 @@ export function Room({session,api,exit,onBack,profile}:Props){
           return;
         }
         if(value==='connected'){
+          answered.current=true;
           if(!started.current)started.current=Date.now();
+          if(locked.current||AppState.currentState!=='active'){peer.current?.pause();return;}
+          setInterrupted(false);
+          setResumable(false);
           setStatus('active');
         }else if(value==='disconnected')setStatus('reconnecting');
       }
@@ -144,7 +169,7 @@ export function Room({session,api,exit,onBack,profile}:Props){
     }):undefined;
     stopRinging.current=incomingCheck;
     const sub=AppState.addEventListener('change',state=>{
-      if(state==='background'){p.silence();setMedia(p.media());}
+      if(state!=='active'){p.pause();setMedia({audio:false});}
     });
     const timer=setInterval(()=>{
       if(started.current)setMinutes(Math.floor((Date.now()-started.current)/60000));
@@ -152,6 +177,25 @@ export function Room({session,api,exit,onBack,profile}:Props){
     return ()=>{alive.current=false;sub.remove();clearInterval(timer);incomingCheck?.();c.abort();p.stop();};
   },[api,profile,session]);
 
+  async function rejoin(){
+    const call=active.current;
+    const p=peer.current;
+    if(locked.current||AppState.currentState!=='active'||!resumable||pending.current||busy||!call||!p||!alive.current||ending.current)return;
+    pending.current=true;
+    const version=++attempt.current;
+    const current=()=>alive.current&&p===peer.current&&version===attempt.current&&!locked.current&&AppState.currentState==='active';
+    setBusy(true);
+    const result=await p.rejoin(call,current);
+    if(!current())return;
+    pending.current=false;
+    setBusy(false);
+    if(result==='closed'){
+      leave();
+      Alert.alert('Salle indisponible','Cet appel n’est plus actif. Consultez votre agenda.');
+    }else if(result==='offline'){
+      Alert.alert('Connexion indisponible','Vérifiez votre connexion puis réessayez. Votre micro et votre caméra restent coupés.');
+    }
+  }
   async function join(){
     if(pending.current||active.current||!peer.current||!alive.current)return;
     if(visit&&(!display||!visit.receiver))return;
@@ -183,7 +227,7 @@ export function Room({session,api,exit,onBack,profile}:Props){
   function toggle(kind:Kind){
     async function change(){
       const p=peer.current;
-      if(!alive.current||!p)return;
+      if(!alive.current||!p||locked.current||AppState.currentState!=='active')return;
       try{await p.toggle(kind);setMedia(p.media());}
       catch{Alert.alert('Accès impossible','Vérifiez les autorisations et la disponibilité de cet appareil.');}
     }
@@ -201,7 +245,7 @@ export function Room({session,api,exit,onBack,profile}:Props){
   const image=(url?:string,mirror=false)=>url?<RTCView streamURL={url} mirror={mirror} zOrder={mirror?1:0}
     objectFit="cover" style={{flex:1,width:'100%'}}/>:undefined;
   if(interrupted)return <CallInterruptedScreen professionalName={name} onClose={quit} onHelp={help}
-    busy={busy} unanswered={!answered.current} onEndForBoth={active.current&&answered.current?backForBoth:undefined}/>;
+    onRejoin={resumable?rejoin:undefined} busy={busy} unanswered={!answered.current} onEndForBoth={active.current&&answered.current?backForBoth:undefined}/>;
   if(joined)return <CallScreen {...controls} status={status} professionalName={name} photoUrl={visit?.photoUrl??null}
     remoteVideo={image(remote)} localVideo={image(media.video,true)} elapsedMinutes={minutes}
     plannedMinutes={visit?.minutes??undefined} onEnd={back} onHelp={help}/>;

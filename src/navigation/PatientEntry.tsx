@@ -201,7 +201,7 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
         {stack.some(route=>route.kind==='payments')&&<View style={{flex:1,display:top.kind==='payments'?'flex':'none'}}>
           <Payments back={close} dismiss={paymentBack} help={()=>push({kind:'help'})}/>
         </View>}
-        {top.kind==='room'?<Room session={top.session} api={calls} profile={loadProfile} onBack={callBack}
+        {top.kind==='room'?<Room hidden={hidden} session={top.session} api={calls} profile={loadProfile} onBack={callBack}
           exit={connected=>{
             setStack(old=>afterRoom(old,'incoming' in top.session,connected));
             refreshIdentity(n=>n+1);
