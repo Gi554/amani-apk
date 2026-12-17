@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import {
   AmaniText,
   Band,
@@ -45,6 +45,9 @@ export function AppointmentScreen({
   busy = false,
   error,
 }: AppointmentScreenProps) {
+  const { width, fontScale } = useWindowDimensions();
+  /** Grand texte : les deux boutons passent l'un sous l'autre au lieu de couper leurs mots. */
+  const narrow = width / fontScale < 260;
   const [confirming, setConfirming] = useState(false);
   const { status, mode, date, minutes, paymentRequired, professionalName, photoUrl } = consultation;
   const active = isActive(status);
@@ -84,14 +87,14 @@ export function AppointmentScreen({
           />
         ) : null}
         {active && (onReschedule || cancel) ? (
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <View style={{ flexDirection: narrow ? 'column' : 'row', gap: spacing.sm }}>
             {onReschedule ? (
               <Button
                 label="Déplacer"
                 variant="outline"
                 onPress={onReschedule}
                 disabled={busy}
-                style={{ flex: 1 }}
+                style={narrow ? undefined : { flex: 1 }}
               />
             ) : null}
             {cancel ? (
@@ -100,7 +103,7 @@ export function AppointmentScreen({
                 variant="outline"
                 onPress={() => setConfirming(true)}
                 loading={busy}
-                style={{ flex: 1 }}
+                style={narrow ? undefined : { flex: 1 }}
               />
             ) : null}
           </View>
