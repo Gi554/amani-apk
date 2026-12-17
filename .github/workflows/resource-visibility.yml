@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'src/services/resources.ts'
+      - 'src/services/listPages.ts'
+      - 'src/services/notifications.ts'
+      - 'tests/list-pages.test.mjs'
       - 'src/navigation/BreatheFlow.tsx'
       - 'tests/resources.test.mjs'
       - 'tests/resource-access.test.mjs'
