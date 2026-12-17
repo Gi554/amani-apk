@@ -46,6 +46,13 @@ export function createResources(get:Get,post:Post){
     if(item.id!==id) throw new Error('wrong-resource');
     return item;
   }
+  async function confirm(item:ReturnType<typeof resource>,signal:AbortSignal){
+    if(signal.aborted)throw Error('cancelled');
+    const current=await detail(item.id,signal);
+    if(signal.aborted)throw Error('cancelled');
+    if(current.kind!==item.kind||current.file!==item.file||current.url!==item.url||
+      current.title!==item.title||current.description!==item.description)throw Error('resource-changed');
+  }
   async function favorites(visible:readonly number[],signal?:AbortSignal){
     const items=rows(await get('/api/favorites/',signal));
     if(signal?.aborted)throw Error('cancelled');
@@ -73,5 +80,5 @@ export function createResources(get:Get,post:Post){
       return flag;
     }finally{busy.delete(id);}
   }
-  return {list,detail,favorites,toggle};
+  return {list,detail,confirm,favorites,toggle};
 }
