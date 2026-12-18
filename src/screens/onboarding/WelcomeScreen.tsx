@@ -1,5 +1,13 @@
 import { useWindowDimensions, View } from 'react-native';
-import { AmaniText, Band, Button, DuoIllustration, Screen } from '../../components';
+import {
+  AmaniText,
+  Band,
+  Button,
+  DuoIllustration,
+  HelpButton,
+  Screen,
+  TextLink,
+} from '../../components';
 import { spacing } from '../../theme';
 
 const ILLUSTRATION_RATIO = 400 / 412;
@@ -21,6 +29,10 @@ export function WelcomeScreen({ onStart, onLogin, onSkip, onHelp }: WelcomeScree
         grow
         style={{ paddingHorizontal: 0, paddingBottom: 0 }}
       >
+        {/* En haut : l'aide reste visible même sur un petit écran ou avec un grand texte. */}
+        <View style={{ alignItems: 'flex-end', paddingHorizontal: spacing.gutter }}>
+          <HelpButton onPress={onHelp} />
+        </View>
         {/* Hauteur minimale aux proportions du dessin, pour ne jamais rogner le logo. */}
         <View
           importantForAccessibility="no-hide-descendants"
@@ -37,9 +49,8 @@ export function WelcomeScreen({ onStart, onLogin, onSkip, onHelp }: WelcomeScree
         <View style={{ gap: spacing.sm }}>
           <Button label="Commencer" onPress={onStart} />
           <Button label="Explorer sans compte" variant="outline" onPress={onSkip} />
-          <Button label="J’ai besoin d’aide" variant="help" onPress={onHelp} />
-          <Button label="J’ai déjà un compte" variant="outline" onPress={onLogin} />
         </View>
+        <TextLink label="J’ai déjà un compte" align="center" onPress={onLogin} />
       </Band>
     </Screen>
   );

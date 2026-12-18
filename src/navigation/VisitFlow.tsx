@@ -123,7 +123,7 @@ export function VisitFlow(props:Props){
   });
   const {data,error,loading,onRetry}=request;
   const common={onBack:back,onHelp:help,onSelectTab:tab,error,loading,onRetry};
-  if(route.kind==='home')return <DirectoryScreen {...common} professionals={data?.people??[]}
+  if(route.kind==='home')return <DirectoryScreen {...common} visitor={!props.signedIn} professionals={data?.people??[]}
     onOpen={slug=>push({kind:'profile',slug})}/>;
   if(route.kind==='profile')return <ProfessionalScreen {...common} profile={data?.person??null}
     onMessage={slug=>{
