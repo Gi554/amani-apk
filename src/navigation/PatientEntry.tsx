@@ -30,7 +30,19 @@ import {acceptsCalls,afterRoom} from '../services/callRouting';
 import {createCallCancel} from '../services/callCancel';
 import {createCalls} from '../services/calls';
 import type {Ring} from '../services/nativePeer';
-import {Alert} from 'react-native';
+import {Alert,Linking} from 'react-native';
+import {publicContacts,publicDialer} from '../services/publicHelp';
+
+function confirmMedicalHelp(number:string){
+  const dial=publicDialer(number,uri=>Linking.openURL(uri),()=>Alert.alert(
+    'Téléphone indisponible','Au Bénin, composez le 112 sur un autre téléphone ou demandez à quelqu’un de le faire.'
+  ));
+  if(dial)Alert.alert('Êtes-vous au Bénin ?',
+    'Au Bénin, le 112 joint le SAMU. Dans un autre pays, appelez les secours locaux.',[
+      {text:'Annuler',style:'cancel'},
+      {text:'Oui, ouvrir le téléphone',onPress:dial},
+    ]);
+}
 import {createIdentity} from '../services/identity';
 import {AvatarScreen,IdentityScreen,type IdentityValues} from '../screens/account';
 import {NotificationCenter} from './NotificationCenter';
@@ -233,7 +245,7 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
           blockScreenshots={{value:prefs.blockScreenshots,onChange:blockScreenshots=>change({blockScreenshots})}}/>:
         top.kind==='language'?<LanguageSettingsScreen languages={languages} selected={prefs.language} onSelect={selectLanguage} onBack={close}/>:
         top.kind==='account'?<Account load={loadProfile} languageName={translation(prefs.language).label} push={push} back={close}/>:
-        top.kind==='help'?access?null:<HelpScreen contacts={[]} onCall={()=>{}} onBack={close}
+        top.kind==='help'?access?null:<HelpScreen contacts={publicContacts} onCall={confirmMedicalHelp} onBack={close}
           onGrounding={()=>push({kind:'grounding'})}/>:
         top.kind==='grounding'?<GroundingScreen onBack={close} onHelp={close}
           onBreathe={()=>push({kind:'calm'})}/>:
