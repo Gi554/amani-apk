@@ -6,10 +6,12 @@ import {
   WelcomeScreen, LanguageScreen, NeedsScreen, SupportScreen, MatchesScreen,
   type MatchedProfessional,
 } from '../screens/onboarding';
-import {initial, transition, type Answers} from './orientation';
+import {firstQuestion, initial, transition, type Answers} from './orientation';
 
 export type OnboardingFlowProps = {
   skipOpening?:boolean;
+  questionsOnly:boolean;
+  onStart:()=>void;
   language:Language;
   onLanguage:(value:Language)=>void;
   onLogin:()=>void;
@@ -21,22 +23,28 @@ export type OnboardingFlowProps = {
 };
 
 export function OnboardingFlow(props:OnboardingFlowProps){
-  const [state,dispatch]=useReducer(transition,{...initial,language:props.language,step:props.skipOpening?"welcome":"opening"});
+  const first=firstQuestion(languages.length);
+  const [state,dispatch]=useReducer(transition,{
+    ...initial,language:props.language,step:props.questionsOnly?first:props.skipOpening?'welcome':'opening',
+  });
   const {step,language,needs,styles,intensity}=state;
   const advance=()=>dispatch({type:'advance',from:step});
-  const back=()=>dispatch({type:'back'});
+  const back=()=>{
+    if(step===first)return props.onSkip();
+    dispatch({type:'back'});
+  };
   useEffect(()=>{
     if(step==='welcome'||step==='opening') return;
     const event=BackHandler.addEventListener('hardwareBackPress',()=>{
-      dispatch({type:'back'});
+      back();
       return true;
     });
     return ()=>event.remove();
-  },[step]);
+  },[step,props.onSkip]);
 
   switch(step){
     case 'opening':return <OpeningScreen onFinish={advance}/>;
-    case 'welcome':return <WelcomeScreen onStart={advance} onLogin={props.onLogin}/>;
+    case 'welcome':return <WelcomeScreen onStart={props.onStart} onLogin={props.onLogin} onSkip={props.onSkip} onHelp={props.onHelp}/>;
     case 'language':return <LanguageScreen languages={languages}
       selected={language} onSelect={value=>dispatch({type:'language',value:languageOf(value)})}
       onBack={back} onContinue={()=>{props.onLanguage(languageOf(language));advance();}}/>;

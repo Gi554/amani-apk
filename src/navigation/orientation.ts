@@ -19,6 +19,10 @@ type Action =
 const order:Step[]=['opening','welcome','language','needs','support','matches'];
 export const initial:State={step:'opening',language:'fr',needs:[],styles:[],intensity:null};
 
+export function firstQuestion(languageCount:number):Step{
+  return languageCount>1?'language':'needs';
+}
+
 function toggle<T>(values:T[],value:T){
   return values.includes(value)?values.filter(v=>v!==value):[...values,value];
 }

@@ -7,9 +7,11 @@ const ILLUSTRATION_RATIO = 400 / 412;
 export interface WelcomeScreenProps {
   onStart: () => void;
   onLogin: () => void;
+  onSkip: () => void;
+  onHelp: () => void;
 }
 
-export function WelcomeScreen({ onStart, onLogin }: WelcomeScreenProps) {
+export function WelcomeScreen({ onStart, onLogin, onSkip, onHelp }: WelcomeScreenProps) {
   const { width } = useWindowDimensions();
   return (
     <Screen>
@@ -34,6 +36,8 @@ export function WelcomeScreen({ onStart, onLogin }: WelcomeScreenProps) {
         </AmaniText>
         <View style={{ gap: spacing.sm }}>
           <Button label="Commencer" onPress={onStart} />
+          <Button label="Explorer sans compte" variant="outline" onPress={onSkip} />
+          <Button label="J’ai besoin d’aide" variant="help" onPress={onHelp} />
           <Button label="J’ai déjà un compte" variant="outline" onPress={onLogin} />
         </View>
       </Band>
