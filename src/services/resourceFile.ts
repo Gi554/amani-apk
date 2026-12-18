@@ -1,10 +1,11 @@
+import deployment from '../../deployment.cjs';
 type Download=(url:string,options:RequestInit)=>Promise<Response>;
 
 export function hostedResource(link:string|null){
   if(!link)return false;
   try{
     const url=new URL(link);
-    return url.origin==='https://api-test.amanibj.com'&&!url.username&&!url.password&&
+    return url.origin===deployment.apiOrigin&&!url.username&&!url.password&&
       /^\/(api\/)?media\//.test(url.pathname);
   }catch{return false;}
 }

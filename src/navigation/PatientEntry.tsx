@@ -58,15 +58,16 @@ import appConfig from '../../app.json';
 import {previewMobileMoney} from '../services/mobileMoney';
 import * as SecureStore from 'expo-secure-store';
 
-const origin = 'https://api-test.amanibj.com';
+import deployment from '../../deployment.cjs';
+const origin = deployment.apiOrigin;
 const api = createApi(origin);
 const directory = createDirectory(api.get);
 const load = createOnboardingDirectory(directory, origin);
-const vault = createSessionVault(SecureStore, 'test');
+const vault = createSessionVault(SecureStore, deployment.storage);
 const session = createPatientSession(vault, api.post, ()=>Alert.alert(
   'Effacement local impossible','Avant de rouvrir Amani, effacez les données de l’application dans les paramètres Android.'
 ));
-const resumeTab=createResumeTab(SecureStore,'test');
+const resumeTab=createResumeTab(SecureStore,deployment.storage);
 export function resetNavigation(){void resumeTab.reset();}
 session.subscribe(()=>{void draftVault.reset();resetNavigation();});
 const profile = createPatientProfile(api.get, session.read);
