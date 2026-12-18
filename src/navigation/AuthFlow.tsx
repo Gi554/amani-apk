@@ -14,13 +14,14 @@ import type {createApi} from '../api/http';
 
 type Step = 'login'|'signup'|'code'|'forgot'|'reset'|'changed'|'recovery';
 type Props = {
+  startSignup?:boolean;
   api:ReturnType<typeof createApi>;
   onExit:()=>void;
   onVerified:(tokens:PatientTokens)=>Promise<void>;
 };
 
-export function AuthFlow({api,onExit,onVerified}:Props) {
-  const [step,setStep]=useState<Step>('login');
+export function AuthFlow({api,onExit,onVerified,startSignup}:Props) {
+  const [step,setStep]=useState<Step>(startSignup?'signup':'login');
   const [email,setEmail]=useState('');
   const [pending,setPending]=useState<OtpChallenge|null>(null);
   const [resends,setResends]=useState(0);
@@ -37,7 +38,7 @@ export function AuthFlow({api,onExit,onVerified}:Props) {
   }
   function back(){
     if(active.current) return;
-    if(step==='login') return onExit();
+    if(step==='login'||(startSignup&&step==='signup')) return onExit();
     setKey('');
     setPending(null);
     go(step==='reset'?'forgot':'login');

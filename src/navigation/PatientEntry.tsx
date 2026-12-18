@@ -56,6 +56,8 @@ import {protectWindow} from '../services/deviceLock';
 import { Modal } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { spacing, useAmaniFonts } from '../theme';
+import {entryPage,guestDestination,guestMemory,type GuestPage} from '../services/guestEntry';
+import {GuestHome} from './GuestHome';
 import { OnboardingFlow } from './OnboardingFlow';
 import {avatarId,AvatarProvider,defaultAvatar,readAvatar,useAvatar,type AvatarChoice} from '../components';
 import { AmaniText, Band, Button, type TabKey, Notice, Screen, TopBar } from '../components';
@@ -79,6 +81,7 @@ const vault = createSessionVault(SecureStore, deployment.storage);
 const session = createPatientSession(vault, api.post, ()=>Alert.alert(
   'Effacement local impossible','Avant de rouvrir Amani, effacez les données de l’application dans les paramètres Android.'
 ));
+const guest=guestMemory(SecureStore,deployment.storage);
 const resumeTab=createResumeTab(SecureStore,deployment.storage);
 export function resetNavigation(){void resumeTab.reset();}
 session.subscribe(()=>{void draftVault.reset();resetNavigation();});
@@ -107,7 +110,7 @@ const calls=createCalls(readPatient,write('post'),createCallCancel(readPatient,o
 const history=createPaymentHistory(readPatient);
 const submitClaim=createPaymentClaim(api.post);
 const personalData=createAccountData(readPatient,write('post'));
-type Route = {kind:'language'} | {kind:'after'} | {kind:'reflection'} | {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'avatar'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login'} | {kind:'help'} | {kind:'account'};
+type Route = {kind:'language'} | {kind:'after'} | {kind:'reflection'} | {kind:'data'} | {kind:'grounding'} | {kind:'calm'} | {kind:'payments'} | {kind:'privacy'} | {kind:'room';session:Session} | {kind:'identity'} | {kind:'avatar'} | {kind:'notifications'} | {kind:'settings'} | Visit | {kind:'login';signup?:boolean} | {kind:'help'} | {kind:'account'};
  type Navigate = (route: Route) => void;
 
 type EntryProps={pushRegistry?:PushRegistry;support?:SupportAccess;prefs:Preferences;change:(patch:Partial<Preferences>)=>void;hidden:boolean};
@@ -132,9 +135,18 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
   },[]);
   const [target,setTarget]=useState<{key:number;tab:TabKey;groups?:boolean;requests?:boolean}>({key:0,tab:'today'});
   function tab(value:TabKey){
-    if(!canResume && value==='talk'){setStack([{kind:'home'}]);return;}
-    if(!canResume && value==='journal'){login();return;}
-    if(!canResume && value==='breathe'){login();return;}
+    if(!canResume){
+      const next=guestDestination(value);
+      if(next==='account-required'){
+        Alert.alert('Votre carnet personnel','Connectez-vous pour écrire et retrouver vos pages sur votre compte.',[
+          {text:'Annuler',style:'cancel'},{text:'Se connecter',onPress:login},
+          {text:'Créer un compte',onPress:signup},
+        ]);
+      }else if(next==='today'){setPage('today');setStack([]);}
+      else if(next==='home')setStack([{kind:'home'}]);
+      else push({kind:'calm'});
+      return;
+    }
     setTarget(t=>({key:t.key+1,tab:value}));
     setStack([]);
   }
@@ -155,16 +167,26 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
     route.kind==='payment'&&entries.at(-1)?.kind==='appointment'?[...entries.slice(0,-1),route]:[...entries,route]);
   const close = () => {if(!locked.current)setStack(entries => entries.slice(0,-1));};
   const [returned,setReturned]=useState(false);
-  const [canResume, setCanResume] = useState(false);
+  const [page,setPage]=useState<GuestPage|'dashboard'>();
+  const canResume=page==='dashboard';
+  function visit(next:'questions'|'today'){
+    void guest.mark();
+    setPage(next);
+  }
   useEffect(() => {
     let live = true;
-    session.available().then(async available=>{
+    async function restore(){
+      const available=await session.available().catch(()=>false);
       if(!live)return;
-      if(!available){await Promise.all([draftVault.reset(),resumeTab.reset()]);return;}
-      const [tab]=await Promise.all([resumeTab.restore(prefs.lock),draftVault.restore()]);
-      if(live)setTarget({key:0,tab});
-      if(live)setCanResume(true);
-    }).catch(() => {});
+      if(available){
+        const [tab]=await Promise.all([resumeTab.restore(prefs.lock),draftVault.restore()]);
+        if(live){setTarget({key:0,tab});setPage(entryPage(true,false));}
+        return;
+      }
+      const [seen]=await Promise.all([guest.read(),draftVault.reset(),resumeTab.reset()]);
+      if(live)setPage(entryPage(false,seen));
+    }
+    void restore().catch(()=>{if(live)setPage('welcome');});
     return () => { live = false; };
   }, []);
   useEffect(()=>{if(!canResume)forgetSupport();},[canResume]);
@@ -194,19 +216,23 @@ function PatientRoutes({prefs,change,hidden,support,pushRegistry}:EntryProps) {
     close();
   }
   const login = () => push({ kind: canResume ? 'account' : 'login' });
+  const signup=()=>push({kind:'login',signup:true});
   const home = () => push({ kind: 'home' });
-  if (!loaded && !error) return null;
-  if (top?.kind === 'login') return <AuthFlow api={api} onExit={()=>{setReturned(true);close();}} onVerified={async tokens=>{
+  if (!page||(!loaded&&!error)) return null;
+  if (top?.kind === 'login') return <AuthFlow api={api} startSignup={top.signup} onExit={()=>{setReturned(true);close();}} onVerified={async tokens=>{
     await Promise.all([draftVault.reset(),resumeTab.reset()]);
     await session.login(tokens);
-    setCanResume(true);
+    setPage('dashboard');
     setStack(old=>old.at(-2)?.kind==='profile'?old.slice(0,-1):[]);
   }}/>;
   return <AvatarProvider value={avatar}>
     {canResume?<VoiceBlocked.Provider value={!!top||hidden}><PatientDashboard onInbox={callEvents.onInbox} trackTab={resumeTab.track} deviceLock={prefs.lock} requests={!!target.requests} discreet={prefs.discreet} groups={!!target.groups} revision={revision} edit={()=>push({kind:'identity'})} key={target.key} start={target.tab} onAgenda={()=>push({kind:'agenda'})} data={dashboard} profile={loadProfile}
       onAccount={()=>push({kind:'account'})} onTalk={home} onSpecialist={slug=>push({kind:'profile',slug})} onHelp={()=>push({kind:'help'})}/></VoiceBlocked.Provider>:
-    <OnboardingFlow language={prefs.language} onLanguage={selectLanguage} skipOpening={returned || canResume} loadProfessionals={load} onOpen={slug => push({kind:'profile', slug})}
-      onLogin={login} onHelp={() => push({kind:'help'})} onContinue={home} onSkip={home} />}
+    page==='today'?<GuestHome tab={tab} help={()=>push({kind:'help'})} questions={()=>visit('questions')} login={login} signup={signup}/>:
+    <OnboardingFlow key={page} questionsOnly={page==='questions'} onStart={()=>visit('questions')}
+      language={prefs.language} onLanguage={selectLanguage} skipOpening={returned} loadProfessionals={load}
+      onOpen={slug=>{visit('today');push({kind:'profile',slug});}}
+      onLogin={login} onHelp={()=>push({kind:'help'})} onContinue={()=>visit('today')} onSkip={()=>visit('today')} />}
     <Modal key={String(protectWindow(prefs))} visible={!!top} onRequestClose={hidden?()=>{}:dismiss} animationType="slide">
       {top && <PrivateWindow><SafeAreaProvider>
         {access&&stack.some(route=>route.kind==='help')&&<View style={{flex:1,display:top.kind==='help'?'flex':'none'}}>
