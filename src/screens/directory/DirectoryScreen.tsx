@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, Pressable, useWindowDimensions, View } from 'react-native';
 import {
   AmaniText,
   Band,
@@ -32,6 +32,8 @@ export interface DirectoryScreenProps {
   onBack: () => void;
   onSelectTab: (tab: TabKey) => void;
   onHelp: () => void;
+  /** Sans compte : dit tout de suite ce qui est libre et ce qui ne l'est pas. */
+  visitor?: boolean;
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -44,6 +46,7 @@ export function DirectoryScreen({
   onBack,
   onSelectTab,
   onHelp,
+  visitor = false,
   loading = false,
   error,
   onRetry,
@@ -71,9 +74,14 @@ export function DirectoryScreen({
         ListHeaderComponent={
           <Band top>
             <TopBar onBack={onBack} />
-            <AmaniText variant="title" style={{ marginBottom: spacing.md }}>
+            <AmaniText variant="title" style={{ marginBottom: visitor ? spacing.xs : spacing.md }}>
               Des gens formés pour écouter
             </AmaniText>
+            {visitor ? (
+              <AmaniText style={{ marginBottom: spacing.md }}>
+                Prenez le temps de regarder. Le compte ne sert que pour écrire ou réserver.
+              </AmaniText>
+            ) : null}
             <ChipGroup
               accessibilityLabel="Type d’accompagnement"
               options={filters}
@@ -117,6 +125,9 @@ function ProfessionalBand({ professional, onOpen }: ProfessionalBandProps) {
   const job = specialty || (isSpiritual(role) ? 'Accompagnement spirituel' : 'Spécialiste');
   const cost = price && !isFree(price) ? formatPrice(price, currency) : 'Gratuit';
   const languagesText = languages.join(', ');
+  const { width, fontScale } = useWindowDimensions();
+  /** Grand texte : le portrait passe dessous, pour ne jamais cacher le prix. */
+  const stacked = width / fontScale < 260;
   return (
     <Pressable
       accessibilityRole="button"
@@ -130,8 +141,8 @@ function ProfessionalBand({ professional, onOpen }: ProfessionalBandProps) {
         <Band
           color="lavender"
           style={{
-            flexDirection: 'row',
-            gap: spacing.xs,
+            flexDirection: stacked ? 'column' : 'row',
+            gap: stacked ? 0 : spacing.xs,
             marginBottom: borders.line,
             paddingTop: 0,
             paddingRight: 0,
@@ -139,7 +150,13 @@ function ProfessionalBand({ professional, onOpen }: ProfessionalBandProps) {
             opacity: pressed ? 0.8 : 1,
           }}
         >
-          <View style={{ flex: 1, justifyContent: 'center', paddingVertical: spacing.md }}>
+          <View
+            style={{
+              ...(stacked ? { paddingRight: spacing.gutter } : { flex: 1 }),
+              justifyContent: 'center',
+              paddingVertical: spacing.md,
+            }}
+          >
             <AmaniText variant="heading">{name}</AmaniText>
             <AmaniText>{job}</AmaniText>
             {languagesText ? <AmaniText>{languagesText}</AmaniText> : null}
@@ -147,7 +164,9 @@ function ProfessionalBand({ professional, onOpen }: ProfessionalBandProps) {
               {available ? cost : 'Indisponible en ce moment'}
             </AmaniText>
           </View>
-          <PersonBust name={name} uri={photoUrl} />
+          <View style={stacked ? { alignSelf: 'flex-end', marginTop: -spacing.md } : null}>
+            <PersonBust name={name} uri={photoUrl} />
+          </View>
         </Band>
       )}
     </Pressable>
