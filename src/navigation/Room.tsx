@@ -1,6 +1,7 @@
 import {watchIncoming} from '../services/incomingWatch';
 import type {createCallEvents} from '../services/liveChat';
 import {whileActive} from '../services/whileActive';
+import {sameCall} from '../services/callResume';
 import {callExit} from '../services/callExit';
 import {useEffect,useRef,useState,type MutableRefObject} from 'react';
 import {Alert,AppState} from 'react-native';
@@ -211,7 +212,8 @@ export function Room({session,api,exit,onBack,profile,hidden}:Props){
       }
       const other=ring?ring.caller:visit?.receiver;
       if(!other||call.media!==(video?'video':'audio')||
-          (ring?call.caller!==other:call.receiver!==other||call.consultationId!==visit?.id))throw Error('unexpected-peer');
+          (ring?call.status!=='active'||!sameCall(ring,call):
+            !call.caller||call.receiver!==other||call.consultationId!==visit?.id||!['active','pending'].includes(call.status)))throw Error('unexpected-peer');
       active.current=call;
       stopRinging.current?.();
       if(!ring)setStatus('waiting');
