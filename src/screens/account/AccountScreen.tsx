@@ -15,6 +15,7 @@ import {
   TopBar,
   type IconName,
 } from '../../components';
+import { versionLabel } from '../../services/appVersion';
 import { radii, spacing, useTheme } from '../../theme';
 
 export interface AccountScreenProps {
@@ -169,6 +170,17 @@ export function AccountScreen({
         <View style={{ marginTop: spacing.md }}>
           <TextLink label="Me déconnecter" onPress={onLogout} disabled={busy} />
         </View>
+        {versionLabel ? (
+          <AmaniText
+            variant="caption"
+            color="inkMuted"
+            align="center"
+            selectable
+            style={{ marginTop: spacing.lg }}
+          >
+            {versionLabel}
+          </AmaniText>
+        ) : null}
       </Band>
     </Screen>
   );
