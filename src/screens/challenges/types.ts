@@ -25,10 +25,9 @@ export interface SharedChallenge {
   unit: string;
 }
 
-/** Séance avec un référent spirituel, payée par PHLECH. `null` partout où elle n'est plus à gagner. */
+/** Consultation avec un référent spirituel et un mois de messages, payés par PHLECH. `null` partout où elle n'est plus à gagner. */
 export interface SessionOffer {
   price: number;
-  minutes: number;
 }
 
 export interface Reward {

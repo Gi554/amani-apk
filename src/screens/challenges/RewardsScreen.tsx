@@ -13,6 +13,7 @@ import { spacing } from '../../theme';
 import { CowrieBalance } from './Cowrie';
 import { cowries, formatCount, missing, share } from './cowries';
 import { Meter } from './Meter';
+import { REFERENT_VALUE } from './referentValue';
 import { RewardList } from './RewardList';
 import { SessionTicket } from './SessionTicket';
 import type { Reward, SessionOffer } from './types';
@@ -65,7 +66,7 @@ export function RewardsScreen({
             Une séance spirituelle offerte
           </AmaniText>
           <AmaniText style={{ marginBottom: spacing.sm }}>
-            {`${session.minutes} minutes avec un référent spirituel, au choix. Une par personne, à gagner jusqu’au ${lastDay}.`}
+            {`Une consultation avec un référent spirituel, au choix, puis 1 mois pour lui écrire. Valeur : ${REFERENT_VALUE}. Une par personne, à gagner jusqu’au ${lastDay}.`}
           </AmaniText>
           <Meter
             value={share(balance, session.price)}

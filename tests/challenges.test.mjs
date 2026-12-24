@@ -84,3 +84,12 @@ test('Le parrainage n’indique jamais qui a utilisé le code', () => {
   assert.match(read('InviteScreen.tsx'), /Vous ne saurez jamais qui a utilisé votre code/);
   assert.match(read('InviteCodeScreen.tsx'), /label="Continuer sans code"/);
 });
+
+test('La récompense annonce la consultation et le mois de messages, sans durée inventée', () => {
+  for (const file of ['RewardsScreen.tsx', 'SessionWonScreen.tsx']) {
+    assert.match(read(file), /consultation avec un référent spirituel/, file);
+    assert.match(read(file), /1 mois pour lui écrire/, file);
+    assert.doesNotMatch(read(file), /minutes/, file);
+  }
+  assert.match(read('referentValue.ts'), /spiritualPrice/);
+});
