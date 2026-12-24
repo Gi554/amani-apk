@@ -16,7 +16,7 @@ import {
   TopBar,
   type IconName,
 } from '../../components';
-import { radii, spacing, useTheme } from '../../theme';
+import { radii, spacing, useTheme, useTopTheme } from '../../theme';
 import { CircleIllustration } from './CircleIllustration';
 import type { SupportGroup } from './types';
 
@@ -61,6 +61,7 @@ export function GroupScreen({
   onRetry,
 }: GroupScreenProps) {
   const { colors } = useTheme();
+  const { colors: top } = useTopTheme();
   const [leaving, setLeaving] = useState(false);
   const topBar = (
     <TopBar onBack={onBack} right={onHelp ? <HelpButton onPress={onHelp} /> : undefined} />
@@ -113,10 +114,10 @@ export function GroupScreen({
               paddingVertical: spacing.xs,
               paddingHorizontal: spacing.md,
               borderRadius: radii.round,
-              backgroundColor: colors.accent,
+              backgroundColor: top.accent,
             }}
           >
-            <Icon name="talk" color={colors.onAccent} />
+            <Icon name="talk" color={top.onAccent} />
             <AmaniText variant="bodyStrong" color="onAccent" style={{ flexShrink: 1 }}>La séance est ouverte</AmaniText>
           </View>
         ) : null}

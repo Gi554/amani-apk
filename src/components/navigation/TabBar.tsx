@@ -1,6 +1,6 @@
 import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { radii, spacing, useTheme } from '../../theme';
+import { NightSurface, radii, spacing, useTheme } from '../../theme';
 import { PressableScale } from '../actions/PressableScale';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/iconPaths';
@@ -38,7 +38,13 @@ export interface TabBarProps {
 }
 
 /** Barre du bas : quatre onglets et l'aide, toujours au même endroit. Ne connaît pas le routeur. */
-export function TabBar({ active, onSelect, onHelp }: TabBarProps) {
+export function TabBar(props: TabBarProps) {
+  const { season } = useTheme();
+  const bar = <Bar {...props} />;
+  return season ? <NightSurface>{bar}</NightSurface> : bar;
+}
+
+function Bar({ active, onSelect, onHelp }: TabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   /** À 320 dp, « Souffler » et « Aujourd'hui » remplissent déjà leur onglet. */
@@ -67,10 +73,10 @@ export function TabBar({ active, onSelect, onHelp }: TabBarProps) {
               containerStyle={{ flex }}
               style={item(selected ? colors.tabSelected : 'transparent')}
             >
-              <Icon name={icons[key]} size={28} color={selected ? colors.accent : undefined} />
+              <Icon name={icons[key]} size={28} color={selected ? colors.onTabSelected : undefined} />
               <AmaniText
                 variant={selected ? 'captionStrong' : 'caption'}
-                color={selected ? 'accent' : 'ink'}
+                color={selected ? 'onTabSelected' : 'ink'}
                 numberOfLines={1}
                 maxFontSizeMultiplier={largest}
               >

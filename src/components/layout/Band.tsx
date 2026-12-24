@@ -1,5 +1,12 @@
 import { useContext, type ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  StatusBar,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EnterView } from '../../animations/EnterView';
 import {
@@ -12,6 +19,7 @@ import {
   type NightTone,
 } from '../../theme';
 import { BackdropContext, OnBackdropProvider } from '../backdrop/backdropContext';
+import { Garland, garlandHeight } from '../season/Garland';
 import { BandColorProvider } from './bandContext';
 
 export interface BandProps {
@@ -36,10 +44,13 @@ export interface BandProps {
  * Un filet sépare deux bandes claires qui se suivent.
  * La première bande laisse voir les motifs de l'écran ; les suivantes restent unies, pour lire.
  * L'aplat est posé tout de suite ; seul le contenu glisse à l'ouverture de l'écran.
+ * Pendant une saison, la première bande devient sombre et porte la guirlande.
  */
 export function Band({ color = 'paper', tone, top, bottom, grow, style, children }: BandProps) {
-  const { colors } = useTheme();
-  const surface = surfaceOf(color);
+  const { colors, festive } = useTheme();
+  const { width } = useWindowDimensions();
+  const dressed = festive && top === true;
+  const surface = dressed ? 'night' : surfaceOf(color);
   const onBackdrop = useContext(BackdropContext) === surface && top === true;
   const insets = useSafeAreaInsets();
   // Ce qui place la bande dans l'écran reste sur l'aplat, le reste met en page le contenu.
@@ -71,7 +82,9 @@ export function Band({ color = 'paper', tone, top, bottom, grow, style, children
           style={[
             {
               paddingHorizontal: spacing.gutter,
-              paddingTop: top ? insets.top + spacing.xs : spacing.lg,
+              paddingTop: top
+                ? insets.top + (dressed ? garlandHeight(width) : spacing.xs)
+                : spacing.lg,
               paddingBottom: spacing.lg + (bottom ? insets.bottom : 0),
             },
             flex ? { flex: 1 } : { flexGrow: 1 },
@@ -80,6 +93,12 @@ export function Band({ color = 'paper', tone, top, bottom, grow, style, children
         >
           <OnBackdropProvider value={onBackdrop}>{children}</OnBackdropProvider>
         </EnterView>
+        {dressed ? (
+          <>
+            <StatusBar barStyle="light-content" />
+            <Garland width={width} top={insets.top} />
+          </>
+        ) : null}
       </View>
     </BandColorProvider>
   );

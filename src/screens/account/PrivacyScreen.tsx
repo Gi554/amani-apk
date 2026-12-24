@@ -9,7 +9,7 @@ import {
   SwitchRow,
   TopBar,
 } from '../../components';
-import { radii, spacing, useTheme, type ThemePreference } from '../../theme';
+import { brandColors, PaperSurface, radii, spacing, useTheme, type ThemePreference } from '../../theme';
 
 /** Un réglage disponible sur ce téléphone. Absent : la ligne n'est pas affichée. */
 export interface Setting {
@@ -43,7 +43,7 @@ export function PrivacyScreen({
   onThemeChange,
   onBack,
 }: PrivacyScreenProps) {
-  const { colors } = useTheme();
+  const { colors, scheme, season } = useTheme();
   return (
     <Screen>
       <Band color="lavender" top>
@@ -67,13 +67,19 @@ export function PrivacyScreen({
             backgroundColor: colors.paper,
           }}
         >
-          <AmaniMark width={44} decorative />
-          <View style={{ flex: 1 }}>
-            <AmaniText variant="bodyStrong">{discreet.value ? 'Rappel' : 'Amani'}</AmaniText>
-            <AmaniText>
-              {discreet.value ? 'Vous avez un moment réservé.' : 'Séance aujourd’hui à 14 h 30.'}
-            </AmaniText>
-          </View>
+          <AmaniMark
+            width={44}
+            decorative
+            color={season && scheme === 'light' ? brandColors.violet : undefined}
+          />
+          <PaperSurface>
+            <View style={{ flex: 1 }}>
+              <AmaniText variant="bodyStrong">{discreet.value ? 'Rappel' : 'Amani'}</AmaniText>
+              <AmaniText>
+                {discreet.value ? 'Vous avez un moment réservé.' : 'Séance aujourd’hui à 14 h 30.'}
+              </AmaniText>
+            </View>
+          </PaperSurface>
         </View>
         <AmaniText variant="caption" style={{ marginTop: spacing.xs }}>
           Exemple de notification

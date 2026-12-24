@@ -19,6 +19,13 @@ export const durations = {
     details: { delay: 1800, duration: 400 },
     waves: { delay: 2000, duration: 600 },
   },
+  /** Ouverture 2027, trois secondes : les proches arrivent, puis les chiffres s'allument. */
+  edition: {
+    friends: { delay: 100, stagger: 180, duration: 620 },
+    digits: { delay: 1050, stagger: 220, duration: 320 },
+    title: { delay: 1700, duration: 400 },
+    hold: 850,
+  },
 } as const;
 
 /** Points de contrôle pour `Easing.bezier(...easings.soft)`. */

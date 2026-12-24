@@ -32,8 +32,9 @@ export interface ThemeColors {
   help: string;
   onHelp: string;
   tabBar: string;
-  /** Onglet ouvert. Le texte posé dessus utilise `accent`. */
+  /** Onglet ouvert, et le texte posé dessus. */
   tabSelected: string;
+  onTabSelected: string;
   /** Voile derrière les feuilles et les dialogues. */
   scrim: string;
 }
@@ -54,6 +55,7 @@ export const lightColors: ThemeColors = {
   onHelp: '#FFFFFF',
   tabBar: '#FCFAF6',
   tabSelected: '#EDE8FF',
+  onTabSelected: '#5336C8',
   scrim: '#12082299',
 };
 
@@ -73,6 +75,7 @@ export const darkColors: ThemeColors = {
   onHelp: '#241F35',
   tabBar: '#251F41',
   tabSelected: '#4A4078',
+  onTabSelected: '#C0B4FF',
   scrim: '#12082299',
 };
 

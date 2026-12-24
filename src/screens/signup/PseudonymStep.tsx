@@ -11,7 +11,7 @@ import {
   Thumb,
   TopBar,
 } from '../../components';
-import { radii, spacing, useTheme } from '../../theme';
+import { radii, PaperSurface, spacing, useTheme } from '../../theme';
 import { STEP_COUNT, type StepProps } from './types';
 
 export function PseudonymStep({ draft, onChange, onNext, onBack }: StepProps) {
@@ -37,15 +37,17 @@ export function PseudonymStep({ draft, onChange, onNext, onBack }: StepProps) {
             backgroundColor: colors.paper,
           }}
         >
-          <Thumb>
-            <Icon name="eye" />
-          </Thumb>
-          <View style={{ flex: 1 }}>
-            <AmaniText variant="caption">Les spécialistes et les groupes verront</AmaniText>
-            <AmaniText variant="label">
-              {usePseudonym ? pseudonym.trim() || 'votre pseudonyme' : 'votre prénom et votre nom'}
-            </AmaniText>
-          </View>
+          <PaperSurface>
+            <Thumb>
+              <Icon name="eye" />
+            </Thumb>
+            <View style={{ flex: 1 }}>
+              <AmaniText variant="caption">Les spécialistes et les groupes verront</AmaniText>
+              <AmaniText variant="label">
+                {usePseudonym ? pseudonym.trim() || 'votre pseudonyme' : 'votre prénom et votre nom'}
+              </AmaniText>
+            </View>
+          </PaperSurface>
         </View>
       </Band>
       <Band bottom>

@@ -29,7 +29,7 @@ export function HelpScreen({
   onBack,
 }: HelpScreenProps) {
   return (
-    <Screen animated={false}>
+    <Screen plain animated={false}>
       <Band color="lavender" top grow style={{ paddingBottom: 0 }}>
         <TopBar onBack={onBack} />
         <AmaniText variant="title" style={{ marginTop: 'auto' }}>
