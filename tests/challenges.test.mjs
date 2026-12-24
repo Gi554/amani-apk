@@ -8,6 +8,8 @@ import {
   sessionProgress,
   share,
 } from '../src/screens/challenges/cowries.ts';
+import { challengeCatalog } from '../src/screens/challenges/catalog.ts';
+import { cleanCode, inviteMessage } from '../src/screens/challenges/invite.ts';
 
 const folder = 'src/screens/challenges';
 const read = (file) => readFileSync(`${folder}/${file}`, 'utf8');
@@ -52,4 +54,33 @@ test('L’accueil ne montre les défis que si on les lui donne, et jamais après
   const home = readFileSync('src/screens/home/HomeScreen.tsx', 'utf8');
   assert.match(home, /challenges = null,/);
   assert.match(home, /challenges && !heavy \? <ChallengesBand/);
+});
+
+test('La séance à gagner est toujours annoncée comme spirituelle, sans remplacer un suivi', () => {
+  assert.match(sessionProgress(0, 900), /spirituelle/);
+  assert.match(sessionProgress(900, 900), /spirituelle/);
+  for (const file of ['RewardsScreen.tsx', 'SessionWonScreen.tsx', 'SessionReservedScreen.tsx', 'ChallengesEndedScreen.tsx']) {
+    assert.match(read(file), /spirituel/, file);
+  }
+  assert.match(read('SessionWonScreen.tsx'), /\{NOT_THERAPY\}/);
+});
+
+test('Aucun défi ne dépend de l’humeur, de l’aide ou de jours d’affilée', () => {
+  for (const [key, { title, detail }] of Object.entries(challengeCatalog)) {
+    assert.doesNotMatch(`${title} ${detail}`, /aller mieux|questionnaire|aide|affilée|d’alerte/i, key);
+  }
+});
+
+test('Le message d’invitation donne le code et ne parle pas de santé', () => {
+  const message = inviteMessage('ABC234', 'https://example.org');
+  assert.match(message, /ABC234/);
+  assert.match(message, /https:\/\/example\.org$/);
+  assert.doesNotMatch(message, /santé|psy|soin|thérap|déprim/i);
+  assert.doesNotMatch(inviteMessage('ABC234'), /undefined|\n$/);
+  assert.equal(cleanCode(' abc 234 '), 'ABC234');
+});
+
+test('Le parrainage n’indique jamais qui a utilisé le code', () => {
+  assert.match(read('InviteScreen.tsx'), /Vous ne saurez jamais qui a utilisé votre code/);
+  assert.match(read('InviteCodeScreen.tsx'), /label="Continuer sans code"/);
 });

@@ -1,7 +1,6 @@
 import {
   AmaniText,
   Band,
-  Divided,
   Screen,
   TabBar,
   TextLink,
@@ -10,8 +9,9 @@ import {
 } from '../../components';
 import { spacing } from '../../theme';
 import { CowrieBalance } from './Cowrie';
-import { CowrieRow } from './CowrieRow';
+import { ChallengeList } from './ChallengeList';
 import { cowries, formatCount, sessionProgress, share } from './cowries';
+import { InviteBand } from './InviteBand';
 import { Meter } from './Meter';
 import type { Challenge, SessionOffer, SharedChallenge } from './types';
 
@@ -20,7 +20,11 @@ export interface ChallengesScreenProps {
   /** `null` si la séance offerte est déjà gagnée ou n'est plus proposée. */
   session: SessionOffer | null;
   challenges: readonly Challenge[];
+  /** Défis plus longs, à relever quand on veut avant la fin. */
+  ongoing?: readonly Challenge[];
   shared: SharedChallenge | null;
+  /** Parrainage. `null` s'il est fermé ou si toutes les invitations ont servi. */
+  invite?: { reward: number; onOpen: () => void } | null;
   /** Dernier jour, par exemple « 28 février ». */
   lastDay: string;
   onOpenChallenge: (id: string) => void;
@@ -34,7 +38,9 @@ export function ChallengesScreen({
   balance,
   session,
   challenges,
+  ongoing = [],
   shared,
+  invite = null,
   lastDay,
   onOpenChallenge,
   onOpenRewards,
@@ -63,20 +69,15 @@ export function ChallengesScreen({
       </Band>
       <Band>
         <AmaniText variant="heading">Aujourd’hui</AmaniText>
-        <Divided>
-          {challenges.map(({ id, title, detail, icon, reward, done }) => (
-            <CowrieRow
-              key={id}
-              icon={icon}
-              title={title}
-              detail={done ? 'C’est fait' : detail}
-              amount={done ? null : `+${formatCount(reward)}`}
-              label={done ? `${title}, c’est fait` : `${title}, ${cowries(reward)} à gagner. ${detail}`}
-              onPress={() => onOpenChallenge(id)}
-            />
-          ))}
-        </Divided>
+        <ChallengeList challenges={challenges} onOpen={onOpenChallenge} />
       </Band>
+      {invite ? <InviteBand {...invite} /> : null}
+      {ongoing.length > 0 ? (
+        <Band>
+          <AmaniText variant="heading">À votre rythme</AmaniText>
+          <ChallengeList challenges={ongoing} onOpen={onOpenChallenge} />
+        </Band>
+      ) : null}
       {shared ? (
         <Band color="mango" grow>
           <AmaniText variant="heading">Le grand défi de la semaine</AmaniText>

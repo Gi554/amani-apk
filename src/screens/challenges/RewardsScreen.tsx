@@ -62,10 +62,10 @@ export function RewardsScreen({
         <Band color="mango">
           <SessionTicket width={Math.min(width - 96, 250)} />
           <AmaniText variant="heading" style={{ marginTop: spacing.xs }}>
-            Une séance offerte
+            Une séance spirituelle offerte
           </AmaniText>
           <AmaniText style={{ marginBottom: spacing.sm }}>
-            {`${session.minutes} minutes avec la personne de votre choix. Une par personne, à gagner jusqu’au ${lastDay}.`}
+            {`${session.minutes} minutes avec un référent spirituel, au choix. Une par personne, à gagner jusqu’au ${lastDay}.`}
           </AmaniText>
           <Meter
             value={share(balance, session.price)}

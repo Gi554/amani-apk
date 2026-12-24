@@ -6,14 +6,14 @@ import { CowrieIllustration } from './Cowrie';
 export interface ChallengesEndedScreenProps {
   /** Dernier jour pour prendre la séance gagnée, ou `null` s'il n'y en a pas à prendre. */
   sessionUntil: string | null;
-  onChooseProfessional: () => void;
+  onChooseReferent: () => void;
   onClose: () => void;
 }
 
 /** À montrer une seule fois, après la fin des défis. */
 export function ChallengesEndedScreen({
   sessionUntil,
-  onChooseProfessional,
+  onChooseReferent,
   onClose,
 }: ChallengesEndedScreenProps) {
   const { width } = useWindowDimensions();
@@ -32,8 +32,8 @@ export function ChallengesEndedScreen({
         <AmaniText variant="bodyStrong">Ce que vous avez gagné reste à vous.</AmaniText>
         {sessionUntil ? (
           <>
-            <AmaniText>{`Votre séance offerte vous attend jusqu’au ${sessionUntil}.`}</AmaniText>
-            <Button label="Choisir quelqu’un" onPress={onChooseProfessional} />
+            <AmaniText>{`Votre séance spirituelle vous attend jusqu’au ${sessionUntil}.`}</AmaniText>
+            <Button label="Choisir un référent spirituel" onPress={onChooseReferent} />
             <TextLink label="Aller à l’accueil" align="center" onPress={onClose} />
           </>
         ) : (
