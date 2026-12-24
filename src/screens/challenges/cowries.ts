@@ -15,5 +15,5 @@ export const missing = (balance: number, price: number): number => Math.max(0, p
 /** Ce qu'il reste à gagner avant la séance offerte. */
 export const sessionProgress = (balance: number, price: number): string => {
   const left = missing(balance, price);
-  return left > 0 ? `Encore ${cowries(left)} pour une séance offerte` : 'Votre séance offerte est à portée de main';
+  return left > 0 ? `Encore ${cowries(left)} pour une séance spirituelle offerte` : 'Votre séance spirituelle est à portée de main';
 };

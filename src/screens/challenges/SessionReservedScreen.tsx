@@ -31,7 +31,7 @@ export function SessionReservedScreen({
       <Band color="lavender" top grow style={{ justifyContent: 'center' }}>
         <SessionTicket width={Math.min(width - spacing.xxl, 340)} />
         <AmaniText variant="title" style={{ marginTop: spacing.lg }}>
-          Votre séance est réservée.
+          Votre séance spirituelle est réservée.
         </AmaniText>
         <AmaniText variant="heading">
           {`Vous pourrez la prendre dès le ${availableFrom}.`}

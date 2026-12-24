@@ -33,7 +33,7 @@ function SmallShell() {
 }
 
 /** Le grand cauri, vu de dos, avec le visage des personnages d'Amani. */
-function SmilingShell() {
+export function SmilingShell() {
   return (
     <>
       <Path d={SHELL} fill={festiveColors.shell} />

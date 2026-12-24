@@ -1,6 +1,6 @@
 import type { IconName } from '../../components';
 
-/** Un petit défi du jour. Le serveur compte les cauris, jamais le téléphone. */
+/** Un défi. Le serveur compte les cauris, jamais le téléphone. */
 export interface Challenge {
   id: string;
   title: string;
@@ -9,6 +9,8 @@ export interface Challenge {
   icon: IconName;
   reward: number;
   done: boolean;
+  /** Pour un défi en plusieurs fois, par exemple 2 sur 4. */
+  steps?: { value: number; target: number };
 }
 
 /** Le défi que tout le monde relève ensemble. */
@@ -23,7 +25,7 @@ export interface SharedChallenge {
   unit: string;
 }
 
-/** Séance payée par PHLECH. `null` partout où elle n'est plus à gagner. */
+/** Séance avec un référent spirituel, payée par PHLECH. `null` partout où elle n'est plus à gagner. */
 export interface SessionOffer {
   price: number;
   minutes: number;
