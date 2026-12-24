@@ -26,6 +26,9 @@ export const festiveColors = {
   shadow: '#160C40',
   /** Trait de la voix, lisible sur la nuit comme sur la crème. */
   voice: '#E8900F',
+  /** Cauris des défis. */
+  shell: '#FFF3DC',
+  shellShade: '#E8C48A',
   /** Plis des vêtements. */
   fold: '#8D78E6',
 } as const;
