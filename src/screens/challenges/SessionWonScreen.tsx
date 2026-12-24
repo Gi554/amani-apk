@@ -5,7 +5,6 @@ import { NOT_THERAPY } from './notTherapy';
 import { SessionTicket } from './SessionTicket';
 
 export interface SessionWonScreenProps {
-  minutes: number;
   /** Dernier jour pour la prendre, par exemple « 31 mars ». */
   usableUntil: string;
   onChooseReferent: () => void;
@@ -13,7 +12,6 @@ export interface SessionWonScreenProps {
 }
 
 export function SessionWonScreen({
-  minutes,
   usableUntil,
   onChooseReferent,
   onKeep,
@@ -27,7 +25,7 @@ export function SessionWonScreen({
           Votre séance est offerte.
         </AmaniText>
         <AmaniText variant="heading">
-          {`Vous l’avez gagnée, ${minutes} minutes avec un référent spirituel.`}
+          Une consultation avec un référent spirituel, puis 1 mois pour lui écrire.
         </AmaniText>
       </Band>
       <Band bottom style={{ gap: spacing.sm }}>
