@@ -21,6 +21,7 @@ import {
   type Voice,
 } from '../../components';
 import { isNewYear, radii, sizes, spacing, useTheme, type BandColor } from '../../theme';
+import { ChallengesBand } from '../challenges/ChallengesBand';
 import { AppointmentBand, type NextAppointment } from './AppointmentBand';
 import { greeting, isEvening } from './greeting';
 import { Horizon } from './Horizon';
@@ -44,6 +45,8 @@ export interface HomeScreenProps {
   discreet?: boolean;
   /** Groupes ou lectures réels. La bande disparaît si la liste est vide. */
   suggestions?: readonly HomeSuggestion[];
+  /** Défis de l'édition 2027. Sans cette valeur, rien ne s'affiche. */
+  challenges?: { balance: number; sessionPrice: number | null; onOpen: () => void } | null;
   /** Une partie des informations n'a pas pu être chargée. */
   error?: string | null;
   onRetry?: () => void;
@@ -69,6 +72,7 @@ export function HomeScreen({
   appointment,
   discreet = true,
   suggestions = [],
+  challenges = null,
   error,
   onRetry,
   onCheckIn,
@@ -143,6 +147,8 @@ export function HomeScreen({
           />
         </Band>
       ) : null}
+      {/* Après une journée lourde, on ne propose pas de jouer. */}
+      {challenges && !heavy ? <ChallengesBand {...challenges} /> : null}
       {/* « Rien de prévu » serait faux si l'agenda n'a pas pu être lu. */}
       {error && !appointment ? null : (
         <AppointmentBand
