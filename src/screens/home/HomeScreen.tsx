@@ -20,7 +20,7 @@ import {
   type TabKey,
   type Voice,
 } from '../../components';
-import { radii, sizes, spacing, type BandColor } from '../../theme';
+import { isNewYear, radii, sizes, spacing, useTheme, type BandColor } from '../../theme';
 import { AppointmentBand, type NextAppointment } from './AppointmentBand';
 import { greeting, isEvening } from './greeting';
 import { Horizon } from './Horizon';
@@ -83,7 +83,8 @@ export function HomeScreen({
 }: HomeScreenProps) {
   const { height, width, fontScale } = useWindowDimensions();
   /** Petit écran ou texte agrandi : l'astre se réduit pour laisser le bouton visible. */
-  const sun = height < 800 || width / fontScale < 340 ? 210 : 290;
+  const compact = height < 800 || width / fontScale < 340;
+  const { festive } = useTheme();
   const heavy = voice !== null && voice.mood <= 2;
   return (
     <Screen footer={<TabBar active="today" onSelect={onSelectTab} onHelp={onHelp} />}>
@@ -106,11 +107,11 @@ export function HomeScreen({
             </Pressable>
           }
         />
-        <AmaniText variant="title">{greeting(now, displayName)}</AmaniText>
+        <AmaniText variant="title">{greeting(now, displayName, festive && isNewYear(now))}</AmaniText>
         <AmaniText variant="heading" style={{ marginBottom: spacing.md }}>
           {voice ? `Aujourd’hui : ${describeVoice(voice)}.` : 'Comment ça va, vraiment ?'}
         </AmaniText>
-        <Horizon evening={isEvening(now)} size={sun} />
+        <Horizon evening={isEvening(now)} size={compact ? 210 : 290} compact={compact} />
       </Band>
       <Band>
         {/* Le trait est posé à cheval sur les deux bandes : il fait l'horizon. */}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useReducedMotion } from '../../animations/useReducedMotion';
-import { useTheme } from '../../theme';
+import { festiveColors, useTheme } from '../../theme';
 import { strokeWidthFor, voicePath, type Voice } from './voicePath';
 
 export interface VoiceLineProps {
@@ -20,7 +20,7 @@ const FRAME_INTERVAL = 50;
 
 /** Le trait d'une journée. Décoratif : toujours l'accompagner de mots. */
 export function VoiceLine({ voice, width, height = 120, color, animated = false }: VoiceLineProps) {
-  const { colors } = useTheme();
+  const { colors, season } = useTheme();
   const window = useWindowDimensions();
   const reduced = useReducedMotion();
   const drawnWidth = width ?? window.width;
@@ -67,7 +67,7 @@ export function VoiceLine({ voice, width, height = 120, color, animated = false 
         <Path
           d={voicePath(voice, drawnWidth, height, phase)}
           fill="none"
-          stroke={color ?? colors.accent}
+          stroke={color ?? (season ? festiveColors.voice : colors.accent)}
           strokeWidth={strokeWidthFor(voice.sleep)}
           strokeLinecap="round"
           strokeLinejoin="round"

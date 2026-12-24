@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
-import { patternColors, patternStrength, useTheme } from '../../theme';
+import { getPatterns, patternStrength, useTheme } from '../../theme';
 import { cover, tiles, type BackdropName } from './shapes';
 
 export interface BackdropProps {
@@ -12,10 +12,10 @@ export interface BackdropProps {
 
 /** Motifs derrière un écran. Toujours immobiles : le mouvement est réservé aux illustrations. */
 export const Backdrop = memo(function Backdrop({ name, surface = 'paper' }: BackdropProps) {
-  const { scheme } = useTheme();
+  const { scheme, season } = useTheme();
   const { width, height } = useWindowDimensions();
   const motifs = useMemo(() => cover(tiles[name], width, height), [name, width, height]);
-  const palette = patternColors[scheme][surface];
+  const palette = getPatterns(scheme, surface, season);
   return (
     <View
       pointerEvents="none"

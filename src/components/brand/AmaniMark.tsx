@@ -1,5 +1,7 @@
 import { View } from 'react-native';
 import Svg from 'react-native-svg';
+import { brandColors, useTheme } from '../../theme';
+import { useBandColor } from '../layout/bandContext';
 import { logoColors, monochrome, type LogoTone } from './logoColors';
 import { LogoBrush, LogoDetails, LogoStrokes, LogoWavesLeft, LogoWavesRight } from './LogoParts';
 import { LOGO_VIEWBOX } from './logoPaths';
@@ -17,14 +19,18 @@ export interface AmaniMarkProps {
 export const logoHeight = (width: number): number =>
   (width * LOGO_VIEWBOX.height) / LOGO_VIEWBOX.width;
 
-/** Symbole Amani, immobile. */
+/** Symbole Amani, immobile. Blanc sur la nuit pendant une saison, où ses teintes se perdraient. */
 export function AmaniMark({
   width = 62,
   tone = 'original',
   color,
   decorative = false,
 }: AmaniMarkProps) {
-  const colors = color ? monochrome(color) : logoColors[tone];
+  const { scheme, season } = useTheme();
+  const band = useBandColor();
+  const onNight = scheme === 'dark' || band === 'night';
+  const single = color ?? (season && onNight ? brandColors.white : undefined);
+  const colors = single ? monochrome(single) : logoColors[tone];
   return (
     <View
       accessible={!decorative}

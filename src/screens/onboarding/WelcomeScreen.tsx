@@ -8,7 +8,8 @@ import {
   Screen,
   TextLink,
 } from '../../components';
-import { spacing } from '../../theme';
+import { spacing, useTheme } from '../../theme';
+import { Welcome2027 } from './Welcome2027';
 
 const ILLUSTRATION_RATIO = 400 / 412;
 
@@ -19,7 +20,12 @@ export interface WelcomeScreenProps {
   onHelp: () => void;
 }
 
-export function WelcomeScreen({ onStart, onLogin, onSkip, onHelp }: WelcomeScreenProps) {
+export function WelcomeScreen(props: WelcomeScreenProps) {
+  const { festive } = useTheme();
+  return festive ? <Welcome2027 {...props} /> : <EverydayWelcome {...props} />;
+}
+
+function EverydayWelcome({ onStart, onLogin, onSkip, onHelp }: WelcomeScreenProps) {
   const { width } = useWindowDimensions();
   return (
     <Screen>

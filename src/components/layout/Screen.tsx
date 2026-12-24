@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, StatusBar, View } from 'react-native';
 import { createEnterSequence, EnterContext } from '../../animations/enterContext';
-import { useTheme } from '../../theme';
+import { PlainSurface, useTheme } from '../../theme';
 import { Backdrop } from '../backdrop/Backdrop';
 import { BackdropContext } from '../backdrop/backdropContext';
 import type { BackdropName } from '../backdrop/shapes';
@@ -16,6 +16,8 @@ export interface ScreenProps {
   darkTop?: boolean;
   /** `false` pour un écran qui doit être lisible à l'instant même, comme l'aide. */
   animated?: boolean;
+  /** Aucun décor de saison : l'aide se lit de la même façon toute l'année. */
+  plain?: boolean;
   /**
    * Motifs derrière la première bande et les zones libres. Par défaut, le fond est uni :
    * c'est le choix pour l'aide, les appels et les paiements.
@@ -25,16 +27,23 @@ export interface ScreenProps {
   backdropColor?: 'paper' | 'mango';
 }
 
-export function Screen({
+export function Screen({ plain = false, ...props }: ScreenProps) {
+  const page = <Page {...props} />;
+  return plain ? <PlainSurface>{page}</PlainSurface> : page;
+}
+
+function Page({
   children,
   footer,
   scroll = true,
   darkTop = false,
   animated = true,
   backdrop,
-  backdropColor = 'paper',
-}: ScreenProps) {
-  const { colors, scheme } = useTheme();
+  backdropColor: requested = 'paper',
+}: Omit<ScreenProps, 'plain'>) {
+  const { colors, scheme, season } = useTheme();
+  // Pendant une saison, la première bande est sombre : les motifs ne servent plus qu'en dessous.
+  const backdropColor = season ? 'paper' : requested;
   const [sequence] = useState(() => createEnterSequence());
   return (
     <EnterContext.Provider value={animated ? sequence : null}>

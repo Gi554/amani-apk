@@ -48,6 +48,7 @@ export * from './people/avatarContext';
 export * from './people/PersonBust';
 export * from './people/PersonPhoto';
 export * from './people/PersonScene';
+export * from './season';
 export * from './text/AmaniText';
 export * from './text/formatPrice';
 export * from './text/frenchDate';

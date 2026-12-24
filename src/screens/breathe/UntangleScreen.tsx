@@ -3,7 +3,7 @@ import { PanResponder, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useReducedMotion } from '../../animations';
 import { AmaniText, Band, Screen, TextLink, TopBar } from '../../components';
-import { spacing, useTheme } from '../../theme';
+import { spacing, useTopTheme } from '../../theme';
 import { countCrossings, heartPath, heartTargets, tangle, toPath, type Point } from './untangle';
 
 export interface UntangleScreenProps {
@@ -18,7 +18,7 @@ type Stage = 'tangled' | 'untying' | 'heart';
 
 /** On tire les points. Quand plus rien ne se croise, le fil devient un cœur. */
 export function UntangleScreen({ onDone }: UntangleScreenProps) {
-  const { colors } = useTheme();
+  const { colors } = useTopTheme();
   const reduced = useReducedMotion();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [points, setPoints] = useState<Point[]>([]);

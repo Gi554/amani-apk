@@ -15,7 +15,7 @@ import {
   type TabKey,
   type Voice,
 } from '../../components';
-import { spacing } from '../../theme';
+import { isNewYear, spacing, useTheme } from '../../theme';
 import { AppointmentBand } from './AppointmentBand';
 import { greeting, isEvening } from './greeting';
 import { Horizon } from './Horizon';
@@ -51,16 +51,17 @@ export function VisitorHomeScreen({
   now = new Date(),
 }: VisitorHomeScreenProps) {
   const { height, width, fontScale } = useWindowDimensions();
-  const sun = height < 800 || width / fontScale < 340 ? 170 : 220;
+  const compact = height < 800 || width / fontScale < 340;
+  const { festive } = useTheme();
   return (
     <Screen footer={<TabBar active="today" onSelect={onSelectTab} onHelp={onHelp} />}>
       <Band color="lavender" top style={{ paddingBottom: 0 }}>
         <TopBar left={<AmaniMark />} right={<TextLink label="Me connecter" onPress={onLogin} />} />
-        <AmaniText variant="title">{greeting(now, '')}</AmaniText>
+        <AmaniText variant="title">{greeting(now, '', festive && isNewYear(now))}</AmaniText>
         <AmaniText variant="heading" style={{ marginBottom: spacing.md }}>
           On commence par souffler ?
         </AmaniText>
-        <Horizon evening={isEvening(now)} size={sun} />
+        <Horizon evening={isEvening(now)} size={compact ? 170 : 220} compact={compact || festive} />
       </Band>
       <Band>
         {/* Le trait est posé à cheval sur les deux bandes : il fait l'horizon. */}

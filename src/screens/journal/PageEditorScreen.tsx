@@ -12,7 +12,7 @@ import {
   TextLink,
   TopBar,
 } from '../../components';
-import { sizes, spacing, useTheme } from '../../theme';
+import { sizes, spacing, useTheme, useTopTheme } from '../../theme';
 import { PAGE_MAX_LENGTH, PAGE_TITLE_MAX_LENGTH, type JournalPage } from './types';
 
 export type PageValues = Pick<JournalPage, 'title' | 'content' | 'pinned'>;
@@ -35,6 +35,7 @@ export function PageEditorScreen({
   error,
 }: PageEditorScreenProps) {
   const { colors, typography } = useTheme();
+  const { colors: top } = useTopTheme();
   const [title, setTitle] = useState(page?.title ?? '');
   const [content, setContent] = useState(page?.content ?? '');
   const [pinned, setPinned] = useState(page?.pinned ?? false);
@@ -75,8 +76,8 @@ export function PageEditorScreen({
         <TextInput
           accessibilityLabel="Titre, facultatif"
           placeholder="Titre"
-          placeholderTextColor={colors.inkMuted}
-          selectionColor={colors.accent}
+          placeholderTextColor={top.inkMuted}
+          selectionColor={top.accent}
           value={title}
           onChangeText={setTitle}
           maxLength={PAGE_TITLE_MAX_LENGTH}
@@ -87,6 +88,7 @@ export function PageEditorScreen({
             input,
             {
               minHeight: sizes.touch,
+              color: top.ink,
               fontFamily: typography.heading.fontFamily,
               fontSize: 31,
               lineHeight: 36,

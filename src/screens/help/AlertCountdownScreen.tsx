@@ -71,7 +71,7 @@ export function AlertCountdownScreen({
   }, [seconds]);
 
   return (
-    <Screen animated={false}>
+    <Screen plain animated={false}>
       <Band top bottom grow>
         <AmaniText variant="title" align="center" style={{ marginTop: short ? 0 : spacing.lg }}>
           On prévient quelqu’un

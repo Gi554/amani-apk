@@ -14,7 +14,7 @@ import {
   TopBar,
   type SummaryItem,
 } from '../../components';
-import { borders, spacing, useTheme } from '../../theme';
+import { borders, PaperSurface, spacing, useTheme } from '../../theme';
 import { paymentLines, type PaymentRecord } from './paymentLabels';
 import { TicketEdge } from './TicketEdge';
 
@@ -73,23 +73,25 @@ export function ReceiptScreen({ payment, onExport, onReportProblem, onBack }: Re
               backgroundColor: colors.paper,
             }}
           >
-            <AmaniText variant="heading" align="center">
-              {receipt.title}
-            </AmaniText>
-            <AmaniText
-              variant="figure"
-              align="center"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              maxFontSizeMultiplier={1}
-              style={{ marginVertical: spacing.md }}
-            >
-              {receipt.amount}
-            </AmaniText>
-            <View
-              style={{ height: borders.line, backgroundColor: colors.line, marginBottom: spacing.md }}
-            />
-            <SummaryList items={receipt.lines} />
+            <PaperSurface>
+              <AmaniText variant="heading" align="center">
+                {receipt.title}
+              </AmaniText>
+              <AmaniText
+                variant="figure"
+                align="center"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1}
+                style={{ marginVertical: spacing.md }}
+              >
+                {receipt.amount}
+              </AmaniText>
+              <View
+                style={{ height: borders.line, backgroundColor: colors.line, marginBottom: spacing.md }}
+              />
+              <SummaryList items={receipt.lines} />
+            </PaperSurface>
           </View>
           <TicketEdge width={width - spacing.gutter * 2} color={colors.paper} />
         </View>

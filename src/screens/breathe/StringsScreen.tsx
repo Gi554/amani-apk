@@ -3,7 +3,7 @@ import { PanResponder, View, type AccessibilityActionEvent } from 'react-native'
 import Svg, { Path } from 'react-native-svg';
 import { useReducedMotion } from '../../animations';
 import { AmaniText, Band, Screen, TextLink, TopBar } from '../../components';
-import { brandColors, spacing, useTheme } from '../../theme';
+import { brandColors, spacing, useTopTheme } from '../../theme';
 
 const STRINGS = 7;
 const indexes = Array.from({ length: STRINGS }, (_, index) => index);
@@ -24,7 +24,7 @@ export interface StringsScreenProps {
 
 /** Sept cordes qui vibrent sous le doigt. */
 export function StringsScreen({ onDone, onPluck, sound }: StringsScreenProps) {
-  const { colors, scheme } = useTheme();
+  const { colors, scheme } = useTopTheme();
   const reduced = useReducedMotion();
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const [offsets, setOffsets] = useState<number[]>(() => indexes.map(() => 0));
