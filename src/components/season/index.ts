@@ -6,3 +6,6 @@ export { sign } from './lights';
 export { Marks, type Mark } from './Marks';
 export { City, Reflections, Water } from './Shore';
 export { DigitLights, SIGN_WIDTH, SignFrame } from './Sign';
+export { HangingLamp, LampRow } from './Lamps';
+export { PointingHand } from './PointingHand';
+export { SpeakerFace } from './SpeakerFace';
