@@ -24,5 +24,12 @@ if(import.meta.main){
   const {AndroidConfig}=createRequire(import.meta.url)('expo/config-plugins');
   const paths=globSync('android/app/build/intermediates/**/processReleaseMainManifest/**/AndroidManifest.xml');
   assert.ok(paths.length,'Missing release manifest');
-  for(const path of paths)checkManifest((await AndroidConfig.Manifest.readAndroidManifestAsync(path)).manifest);
+  for(const path of paths){
+    const {manifest}=await AndroidConfig.Manifest.readAndroidManifestAsync(path);
+    checkManifest(manifest);
+    if(process.env.EXPECTED_VERSION_CODE){
+      assert.equal(manifest.$['android:versionCode'],process.env.EXPECTED_VERSION_CODE);
+      assert.equal(manifest.$['android:versionName'],createRequire(import.meta.url)('../package.json').version);
+    }
+  }
 }
